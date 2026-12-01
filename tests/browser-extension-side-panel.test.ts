@@ -100,12 +100,12 @@ describe("extension background connection", () => {
     class FakeSocket {
       static OPEN = 1;
       readyState = 0;
-      handlers: Record<string, () => void> = {};
+      handlers: Record<string, (event?: any) => void> = {};
       send = vi.fn();
       close = vi.fn();
       constructor(public url: string) { sockets.push(this); }
-      addEventListener(type: string, callback: () => void) { this.handlers[type] = callback; }
-      emit(type: string) { this.handlers[type](); }
+      addEventListener(type: string, callback: (event?: any) => void) { this.handlers[type] = callback; }
+      emit(type: string, event?: any) { this.handlers[type](event); }
     }
     let handler: (message: any, sender: unknown, respond: (response: any) => void) => boolean;
     const storage = {
@@ -131,6 +131,11 @@ describe("extension background connection", () => {
     sockets[0].emit("open");
     expect((await request({ type: "get_connection_status" })).connected).toBe(true);
     expect(JSON.parse(sockets[0].send.mock.calls[0][0]).type).toBe("extension_connected");
+    sockets[0].emit("message", { data: JSON.stringify({ id: "request-1", type: "tab_control" }) });
+    expect(JSON.parse(sockets[0].send.mock.calls[1][0])).toEqual({
+      id: "request-1", error: "Request not supported by this extension.",
+    });
+    expect(() => sockets[0].emit("message", { data: "not json" })).not.toThrow();
     expect(await request({ type: "set_server_url", url: "https://new.example" })).toEqual({
       connected: false, wsUrl: "wss://new.example/api/extension/connect",
     });

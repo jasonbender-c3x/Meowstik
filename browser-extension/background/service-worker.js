@@ -62,6 +62,16 @@ class BackgroundService {
         }, 25000);
         this.notifyConnectionStatus();
       });
+      socket.addEventListener('message', (event) => {
+        try {
+          const message = JSON.parse(event.data);
+          if (message.id && this.socket === socket && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ id: message.id, error: 'Request not supported by this extension.' }));
+          }
+        } catch (error) {
+          // Ignore messages that are not valid JSON.
+        }
+      });
       const disconnected = () => {
         if (this.socket !== socket) return;
         this.connected = false;
