@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 describe("scratch file ignore rules", () => {
@@ -16,7 +15,6 @@ describe("scratch file ignore rules", () => {
       "test_capture.png"
     ];
     const ignored = execFileSync("git", ["check-ignore", "--no-index", "--stdin"], {
-      cwd: fileURLToPath(new URL("..", import.meta.url)),
       input: `${paths.join("\n")}\n`,
       encoding: "utf8"
     }).trim().split("\n");
