@@ -4,7 +4,86 @@
 
 class BackgroundService {
   constructor() {
+    this.wsUrl = 'ws://localhost:5000/api/extension/connect';
+    this.socket = null;
+    this.connected = false;
+    this.ready = this.loadConnection();
     this.init();
+  }
+
+  async loadConnection() {
+    try {
+      const { wsUrl } = await chrome.storage.local.get('wsUrl');
+      if (wsUrl) {
+        this.wsUrl = this.normalizeUrl(wsUrl);
+        this.connect();
+      }
+    } catch (error) {
+      // Use the default URL when saved settings cannot be loaded.
+    }
+  }
+
+  normalizeUrl(value) {
+    const url = new URL(value);
+    if (url.protocol === 'http:') url.protocol = 'ws:';
+    if (url.protocol === 'https:') url.protocol = 'wss:';
+    if (!['ws:', 'wss:'].includes(url.protocol) || url.username || url.password || url.hash) {
+      throw new Error('Enter a valid WebSocket server URL.');
+    }
+    if (url.pathname === '/') url.pathname = '/api/extension/connect';
+    return url.toString();
+  }
+
+  connectionStatus() {
+    return { connected: this.connected, wsUrl: this.wsUrl };
+  }
+
+  notifyConnectionStatus() {
+    chrome.runtime.sendMessage({ type: 'connection_status', ...this.connectionStatus() }, () => {
+      void chrome.runtime.lastError;
+    });
+  }
+
+  connect() {
+    clearInterval(this.heartbeat);
+    const previous = this.socket;
+    this.socket = null;
+    this.connected = false;
+    if (previous) previous.close();
+    try {
+      const socket = new WebSocket(this.wsUrl);
+      this.socket = socket;
+      socket.addEventListener('open', () => {
+        if (this.socket !== socket) return;
+        this.connected = true;
+        socket.send(JSON.stringify({ type: 'extension_connected', capabilities: [] }));
+        this.heartbeat = setInterval(() => {
+          if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'heartbeat' }));
+        }, 25000);
+        this.notifyConnectionStatus();
+      });
+      socket.addEventListener('message', (event) => {
+        try {
+          const message = JSON.parse(event.data);
+          if (message.id && this.socket === socket && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ id: message.id, error: 'Request not supported by this extension.' }));
+          }
+        } catch (error) {
+          // Ignore messages that are not valid JSON.
+        }
+      });
+      const disconnected = () => {
+        if (this.socket !== socket) return;
+        this.connected = false;
+        clearInterval(this.heartbeat);
+        this.notifyConnectionStatus();
+      };
+      socket.addEventListener('close', disconnected);
+      socket.addEventListener('error', disconnected);
+    } catch (error) {
+      this.socket = null;
+    }
+    this.notifyConnectionStatus();
   }
 
   init() {
@@ -17,6 +96,24 @@ class BackgroundService {
       if (message.type === 'download_file') {
         this.handleDownload(message.content, message.filename, sendResponse);
         return true; 
+      }
+      if (message.type === 'get_connection_status') {
+        this.ready.then(() => sendResponse(this.connectionStatus()));
+        return true;
+      }
+      if (message.type === 'set_server_url') {
+        this.ready.then(async () => {
+          try {
+            const url = this.normalizeUrl(message.url);
+            await chrome.storage.local.set({ wsUrl: url });
+            this.wsUrl = url;
+            this.connect();
+            sendResponse(this.connectionStatus());
+          } catch (error) {
+            sendResponse({ error: 'Unable to save server URL. Enter a valid WebSocket URL.' });
+          }
+        });
+        return true;
       }
     });
   }
