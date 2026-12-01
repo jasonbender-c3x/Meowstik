@@ -102,7 +102,8 @@ import {
   Server,
   Shield,
   FileText,
-  GitBranch
+  GitBranch,
+  Save
 } from "lucide-react";
 
 import { useAppSession } from "@/hooks/use-app-session";
@@ -742,6 +743,38 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   >
                     <History className="h-4 w-4" />
                     {!effectiveCollapsed && "Deployments"}
+                  </Button>
+                </Link>
+
+                <Link href="/networking">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/networking" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Networking" : undefined}
+                    data-testid="button-networking"
+                  >
+                    <Globe className="h-4 w-4" />
+                    {!effectiveCollapsed && "Networking"}
+                  </Button>
+                </Link>
+
+                <Link href="/snapshots">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/snapshots" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Snapshots" : undefined}
+                    data-testid="button-snapshots"
+                  >
+                    <Save className="h-4 w-4" />
+                    {!effectiveCollapsed && "Snapshots"}
                   </Button>
                 </Link>
 

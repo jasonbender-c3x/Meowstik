@@ -18,13 +18,13 @@ npx tsx scripts/prepare-notebooklm.ts
 npx tsx scripts/prepare-notebooklm-extras.ts
 ```
 
-All output files will be placed in the `notebooklm-ingest/` directory.
+All output files will be placed in the `notebooklm-ingest/` directory. Large outputs are automatically split into numbered parts (`docs-01.txt`, `docs-02.txt`, `logs-01.txt`, etc.) so each file stays within NotebookLM's 2 MB per-source upload limit.
 
 ---
 
 ## 📂 Generated Artifacts
 
-The pipeline produces 8 distinct artifacts, each serving a specific knowledge domain for the LLM.
+The pipeline produces a stable set of artifact families, each serving a specific knowledge domain for the LLM. Large families may span multiple numbered files when they exceed NotebookLM's 2 MB per-file limit.
 
 ### 1. The Core Bundles (`prepare-notebooklm.ts`)
 
@@ -77,7 +77,7 @@ This script performs targeted extractions:
 1.  **Generate Files**: Run both scripts as shown in Quick Start.
 2.  **Go to NotebookLM**: Open [NotebookLM](https://notebooklm.google.com/).
 3.  **Create New Notebook**: Name it "Meowstik Expert" (or similar).
-4.  **Add Source**: Upload all 8 files from the `notebooklm-ingest/` directory.
+4.  **Add Source**: Upload every generated file from the `notebooklm-ingest/` directory, including any numbered split parts.
 5.  **Query**:
     *   *"Explain the architecture of the browser extension."*
     *   *"What was the last feature added to the Google Drive integration?"*
@@ -85,4 +85,4 @@ This script performs targeted extractions:
 
 ## ⚠️ Notes
 - **Sensitive Data**: The scripts attempt to respect `.gitignore`, but always audit `notebooklm-ingest/` before sharing if you have hardcoded secrets (you shouldn't!).
-- **Size Limits**: If the codebase grows too large, NotebookLM may hit token limits per source. The script can be modified to chunk output if needed.
+- **Size Limits**: The generators now split oversized outputs into numbered files so each uploaded source stays within NotebookLM's 2 MB per-file limit.

@@ -86,9 +86,10 @@ import { insertChatSchema, insertMessageSchema, GUEST_USER_ID } from "@shared/sc
  * Google Generative AI SDK for Gemini model interactions.
  * Provides streaming text generation capabilities.
  */
-import { GoogleGenAI, FunctionCallingConfigMode, type FunctionCall } from "@google/genai";
+import { FunctionCallingConfigMode, type FunctionCall } from "@google/genai";
 import { geminiFunctionDeclarations } from "./gemini-tools";
 import { getToolDeclarations } from "./gemini-tools-guest";
+import { createGoogleGenAI, isVertexAIConfigured } from "./services/google-genai";
 
 /**
  * Prompt Composer for building system prompts from modular components.
@@ -111,15 +112,12 @@ import diagRouter from "./routes/diag";
 /**
  * Google Generative AI client instance.
  *
- * Configured with GEMINI_API_KEY from environment variables.
+ * Configured with Google Cloud Vertex AI credentials.
  * This client is used for all AI chat interactions in the application.
  *
- * The '!' operator asserts that GEMINI_API_KEY is defined (non-null assertion).
- * The key should be set in the environment or the application will fail.
- *
- * @see https://ai.google.dev/tutorials/node_quickstart
+ * @see https://cloud.google.com/vertex-ai/generative-ai/docs/start/quickstarts/quickstart
  */
-const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+const genAI = createGoogleGenAI();
 
 /** Retry a Gemini API call with exponential backoff on 503/429. */
 async function withGeminiRetry<T>(fn: () => Promise<T>, maxAttempts = 4): Promise<T> {
@@ -854,11 +852,11 @@ The user has MUTE mode enabled. Minimize all output.
         userParts.push({ text: "" });
       }
 
-      // Determine model based on user preference: "pro" = gemini-2.5-pro, "flash" = gemini-3-flash-preview
+      // Determine model based on user preference: "pro" = gemini-3.1-pro-preview, "flash" = gemini-3-flash-preview
       const modelMode =
         req.body.model === "flash"
           ? "gemini-3-flash-preview"
-          : "gemini-2.5-pro";
+          : "gemini-3.1-pro-preview";
       console.log(
         `[Routes] Using model: ${modelMode} (mode: ${req.body.model || "pro"})`
       );
@@ -2082,8 +2080,6 @@ The user has MUTE mode enabled. Minimize all output.
   app.post("/api/debug/errors/analyze", async (req, res) => {
     try {
       const { llmErrorBuffer } = await import("./services/llm-error-buffer");
-      const { GoogleGenAI } = await import("@google/genai");
-
       const summary = llmErrorBuffer.getSummaryForAnalysis();
 
       if (llmErrorBuffer.getCount() === 0) {
@@ -2093,12 +2089,11 @@ The user has MUTE mode enabled. Minimize all output.
         });
       }
 
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        return res.status(500).json({ error: "GEMINI_API_KEY not configured" });
+      if (!isVertexAIConfigured()) {
+        return res.status(500).json({ error: "Vertex AI is not configured" });
       }
 
-      const genAI = new GoogleGenAI({ apiKey });
+      const genAI = createGoogleGenAI();
 
       const response = await genAI.models.generateContent({
         model: "gemini-3-flash-preview",

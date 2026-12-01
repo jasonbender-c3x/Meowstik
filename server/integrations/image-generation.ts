@@ -1,7 +1,8 @@
 
-import { GoogleGenAI, Modality } from "@google/genai";
+import { Modality } from "@google/genai";
+import { createGoogleGenAI } from "../services/google-genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+const ai = createGoogleGenAI();
 
 export interface ImageGenerationOptions {
   prompt: string;

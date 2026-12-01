@@ -2,9 +2,9 @@ import dns from "node:dns/promises";
 import { URL } from "node:url";
 import { JSDOM } from "jsdom";
 import { Readability } from "@mozilla/readability";
-import { GoogleGenAI } from "@google/genai";
+import { createGoogleGenAI, isVertexAIConfigured } from "./google-genai";
 
-const READ_TO_ME_MODEL = "gemini-2.0-flash";
+const READ_TO_ME_MODEL = "gemini-3.5-flash-lite";
 const MAX_REDIRECTS = 5;
 const FETCH_TIMEOUT_MS = 15000;
 const MAX_CONTENT_LENGTH = 2 * 1024 * 1024;
@@ -220,12 +220,11 @@ export async function fetchReadablePage(rawUrl: string): Promise<ReadablePage> {
 }
 
 export async function summarizeReadablePage(page: ReadablePage): Promise<ReadToMeSummary> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is required for Read to Me summaries");
+  if (!isVertexAIConfigured()) {
+    throw new Error("Vertex AI is required for Read to Me summaries");
   }
 
-  const genAI = new GoogleGenAI({ apiKey });
+  const genAI = createGoogleGenAI();
   const prompt = `You create concise spoken summaries for a voice-first assistant.
 Return JSON with exactly this structure:
 {

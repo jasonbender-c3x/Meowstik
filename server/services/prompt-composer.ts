@@ -645,6 +645,7 @@ You can analyze data, read and write files, search the web, and interact with Go
     let systemPrompt = await this.getSystemPrompt(agentName, displayName, {
       userId: options.userId,
       recallSection,
+      forceReload: true,
     });
 
     // Process attachments into composed format
@@ -703,5 +704,4 @@ You can analyze data, read and write files, search the web, and interact with Go
 }
 
 export const promptComposer = new PromptComposer();
-
 

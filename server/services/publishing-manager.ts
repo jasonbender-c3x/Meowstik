@@ -780,6 +780,12 @@ class PublishingManager {
     return result as T;
   }
 
+  async replaceState(input: unknown): Promise<void> {
+    await this.ensureLoaded();
+    this.state = normalizePublishingState(input);
+    await this.persistState();
+  }
+
   private async getGitOverview(selectedRepoId?: string | null): Promise<GitOverview> {
     return gitManager.getOverview(selectedRepoId);
   }

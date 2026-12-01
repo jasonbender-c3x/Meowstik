@@ -13,6 +13,7 @@ import { storage } from "./storage.js";
 import { isHomeDevMode, getHomeDevUser } from "./homeDevAuth.js";
 import csurf from "csurf";
 import crypto from "crypto";
+import { SCOPES as GOOGLE_INTEGRATION_SCOPES } from "./integrations/google-auth.js";
 
 // Session duration: 1 week (in milliseconds)
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
@@ -182,8 +183,9 @@ export async function setupAuth(app: Express) {
 
     const authHandler = passport.authenticate("google", {
       scope: [
-        "profile", 
-        "email"
+        "profile",
+        "email",
+        ...GOOGLE_INTEGRATION_SCOPES,
       ],
       accessType: 'offline',
       prompt: 'consent'

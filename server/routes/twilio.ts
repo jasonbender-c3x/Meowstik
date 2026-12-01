@@ -17,10 +17,11 @@ import { db } from "../db.js";
 import { smsMessages } from "@shared/schema";
 import { eq, or, desc } from "drizzle-orm";
 import { log } from "../vite.js";
+import { createGoogleGenAI, isVertexAIConfigured } from "../services/google-genai.js";
 
 const { VoiceResponse } = twilio.twiml;
 const OWNER_NAME = "Jason Bender";
-const DEFAULT_TWILIO_TEXT_MODEL = process.env.GEMINI_SMS_MODEL || "gemini-2.5-flash";
+const DEFAULT_TWILIO_TEXT_MODEL = process.env.GEMINI_SMS_MODEL || "gemini-3.5-flash-lite";
 
 export const twilioRouter = Router();
 
@@ -365,16 +366,15 @@ twilioRouter.post("/sms", async (req, res) => {
       }
 
       // ── Generate Meowstik AI reply ─────────────────────────────────────────
-      if (!process.env.GEMINI_API_KEY) {
-        log("⚠️ [Twilio] GEMINI_API_KEY not set — skipping AI reply");
+      if (!isVertexAIConfigured()) {
+        log("⚠️ [Twilio] Vertex AI not configured — skipping AI reply");
         await db.update(smsMessages)
           .set({ processed: true, processedAt: new Date() })
           .where(eq(smsMessages.messageSid, inboundMessageSid));
         return;
       }
 
-      const { GoogleGenAI } = await import("@google/genai");
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+      const ai = createGoogleGenAI();
 
       const recent = await db
         .select()
@@ -458,14 +458,13 @@ async function handleOwnerCallCommand(
   const { sendSMS } = await import("../integrations/twilio.js");
 
   try {
-    if (!process.env.GEMINI_API_KEY) {
-      await sendSMS(ownerNumber, "[Meowstik] GEMINI_API_KEY not set, cannot process call command.");
+    if (!isVertexAIConfigured()) {
+      await sendSMS(ownerNumber, "[Meowstik] Vertex AI is not configured, cannot process call command.");
       return;
     }
 
     // Step 1: Parse the call command with Gemini
-    const { GoogleGenAI } = await import("@google/genai");
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    const ai = createGoogleGenAI();
 
     const parseResult = await ai.models.generateContent({
       model: DEFAULT_TWILIO_TEXT_MODEL,

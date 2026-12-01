@@ -256,6 +256,32 @@ A local deployments page at `/deployments` for release history, rollback, and re
 
 ---
 
+## ✅ Networking & Tunnels
+
+**Status: Active**
+
+A local networking page at `/networking` for exposing the Meowstik server or a managed runtime service through an auto-detected tunnel backend.
+
+- Detects supported local tunnel backends (`cloudflared`, `ngrok`) and shows whether each one is installed and authenticated
+- Treats the Meowstik server itself as a first-class tunnel target so Twilio and orchestration webhooks can reach local routes
+- Persists tunnel session definitions locally while keeping live process state in memory, so restart does not fake a still-running tunnel
+- Surfaces public base URL + webhook templates and lets Twilio/communications flows reuse the active tunnel URL when `BASE_URL` is unset
+
+---
+
+## ✅ Backups & Snapshots
+
+**Status: Active**
+
+A local backups page at `/snapshots` for creating restore points and intentionally restoring local state after mistakes or risky changes.
+
+- Creates component-aware restore points for the SQLite database, managed environment state, runtime services, publishing state, networking state, tracked repository definitions, and clean repository revisions
+- Restores repository code by checking tracked repos back out to the saved commit in detached HEAD mode, while warning that untracked files stay on disk
+- Requires explicit confirmation for restores and flags database restores as restart-required so the SQLite file is reopened safely
+- Stores restore points under `data/snapshots` with summary metadata so the page can list restore history
+
+---
+
 ## ✅ Google Workspace Integration
 
 **Status: Active**

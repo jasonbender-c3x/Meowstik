@@ -568,6 +568,12 @@ class EnvironmentManager {
 
     await this.persistState();
   }
+
+  async replaceState(input: unknown): Promise<void> {
+    await this.ensureLoaded();
+    this.state = normalizeState(input);
+    await this.persistState();
+  }
 }
 
 export const environmentManager = new EnvironmentManager();

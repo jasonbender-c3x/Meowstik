@@ -14,7 +14,7 @@
  * @see https://cloud.google.com/vertex-ai/generative-ai/docs/music/generate-music
  */
 
-import { GoogleGenAI } from "@google/genai";
+import { createGoogleGenAI, isVertexAIConfigured } from "../services/google-genai";
 
 export interface MusicGenerationParams {
   prompt: string;
@@ -43,20 +43,15 @@ export interface MusicGenerationResult {
  * Falls back to providing a detailed music composition description.
  */
 export async function generateMusic(params: MusicGenerationParams): Promise<MusicGenerationResult> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  
-  if (!apiKey) {
+  if (!isVertexAIConfigured()) {
     return {
       success: false,
-      error: "GEMINI_API_KEY is not configured. Add your Gemini API key to use music generation."
+      error: "Vertex AI is not configured. Add Google Cloud credentials to use music generation."
     };
   }
 
   try {
-    const client = new GoogleGenAI({ 
-      apiKey,
-      apiVersion: "v1alpha"
-    });
+    const client = createGoogleGenAI({ apiVersion: "v1alpha" });
 
     const musicPrompt = buildMusicPrompt(params);
     
@@ -210,12 +205,10 @@ export async function checkLyriaAvailability(): Promise<{
   available: boolean;
   message: string;
 }> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  
-  if (!apiKey) {
+  if (!isVertexAIConfigured()) {
     return {
       available: false,
-      message: "GEMINI_API_KEY is not configured"
+      message: "Vertex AI is not configured"
     };
   }
 

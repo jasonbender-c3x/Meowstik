@@ -9,6 +9,7 @@ import { db } from "../db.js";
 import { smsMessages, callConversations } from "@shared/schema";
 import { storage } from "../storage.js";
 import * as twilioIntegration from "../integrations/twilio.js";
+import { networkingManager } from "../services/networking-manager";
 
 export const communicationsRouter = Router();
 
@@ -236,7 +237,8 @@ communicationsRouter.post("/calls", async (req: Request, res: Response) => {
     if (!to) return res.status(400).json({ error: "Missing required field: to" });
     to = normalizePhone(to);
 
-    const defaultTwimlUrl = `${process.env.BASE_URL || `https://${req.get("host")}`}/api/twilio/voice`;
+    const baseUrl = await networkingManager.getPreferredPublicBaseUrl(req.get("host"));
+    const defaultTwimlUrl = `${baseUrl || `https://${req.get("host")}`}/api/twilio/voice`;
 
     let call;
     if (message) {
@@ -277,15 +279,13 @@ communicationsRouter.post("/calls/ai", async (req: Request, res: Response) => {
       return res.status(400).json({ error: "Mission must be 400 characters or less" });
     }
 
-    const baseUrl =
-      process.env.BASE_URL ??
-      `https://${process.env.REPLIT_DEV_DOMAIN ?? req.get("host")}`;
+    const baseUrl = await networkingManager.getPreferredPublicBaseUrl(req.get("host"));
     const fullMission =
       `Call from Jason Bender's AI assistant Meowstik.\n` +
       `Calling: ${to}\n\n` +
       `MISSION:\n${mission}`;
     const voiceUrl =
-      `${baseUrl}/api/twilio/voice?direction=outbound&skipOwner=true&context=${encodeURIComponent(fullMission)}`;
+      `${baseUrl || `https://${req.get("host")}`}/api/twilio/voice?direction=outbound&skipOwner=true&context=${encodeURIComponent(fullMission)}`;
 
     const call = await twilioIntegration.makeCall(to, voiceUrl);
 
@@ -367,4 +367,3 @@ communicationsRouter.get("/contacts", async (req: Request, res: Response) => {
 });
 
 export default communicationsRouter;
-

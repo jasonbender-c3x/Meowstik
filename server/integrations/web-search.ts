@@ -18,7 +18,7 @@
  */
 
 import Exa from "exa-js";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { createGoogleGenAI, isVertexAIConfigured } from "../services/google-genai";
 
 export interface WebSearchResult {
   success: boolean;
@@ -68,10 +68,7 @@ export async function webSearch(options: WebSearchOptions): Promise<WebSearchRes
 }
 
 async function geminiSearch(options: WebSearchOptions): Promise<WebSearchResult> {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-        // Fallback to Google Custom Search if Gemini Key is missing but Google Key is present?
-        // Or return error.
+    if (!isVertexAIConfigured()) {
         if (process.env.GOOGLE_SEARCH_API_KEY) {
             return await googleCustomSearch(options);
         }
@@ -80,24 +77,22 @@ async function geminiSearch(options: WebSearchOptions): Promise<WebSearchResult>
             content: "",
             citations: [],
             model: "gemini-search",
-            error: "GEMINI_API_KEY is not configured."
+            error: "Vertex AI is not configured."
         };
     }
 
     try {
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ 
-            model: 'gemini-2.5-flash',
-            tools: [{ googleSearch: {} } as any] 
-        });
-
-        const result = await model.generateContent({
-            contents: [{ role: 'user', parts: [{ text: options.query }] }]
+        const genAI = createGoogleGenAI();
+        const result = await genAI.models.generateContent({
+            model: "gemini-3.8-flash",
+            config: {
+                tools: [{ googleSearch: {} }],
+            },
+            contents: [{ role: "user", parts: [{ text: options.query }] }],
         });
         
-        const response = await result.response;
-        const text = response.text();
-        const metadata = response.candidates?.[0]?.groundingMetadata;
+        const text = result.text || "";
+        const metadata = result.candidates?.[0]?.groundingMetadata;
         
         const citations: string[] = [];
         if (metadata?.groundingChunks) {
@@ -118,7 +113,7 @@ async function geminiSearch(options: WebSearchOptions): Promise<WebSearchResult>
             success: true,
             content: content,
             citations: citations,
-            model: "gemini-2.5-flash-grounding"
+            model: "gemini-3.8-flash-grounding"
         };
 
     } catch (error: any) {

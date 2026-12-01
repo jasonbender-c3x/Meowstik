@@ -11,7 +11,7 @@ import { environmentManager } from "./environment-manager";
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const RUNTIME_DATA_PATH = path.resolve(__dirname, "../../data/runtime-services.json");
+export const RUNTIME_DATA_PATH = path.resolve(__dirname, "../../data/runtime-services.json");
 const HEALTH_TIMEOUT_MS = 3000;
 const STOP_TIMEOUT_MS = 5000;
 const KILL_TIMEOUT_MS = 2000;
@@ -606,6 +606,33 @@ class RuntimeManager {
     const definition = this.getDefinition(id);
     await this.stopService(id);
     return this.startService(definition.id);
+  }
+
+  async stopAllServices(): Promise<void> {
+    await this.ensureLoaded();
+
+    for (const definition of [...this.definitions]) {
+      if (this.processStates.get(definition.id)?.status === "starting" || this.processStates.get(definition.id)?.status === "running") {
+        await this.stopService(definition.id);
+      }
+    }
+  }
+
+  async replaceDefinitions(definitions: RuntimeServiceDefinition[]): Promise<void> {
+    await this.ensureLoaded();
+    await this.stopAllServices();
+    this.processStates.clear();
+    this.definitions = definitions.map((definition) => ({
+      ...definition,
+      name: definition.name.trim(),
+      command: definition.command.trim(),
+      cwd: normalizeRuntimeCwd(definition.cwd),
+      port: definition.port ?? null,
+      healthCheckPath: definition.healthCheckPath?.trim() || null,
+      healthCheckUrl: definition.healthCheckUrl?.trim() || null,
+      logPaths: normalizeRuntimeLogPaths(definition.logPaths),
+    }));
+    await this.persistDefinitions();
   }
 
   async listListeners(): Promise<RuntimeListener[]> {

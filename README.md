@@ -155,3 +155,5 @@ See [NotebookLM Ingestion Guide](docs/NOTEBOOKLM_INGESTION.md) for details.
 npx tsx scripts/prepare-notebooklm.ts
 npx tsx scripts/prepare-notebooklm-extras.ts
 ```
+
+The generated files land in `notebooklm-ingest/`. Large NotebookLM bundles are automatically split into numbered `-01`, `-02`, ... parts so each uploaded source stays within the 2 MB limit.

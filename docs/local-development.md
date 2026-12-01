@@ -57,6 +57,8 @@ Once the app is running, the main UI includes local-machine control pages for:
 - `/git` - tracked repositories and everyday Git actions
 - `/publishing` - build + launch flow and starter website scaffold
 - `/deployments` - local release history and rollback / re-activation
+- `/networking` - tunnel management for public previews and local webhook endpoints
+- `/snapshots` - component-aware backups and intentional restore points
 - `/read-to-me` - article summarization for spoken playback
 
 ---
@@ -116,7 +118,7 @@ Create `.vscode/launch.json`:
 4. Execution pauses at breakpoints
 
 ### Console Output
-- Server logs appear in terminal running `npm run dev`
+- Server logs appear in terminal running `pnpm run dev`
 - Use `console.log()`, `console.error()`, `console.table()` freely
 - For structured output: `JSON.stringify(obj, null, 2)`
 

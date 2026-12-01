@@ -21,9 +21,10 @@
  * Audio Format: 16-bit PCM, 16kHz input / 24kHz output
  */
 
-import { GoogleGenAI, Modality } from "@google/genai";
+import { Modality } from "@google/genai";
 import { DEFAULT_TTS_VOICE } from "./expressive-tts";
 import { EventEmitter } from "events";
+import { createGoogleGenAI, isVertexAIConfigured } from "../services/google-genai";
 
 export interface LiveSessionConfig {
   systemInstruction?: string;
@@ -164,17 +165,15 @@ export async function createLiveSession(
   sessionId: string,
   config: LiveSessionConfig = {}
 ): Promise<{ success: boolean; error?: string }> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  
-  if (!apiKey) {
+  if (!isVertexAIConfigured()) {
     return {
       success: false,
-      error: "GEMINI_API_KEY is not configured"
+      error: "Vertex AI is not configured"
     };
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = createGoogleGenAI();
     const sessionConfig = buildLiveSessionRequestConfig(config);
 
     // Add video streaming support for Gemini 3.0 (Project Ghost)

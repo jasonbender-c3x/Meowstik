@@ -7,6 +7,7 @@ import path from "path";
 const dataDir = path.join(process.cwd(), "data");
 // DB file path
 const dbPath = path.join(dataDir, "meowstik.db");
+export const SQLITE_DB_PATH = dbPath;
 
 console.log(`[db] Using SQLite at: ${dbPath}`);
 

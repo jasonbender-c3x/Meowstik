@@ -6,7 +6,8 @@
  * No per-tool examples needed - single generic schema covers all.
  */
 
-import { GoogleGenAI } from "@google/genai";
+import { type GoogleGenAI } from "@google/genai";
+import { createGoogleGenAI, isVertexAIConfigured } from "./google-genai";
 
 // Tool categories for classification
 export type ToolCategory = 
@@ -19,6 +20,7 @@ export type ToolCategory =
   | "github"
   | "search"
   | "file"
+  | "desktop"
   | "voice"
   | "browser"
   | "codebase"
@@ -42,7 +44,7 @@ interface ToolDef {
 }
 
 // ============================================================================
-// COMPLETE TOOL MANIFEST (81 tools)
+// COMPLETE TOOL MANIFEST
 // ============================================================================
 
 const ALL_TOOLS: ToolDef[] = [
@@ -55,6 +57,15 @@ const ALL_TOOLS: ToolDef[] = [
   { name: "file_ingest", params: "path:string", category: "file" },
   { name: "terminal_execute", params: "command:string (prefix: server:, client:), timeout?:number", category: "file" },
   { name: "editor_load", params: "path:string", category: "file" },
+
+  // === DESKTOP / COMPUTER USE (7) ===
+  { name: "computer_screenshot", params: "fullScreen?:boolean", category: "desktop" },
+  { name: "computer_click", params: "x:number, y:number, button?:left|right|middle", category: "desktop" },
+  { name: "computer_type", params: "text:string", category: "desktop" },
+  { name: "computer_key", params: "key:string, modifiers?:array", category: "desktop" },
+  { name: "computer_scroll", params: "direction:up|down|left|right, amount?:number", category: "desktop" },
+  { name: "computer_move", params: "x:number, y:number", category: "desktop" },
+  { name: "computer_wait", params: "delay:number", category: "desktop" },
   
   // === EMAIL (4) ===
   { name: "gmail_list", params: "maxResults?:number", category: "email" },
@@ -176,6 +187,11 @@ All tools use this JSON structure:
 - \`client:/path\` → Client machine via desktop-app (user's computer)
 - \`editor:filename\` → Monaco editor canvas (for live editing)
 
+## Desktop Computer Use
+- \`computer_screenshot\` → capture the latest desktop frame from an active desktop session
+- \`computer_click\`, \`computer_type\`, \`computer_key\`, \`computer_scroll\`, \`computer_move\` → control the connected desktop agent
+- \`computer_wait\` → pause before the next desktop action
+
 Examples:
 - \`{"type": "file_get", "id": "f1", "parameters": {"path": "package.json"}}\` → reads from server
 - \`{"type": "file_get", "id": "f2", "parameters": {"path": "client:/home/user/file.txt"}}\` → reads from user's computer
@@ -234,6 +250,7 @@ const CATEGORY_KEYWORDS: Record<ToolCategory, string[]> = {
   github: ["github", "repo", "repository", "code", "commit", "pull request", "pr", "issue", "branch"],
   search: ["search", "find", "look up", "google", "web", "internet", "research", "exa"],
   file: ["file", "read", "write", "edit", "editor", "code", "save", "open", "terminal", "command", "shell", "run"],
+  desktop: ["desktop", "screen", "screenshot", "click", "type", "keyboard", "mouse", "scroll", "computer use"],
   voice: [], // Removed - no longer used
   sms: ["sms", "text", "message", "phone", "call", "twilio"],
   browser: ["browser", "webpage", "website", "url", "screenshot", "navigate", "scrape"],
@@ -251,9 +268,8 @@ class JITToolProtocol {
   private ai: GoogleGenAI | null = null;
   
   constructor() {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (apiKey) {
-      this.ai = new GoogleGenAI({ apiKey });
+    if (isVertexAIConfigured()) {
+      this.ai = createGoogleGenAI();
     }
   }
 
@@ -325,7 +341,7 @@ Categories: ${categoryList}
 JSON only: {"categories": ["cat1"], "confidence": 0.9, "reasoning": "brief"}`;
 
     const response = await this.ai.models.generateContent({
-      model: "gemini-3-flash-preview-lite",
+      model: "gemini-3.5-flash-lite",
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       config: { temperature: 0.1, maxOutputTokens: 100 },
     });
@@ -393,6 +409,5 @@ JSON only: {"categories": ["cat1"], "confidence": 0.9, "reasoning": "brief"}`;
 }
 
 export const jitToolProtocol = new JITToolProtocol();
-
 
 

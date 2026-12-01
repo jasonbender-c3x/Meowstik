@@ -13,13 +13,13 @@
  */
 
 import { Router } from "express";
-import { GoogleGenAI } from "@google/genai";
 import { storage } from "../storage";
 import { WebSocket, WebSocketServer } from 'ws';
 import { v4 as uuidv4 } from 'uuid';
+import { createGoogleGenAI } from "../services/google-genai";
 
 const router = Router();
-const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+const genAI = createGoogleGenAI();
 
 const extensionTokens = new Map<string, { createdAt: Date; lastUsed: Date; origin?: string }>();
 

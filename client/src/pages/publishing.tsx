@@ -361,6 +361,9 @@ export default function PublishingPage() {
                 <Button variant="outline">Deployments</Button>
               </Link>
             ) : null}
+            <Link href="/networking">
+              <Button variant="outline">Networking</Button>
+            </Link>
             <Button onClick={() => void loadOverview()} variant="ghost" size="icon">
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             </Button>

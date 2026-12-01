@@ -37,6 +37,8 @@ import logsRouter from "./logs";
 import gitRouter from "./git";
 import publishingRouter from "./publishing";
 import deploymentsRouter from "./deployments";
+import networkingRouter from "./networking";
+import snapshotsRouter from "./snapshots";
 
 import orchestratorRouter from "./orchestrator";
 import databaseAdminRouter from "./database-admin";
@@ -88,6 +90,8 @@ export function createApiRouter(): Router {
   router.use("/git", gitRouter);
   router.use("/publishing", publishingRouter);
   router.use("/deployments", deploymentsRouter);
+  router.use("/networking", networkingRouter);
+  router.use("/snapshots", snapshotsRouter);
 
   router.use("/orchestrator", orchestratorRouter);
   router.use("/database", databaseAdminRouter);

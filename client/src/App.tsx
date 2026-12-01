@@ -123,6 +123,8 @@ import LogsPage from "@/pages/logs";
 import GitPage from "@/pages/git";
 import PublishingPage from "@/pages/publishing";
 import DeploymentsPage from "@/pages/deployments";
+import NetworkingPage from "@/pages/networking";
+import SnapshotsPage from "@/pages/snapshots";
 
 import { TTSProvider } from "@/contexts/tts-context";
 import { LocalDriveProvider } from "@/contexts/LocalDriveContext";
@@ -242,6 +244,14 @@ function Router() {
 
       <Route path="/deployments">
         {() => <ProtectedRoute><DeploymentsPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/networking">
+        {() => <ProtectedRoute><NetworkingPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/snapshots">
+        {() => <ProtectedRoute><SnapshotsPage /></ProtectedRoute>}
       </Route>
       
       <Route path="/debug">

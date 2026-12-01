@@ -18,10 +18,11 @@
  * - Provides real-time action execution via WebSocket to desktop agent
  */
 
-import { GoogleGenAI, type FunctionDeclaration } from "@google/genai";
+import { type FunctionDeclaration } from "@google/genai";
 import { desktopService } from "./desktop-service.js";
+import { createGoogleGenAI } from "./google-genai.js";
 
-const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+const genAI = createGoogleGenAI();
 
 // Computer Use model - the official Gemini model with built-in desktop control capabilities
 // Supports Gemini 2.0/2.5/3.0 models with computer use capabilities

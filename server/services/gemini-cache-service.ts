@@ -1,17 +1,17 @@
 
-import { GoogleGenAI } from "@google/genai";
 import { storage } from "../storage";
 import { geminiCaches, type GeminiCache } from "@shared/schema";
 import { db } from "../db";
 import { eq, lt } from "drizzle-orm";
 import crypto from "crypto";
+import { createGoogleGenAI } from "./google-genai";
 
 export class GeminiCacheService {
   private genAI: any;
   private readonly modelName = "gemini-3.1-pro-preview";
 
   constructor() {
-    this.genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+    this.genAI = createGoogleGenAI();
   }
 
   /**

@@ -11,6 +11,7 @@ repos/
 projects/
 mcp-libre/
 .env
+.envrc
 env
 .devcontainer/env
 notebooklm-output/
@@ -31,6 +32,7 @@ meowstik.AppImage
 sessions/
 data/
 notebooklm-ingest/
+*.tsbuildinfo
 # Sensitive/temp files
 *.bak
 *.bak2

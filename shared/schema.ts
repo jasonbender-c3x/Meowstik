@@ -935,6 +935,14 @@ export const toolCallSchema = z.object({
     "say",       // HD voice output (no alias needed)
     "soundboard", // Play a synthesized sound effect by name
     // ssh: persistent 2-way connection
+    // Desktop computer use
+    "computer_screenshot",
+    "computer_click",
+    "computer_type",
+    "computer_key",
+    "computer_scroll",
+    "computer_move",
+    "computer_wait",
     
     // ==========================================================================
     // LEGACY NAMES (maintained for backward compatibility)

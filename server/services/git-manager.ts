@@ -810,6 +810,16 @@ class GitManager {
     await this.persistDefinitions();
   }
 
+  async replaceTrackedRepositories(definitions: ManagedGitRepositoryDefinition[]): Promise<void> {
+    await this.ensureLoaded();
+    this.definitions = dedupeDefinitions(
+      definitions
+        .map((definition) => normalizeDefinition(definition))
+        .filter((definition) => definition.id !== WORKSPACE_REPOSITORY_ID)
+    );
+    await this.persistDefinitions();
+  }
+
   async checkoutRepository(id: string, options: { branchName: string; create?: boolean; startPoint?: string | null }): Promise<{ status: string; message: string }> {
     const branchName = options.branchName.trim();
     if (!branchName) {
