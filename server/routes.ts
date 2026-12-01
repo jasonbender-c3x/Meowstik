@@ -696,6 +696,8 @@ export async function registerRoutes(
       res.setHeader("Content-Type", "text/event-stream"); // SSE MIME type
       res.setHeader("Cache-Control", "no-cache"); // Don't cache the stream
       res.setHeader("Connection", "keep-alive"); // Keep connection open
+      res.setHeader("X-Accel-Buffering", "no"); // Disable proxy buffering
+      res.flushHeaders?.(); // Send headers immediately so chunks stream progressively
 
       // ─────────────────────────────────────────────────────────────────────
       // STEP 3.5: Compose system prompt using PromptComposer

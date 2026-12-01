@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import type { Chat, Message } from "@shared/schema";
 import { useTTS } from "@/contexts/tts-context";
 import { playSound } from "@/lib/soundboard";
+import { StreamingSentenceSplitter } from "./streamingSpeech";
 
 interface Attachment {
   id: string;
@@ -75,6 +76,7 @@ export function useChat({
 
   const {
     speak,
+    enqueueSpeech,
     stopSpeaking,
     shouldPlayHDAudio,
     shouldPlayBrowserTTS,
@@ -322,6 +324,22 @@ export function useChat({
         }
       };
 
+      const speechSplitter = new StreamingSentenceSplitter(verbosityMode);
+      let streamedSentences = 0;
+      const enqueueStreamed = (sentences: string[]) => {
+        if (
+          speechEventsReceived > 0 ||
+          isStaleGeneration() ||
+          !shouldPlayHDAudio()
+        ) {
+          return;
+        }
+        for (const sentence of sentences) {
+          streamedSentences++;
+          enqueueSpeech(sentence);
+        }
+      };
+
       const SSE_INACTIVITY_TIMEOUT_MS = 30_000;
       let sseTimeoutId: ReturnType<typeof setTimeout> | null = null;
       const resetSseTimeout = () => {
@@ -373,6 +391,7 @@ export function useChat({
 
               if (data.text) {
                 aiMessageContent += data.text;
+                enqueueStreamed(speechSplitter.push(data.text));
                 setMessages((prev) =>
                   upsertTempAIMessage(
                     prev,
@@ -579,6 +598,7 @@ export function useChat({
                   sseTimeoutId = null;
                 }
                 setIsLoading(false);
+                enqueueStreamed(speechSplitter.flush());
 
                 const textToSpeak = cleanContentForTTS || aiMessageContent;
                 const stripped = textToSpeak.trim();
@@ -602,6 +622,8 @@ export function useChat({
                 if (
                   textToSpeak &&
                   speechEventsReceived === 0 &&
+                  streamedSentences === 0 &&
+                  verbosityMode !== "low" &&
                   browserTTSPermitted &&
                   !isNonSpeakable
                 ) {
