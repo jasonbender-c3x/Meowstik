@@ -112,10 +112,9 @@ Since there are many moving parts, the standard dev loop focuses on the Core:
 
 ## 📚 Documentation Index
 
-*   **Backend Architecture**: [BACKEND_IMPLEMENTATION_SUMMARY.md](BACKEND_IMPLEMENTATION_SUMMARY.md)
-*   **Browserless System**: [BROWSERLESS_README.md](BROWSERLESS_README.md)
-*   **SSH / Operating System**: [CHIMERA_PHASE1_COMPLETE.md](CHIMERA_PHASE1_COMPLETE.md)
-*   **Desktop Hardware**: [HARDWARE_IMPLEMENTATION_SUMMARY.md](HARDWARE_IMPLEMENTATION_SUMMARY.md)
+*   **Documentation Index**: [docs/README.md](docs/README.md)
+*   **Architecture**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+*   **Desktop Hardware**: [docs/hp_mood_lighting.md](docs/hp_mood_lighting.md)
 *   **Desktop App & Computer Use**: [docs/DESKTOP_APP.md](docs/DESKTOP_APP.md)
 *   **GitHub Copilot MCP Setup**: [docs/copilot/GITHUB_MCP_SETUP.md](docs/copilot/GITHUB_MCP_SETUP.md)
 *   **Search Architecture**: [docs/SEARCH_API.md](docs/SEARCH_API.md) (Gemini Grounding)
@@ -127,7 +126,7 @@ Since there are many moving parts, the standard dev loop focuses on the Core:
 
 Meowstik includes a powerful pipeline to "read itself" and generate a complete knowledge base for AI training. This allows you to create a "Baby Meowstik" instance in Google NotebookLM that understands the entire project history, code, and documentation.
 
-See [NotebookLM Ingestion Guide](docs/NOTEBOOKLM_INGESTION.md) for details.
+See the historical [NotebookLM Ingestion Guide](docs/historical/NOTEBOOKLM_INGESTION.md) for background.
 
 ```bash
 # Generate comprehensive context files for LLM ingestion
