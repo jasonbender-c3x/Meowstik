@@ -1,5 +1,5 @@
 /**
- * Sentinel AI - Background Service Worker (Enhanced for Downloads)
+ * Meowstik AI - Background Service Worker (Enhanced for Downloads)
  */
 
 class BackgroundService {
@@ -38,7 +38,7 @@ class BackgroundService {
 
       chrome.downloads.download({
         url: dataUrl,
-        filename: filename || 'sentinel_export.md',
+        filename: filename || 'meowstik_export.md',
         saveAs: true
       }, (downloadId) => {
         if (chrome.runtime.lastError) {
