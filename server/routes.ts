@@ -99,6 +99,7 @@ import { toolDispatcher } from "./services/tool-dispatcher";
 import { type ToolCall } from "@shared/schema";
 import { recognizeFamilyMember } from "./services/family-recognition";
 import { stripAllVoiceTags } from "./services/style-parser";
+import { sanitizeTextForTTS, type VerbosityMode } from "@shared/tts";
 
 import { createApiRouter } from "./routes/index";
 import diagRouter from "./routes/diag";
@@ -713,17 +714,10 @@ export async function registerRoutes(
       // - RAG context from relevant document chunks
       // - Contextual instructions based on attachments
       // Get verbosity mode from client (mute, low, normal, experimental)
-      const verbosityMode = req.body.verbosityMode || "normal";
+      const verbosityMode: VerbosityMode = ["mute", "low", "normal", "experimental"].includes(req.body.verbosityMode)
+        ? req.body.verbosityMode : "normal";
       const useVoice = verbosityMode !== "mute";
-      
-      // Determine content verbosity level for prompt context
-      const contentVerbosity = (() => {
-        switch (verbosityMode) {
-          case "mute": return "minimal";
-          case "low": return "low";
-          default: return "verbose"; // normal and experimental
-        }
-      })();
+      let speechDelivered = false;
       
       const composedPrompt = await promptComposer.compose({
         textContent: req.body.content || "",
@@ -734,78 +728,7 @@ export async function registerRoutes(
         // userId: userId, // Pass userId for data isolation in RAG context
       });
       
-      // Add voice/verbosity instructions based on mode
-      let finalSystemPrompt = composedPrompt.systemPrompt;
-      if (useVoice) {
-        let voiceInstruction = "";
-        
-        switch (verbosityMode) {
-          case "low":
-            voiceInstruction = `
-## VERBOSITY MODE: LOW (Concise Text & Speech)
-The user has LOW verbosity mode enabled. Keep both text and speech responses concise.
-- Keep responses brief and focused - aim for 1-3 sentences maximum
-- Use the \`say\` tool to provide concise spoken summaries
-- Provide only essential information without elaboration
-- Example: User asks "What's the weather?" → Response: "It's 72°F and sunny in your area."
-`;
-            break;
-            
-          case "normal":
-            voiceInstruction = `
-## VERBOSITY MODE: NORMAL (Verbose Text & Speech)
-The user has NORMAL verbosity mode enabled. Provide comprehensive, detailed responses in both text and speech.
-- Use the \`say\` tool to speak your complete responses
-- All text sent via \`write\` (except code blocks) should also be spoken
-- Provide thorough explanations with context and details
-- CALL the tools natively using the function calling interface.
-`;
-            break;
-            
-          case "experimental":
-            voiceInstruction = `
-## VERBOSITY MODE: EXPERIMENTAL (Dual-Voice Discussion)
-The user has EXPERIMENTAL mode enabled - generate a two-voice discussion format.
-- Structure your response as a dialogue between two AI personas discussing the topic
-- Use the \`say\` tool to present this discussion format
-- Continue the discussion until the user interrupts (barge-in)
-- Make the conversation natural, with back-and-forth exchanges
-- Example format:
-  Persona A: "That's an interesting question about..."
-  Persona B: "I agree, and I'd add that..."
-  Persona A: "Exactly! And another key point is..."
-`;
-            break;
-        }
-        
-        finalSystemPrompt = voiceInstruction + "\\n\\n" + finalSystemPrompt;
-      } else {
-        // Mute mode - minimal output, alerts only
-        const muteInstruction = `
-## VERBOSITY MODE: MUTE (Alerts Only)
-The user has MUTE mode enabled. Minimize all output.
-- Only respond to critical alerts or explicit user queries
-- Keep responses to absolute minimum (1 sentence or less)
-- No voice output whatsoever
-- Skip conversational niceties and get straight to the essential information
-`;
-        finalSystemPrompt = muteInstruction + "\\n\\n" + finalSystemPrompt;
-      }
-      
-      // Add content verbosity instruction
-      if (contentVerbosity === "low") {
-        const verbosityNote = "\\n\\n**Content Verbosity: LOW** - Keep all responses concise and focused. Maximum 1-3 sentences.\\n";
-        finalSystemPrompt = finalSystemPrompt + verbosityNote;
-      } else if (contentVerbosity === "minimal") {
-        const verbosityNote = "\\n\\n**Content Verbosity: MINIMAL** - Only respond to critical alerts or explicit queries. Maximum 1 sentence.\\n";
-        finalSystemPrompt = finalSystemPrompt + verbosityNote;
-      } else if (contentVerbosity === "verbose") {
-        const verbosityNote = "\\n\\n**Content Verbosity: VERBOSE** - Provide comprehensive, detailed explanations with context and examples.\\n";
-        finalSystemPrompt = finalSystemPrompt + verbosityNote;
-      }
-      
-      // Replace composedPrompt.systemPrompt with our modified version
-      const modifiedPrompt = { ...composedPrompt, systemPrompt: finalSystemPrompt };
+      const modifiedPrompt = composedPrompt;
 
       console.log(
         `System prompt composed: ${composedPrompt.systemPrompt.length} chars, ${composedPrompt.attachments.length} attachments`,
@@ -1125,8 +1048,6 @@ The user has MUTE mode enabled. Minimize all output.
             // Special handling for say tool — generate TTS audio and display text in chat
             if (toolCall.type === "say" && toolResult.success) {
               const { utterance, voice } = toolCall.parameters as { utterance: string; voice?: string };
-              // Strip ALL voice-style tags (e.g. [style: warm]) from display text;
-              // the raw utterance (with tags) is still forwarded to the TTS engine below.
               const cleanUtterance = stripAllVoiceTags(utterance || "");
 
               if (cleanUtterance.trim()) {
@@ -1137,22 +1058,24 @@ The user has MUTE mode enabled. Minimize all output.
                 sendChatContent += cleanUtterance + "\n\n";
 
                 // Generate and stream TTS audio
-                if (useVoice) {
+                const ttsText = sanitizeTextForTTS(cleanUtterance, verbosityMode);
+                if (ttsText && (verbosityMode !== "low" || !speechDelivered)) {
                   try {
                     const provider = process.env.TTS_PROVIDER || "google";
                     let ttsResult;
                     if (provider === "elevenlabs" || provider === "11labs") {
                       const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
-                      ttsResult = await generateSingleSpeakerAudio(utterance, voice || DEFAULT_ELEVENLABS_VOICE);
+                      ttsResult = await generateSingleSpeakerAudio(ttsText, voice || DEFAULT_ELEVENLABS_VOICE);
                     } else {
                       const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
-                      ttsResult = await generateSingleSpeakerAudio(utterance, voice || DEFAULT_TTS_VOICE);
+                      ttsResult = await generateSingleSpeakerAudio(ttsText, voice || DEFAULT_TTS_VOICE);
                     }
                     if (ttsResult.audioBase64) {
+                      speechDelivered = true;
                       console.log(`[Routes][SAY] ✓ Audio generated, length: ${ttsResult.audioBase64.length}`);
                       res.write(`data: ${JSON.stringify({
                         speech: {
-                          utterance: cleanUtterance,
+                          utterance: ttsText,
                           audioGenerated: true,
                           audioBase64: ttsResult.audioBase64,
                           mimeType: ttsResult.mimeType || "audio/mpeg",
@@ -1302,12 +1225,12 @@ The user has MUTE mode enabled. Minimize all output.
               const limitedSummary = hasNoTruncate ? summary : (summary.length > 500 ? summary.substring(0, 500) + "..." : summary);
               return `• ${r.type}: ${limitedSummary}`;
             })
-            .join("\\n");
+            .join("\n");
           
           // Provide tool results to the model as a user message
           agenticHistory.push({
             role: "user", 
-            parts: [{ text: `Tool results:\\n${toolResultsText}\\n\\nContinue with more tools or call end_turn when ready.` }]
+            parts: [{ text: `Tool results:\n${toolResultsText}\n\nContinue with more tools or call end_turn when ready.` }]
           });
           
           // Call LLM again with native function calling
@@ -1352,7 +1275,7 @@ The user has MUTE mode enabled. Minimize all output.
              usageMetadata.totalTokenCount += loopTurnUsage.totalTokenCount || 0;
           }
           
-          fullResponse += `\\n\\n[Turn ${loopIteration}]\\n${loopResponse}`;
+          fullResponse += `\n\n[Turn ${loopIteration}]\n${loopResponse}`;
           
           // Convert function calls to ToolCall format
           if (loopFunctionCalls.length > 0) {
@@ -1581,16 +1504,12 @@ The user has MUTE mode enabled. Minimize all output.
       // ─────────────────────────────────────────────────────────────────────
       // FALLBACK TTS: Only if zero streaming sentences AND zero say-tool calls
       // ─────────────────────────────────────────────────────────────────────
-      const sayToolCalled = toolResults.some(r => r.type === "say" && r.success);
-      if (useVoice && !sayToolCalled && finalContent && finalContent.trim().length > 0) {
+      const ttsText = sanitizeTextForTTS(finalContent || "", verbosityMode);
+      if (useVoice && !speechDelivered && ttsText) {
         console.log(`[Routes][TTS-Fallback] No streaming TTS or say tool, generating single fallback`);
         try {
           const provider = process.env.TTS_PROVIDER || "google";
           let ttsResult;
-          const ttsText = finalContent.length > 500 
-            ? finalContent.substring(0, 500) + "..."
-            : finalContent;
-
           if (provider === "elevenlabs" || provider === "11labs") {
             const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
             ttsResult = await generateSingleSpeakerAudio(ttsText, DEFAULT_ELEVENLABS_VOICE);
