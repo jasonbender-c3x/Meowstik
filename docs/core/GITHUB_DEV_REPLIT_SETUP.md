@@ -1,5 +1,8 @@
 # 🚀 VS Code & GitHub.dev → Replit via SSH
 
+> **[ARCHIVED / LEGACY REPLIT ERA]** This guide describes a historical Replit
+> workflow. See [Quick Start](../QUICK_START.md) for local setup.
+
 ## Quick Answer
 
 **Yes!** You can use both VS Code and GitHub.dev to connect to Replit via SSH and have GitHub Copilot available.
