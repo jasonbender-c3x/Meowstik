@@ -1302,12 +1302,12 @@ The user has MUTE mode enabled. Minimize all output.
               const limitedSummary = hasNoTruncate ? summary : (summary.length > 500 ? summary.substring(0, 500) + "..." : summary);
               return `• ${r.type}: ${limitedSummary}`;
             })
-            .join("\\n");
+            .join("\n");
           
           // Provide tool results to the model as a user message
           agenticHistory.push({
             role: "user", 
-            parts: [{ text: `Tool results:\\n${toolResultsText}\\n\\nContinue with more tools or call end_turn when ready.` }]
+            parts: [{ text: `Tool results:\n${toolResultsText}\n\nContinue with more tools, or reply in plain text when you are done.` }]
           });
           
           // Call LLM again with native function calling
@@ -1352,7 +1352,7 @@ The user has MUTE mode enabled. Minimize all output.
              usageMetadata.totalTokenCount += loopTurnUsage.totalTokenCount || 0;
           }
           
-          fullResponse += `\\n\\n[Turn ${loopIteration}]\\n${loopResponse}`;
+          fullResponse += `\n\n[Turn ${loopIteration}]\n${loopResponse}`;
           
           // Convert function calls to ToolCall format
           if (loopFunctionCalls.length > 0) {
@@ -1392,7 +1392,7 @@ The user has MUTE mode enabled. Minimize all output.
             parsedResponse = loopParsedResponse;
           } else {
             // No function calls - LLM responded with plain text, treat as implicit end_turn
-            console.log(`[AGENTIC LOOP] Turn ${loopIteration} - No function calls, treating as implicit end_turn`);
+            console.log(`[AGENTIC LOOP] Turn ${loopIteration} - No function calls, terminating turn implicitly`);
             const plainTextResponse = stripAllVoiceTags(loopResponse.trim());
             if (plainTextResponse) {
               res.write(`data: ${JSON.stringify({ text: plainTextResponse })}
