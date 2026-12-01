@@ -1,5 +1,8 @@
 # Browser Extension Development Server Proposal
 
+> Historical proposal only; its build commands and paths are not the current
+> extension workflow. See the [extension README](../../../../browser-extension/README.md).
+
 ## Executive Summary
 
 This document proposes a comprehensive development workflow for the Meowstik browser extension that enables local testing, hot reloading, and streamlined debugging. The goal is to create a developer-friendly environment that reduces friction when building and testing browser extension features.
