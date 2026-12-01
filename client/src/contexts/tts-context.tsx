@@ -280,22 +280,12 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     // - All other modes = unmuted (audio allowed based on mode rules)
     if (mode === "mute") {
       setIsMutedState(true);
-      // Stop any active speech when switching to mute
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-        audioRef.current = null;
-      }
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-      setIsSpeaking(false);
-      setIsUsingBrowserTTS(false);
+      stopSpeaking();
     } else {
       // Clear the legacy mute flag for non-mute modes
       setIsMutedState(false);
     }
-  }, []);
+  }, [stopSpeaking]);
 
   // Helper: Should HD audio from "say" tool be played?
   // Play in all modes except mute
@@ -401,5 +391,4 @@ export function useTTS() {
   }
   return context;
 }
-
 

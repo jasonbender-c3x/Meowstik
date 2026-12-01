@@ -99,7 +99,7 @@ import { toolDispatcher } from "./services/tool-dispatcher";
 import { type ToolCall } from "@shared/schema";
 import { recognizeFamilyMember } from "./services/family-recognition";
 import { stripAllVoiceTags } from "./services/style-parser";
-import { sanitizeTextForTTS, type VerbosityMode } from "@shared/tts";
+import { sanitizeTextForTTS, splitTextForTTS, type VerbosityMode } from "@shared/tts";
 
 import { createApiRouter } from "./routes/index";
 import diagRouter from "./routes/diag";
@@ -718,6 +718,7 @@ export async function registerRoutes(
         ? req.body.verbosityMode : "normal";
       const useVoice = verbosityMode !== "mute";
       let speechDelivered = false;
+      const spokenUtterances: string[] = [];
       
       const composedPrompt = await promptComposer.compose({
         textContent: req.body.content || "",
@@ -1063,30 +1064,36 @@ export async function registerRoutes(
                   try {
                     const provider = process.env.TTS_PROVIDER || "google";
                     let ttsResult;
-                    if (provider === "elevenlabs" || provider === "11labs") {
-                      const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
-                      ttsResult = await generateSingleSpeakerAudio(ttsText, voice || DEFAULT_ELEVENLABS_VOICE);
-                    } else {
-                      const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
-                      ttsResult = await generateSingleSpeakerAudio(ttsText, voice || DEFAULT_TTS_VOICE);
-                    }
-                    if (ttsResult.audioBase64) {
-                      speechDelivered = true;
-                      console.log(`[Routes][SAY] ✓ Audio generated, length: ${ttsResult.audioBase64.length}`);
-                      res.write(`data: ${JSON.stringify({
-                        speech: {
-                          utterance: ttsText,
-                          audioGenerated: true,
-                          audioBase64: ttsResult.audioBase64,
-                          mimeType: ttsResult.mimeType || "audio/mpeg",
-                          duration: ttsResult.duration,
-                        }
-                      })}
+                    let utteranceDelivered = true;
+                    const style = utterance.match(/^\[style:\s*[a-zA-Z]+\]\s*/i)?.[0] || "";
+                    for (const chunk of splitTextForTTS(ttsText)) {
+                      if (provider === "elevenlabs" || provider === "11labs") {
+                        const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
+                        ttsResult = await generateSingleSpeakerAudio(style + chunk, voice || DEFAULT_ELEVENLABS_VOICE);
+                      } else {
+                        const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
+                        ttsResult = await generateSingleSpeakerAudio(style + chunk, voice || DEFAULT_TTS_VOICE);
+                      }
+                      if (ttsResult.audioBase64) {
+                        speechDelivered = true;
+                        console.log(`[Routes][SAY] ✓ Audio generated, length: ${ttsResult.audioBase64.length}`);
+                        res.write(`data: ${JSON.stringify({
+                          speech: {
+                            utterance: chunk,
+                            audioGenerated: true,
+                            audioBase64: ttsResult.audioBase64,
+                            mimeType: ttsResult.mimeType || "audio/mpeg",
+                            duration: ttsResult.duration,
+                          }
+                        })}
 
 `);
-                    } else {
-                      console.warn(`[Routes][SAY] TTS returned no audio: ${ttsResult.error}`);
+                      } else {
+                        utteranceDelivered = false;
+                        console.warn(`[Routes][SAY] TTS returned no audio: ${ttsResult.error}`);
+                      }
                     }
+                    if (utteranceDelivered) spokenUtterances.push(cleanUtterance);
                   } catch (ttsErr) {
                     console.error(`[Routes][SAY] TTS failed:`, ttsErr);
                   }
@@ -1504,36 +1511,42 @@ export async function registerRoutes(
       // ─────────────────────────────────────────────────────────────────────
       // FALLBACK TTS: Only if zero streaming sentences AND zero say-tool calls
       // ─────────────────────────────────────────────────────────────────────
-      const ttsText = sanitizeTextForTTS(finalContent || "", verbosityMode);
-      if (useVoice && !speechDelivered && ttsText) {
+      let remainingContent = finalContent || "";
+      for (const utterance of spokenUtterances) {
+        remainingContent = remainingContent.replace(utterance, "");
+      }
+      const ttsText = sanitizeTextForTTS(remainingContent, verbosityMode);
+      if (useVoice && (verbosityMode !== "low" || !speechDelivered) && ttsText) {
         console.log(`[Routes][TTS-Fallback] No streaming TTS or say tool, generating single fallback`);
         try {
           const provider = process.env.TTS_PROVIDER || "google";
           let ttsResult;
-          if (provider === "elevenlabs" || provider === "11labs") {
-            const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
-            ttsResult = await generateSingleSpeakerAudio(ttsText, DEFAULT_ELEVENLABS_VOICE);
-          } else {
-            const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
-            ttsResult = await generateSingleSpeakerAudio(ttsText, DEFAULT_TTS_VOICE);
-          }
+          for (const chunk of splitTextForTTS(ttsText)) {
+            if (provider === "elevenlabs" || provider === "11labs") {
+              const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
+              ttsResult = await generateSingleSpeakerAudio(chunk, DEFAULT_ELEVENLABS_VOICE);
+            } else {
+              const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
+              ttsResult = await generateSingleSpeakerAudio(chunk, DEFAULT_TTS_VOICE);
+            }
 
-          if (ttsResult.audioBase64) {
-            console.log(`[Routes][TTS-Fallback] ✓ Generated fallback audio via ${provider}, length: ${ttsResult.audioBase64.length}`);
-            res.write(
-              `data: ${JSON.stringify({
-                speech: {
-                  utterance: ttsText,
-                  audioGenerated: true,
-                  audioBase64: ttsResult.audioBase64,
-                  mimeType: ttsResult.mimeType || "audio/mpeg",
-                  duration: ttsResult.duration,
-                  fallback: true,
-                },
-              })}
+            if (ttsResult.audioBase64) {
+              console.log(`[Routes][TTS-Fallback] ✓ Generated fallback audio via ${provider}, length: ${ttsResult.audioBase64.length}`);
+              res.write(
+                `data: ${JSON.stringify({
+                  speech: {
+                    utterance: chunk,
+                    audioGenerated: true,
+                    audioBase64: ttsResult.audioBase64,
+                    mimeType: ttsResult.mimeType || "audio/mpeg",
+                    duration: ttsResult.duration,
+                    fallback: true,
+                  },
+                })}
 
 `,
-            );
+              );
+            }
           }
         } catch (ttsError) {
           console.error(`[Routes][TTS-Fallback] Failed:`, ttsError);

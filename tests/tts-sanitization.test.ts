@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeTextForTTS } from "../shared/tts";
+import { sanitizeTextForTTS, splitTextForTTS } from "../shared/tts";
 
 describe("sanitizeTextForTTS", () => {
   it("removes complete and unfinished fenced code blocks without removing surrounding prose", () => {
@@ -18,6 +18,16 @@ describe("sanitizeTextForTTS", () => {
     expect(sanitizeTextForTTS("Hello world", "mute")).toBe("");
   });
 
+  it("omits thinking sections before selecting the first paragraph", () => {
+    expect(sanitizeTextForTTS("<thinking>private notes</thinking>\n\nThe answer.", "low")).toBe("The answer.");
+    expect(sanitizeTextForTTS("Before <thinking>unfinished", "normal")).toBe("Before");
+  });
+
+  it("does not speak structured JSON while allowing leading Markdown links", () => {
+    expect(sanitizeTextForTTS('{"internal": "details"}', "normal")).toBe("");
+    expect(sanitizeTextForTTS("[Read more](https://example.com)", "normal")).toBe("Read more");
+  });
+
   it("speaks at most two sentences from the first non-empty paragraph in low mode", () => {
     expect(sanitizeTextForTTS("```\ncode\n```\n\nFirst sentence. Second sentence. Third sentence.\n\nLater paragraph.", "low"))
       .toBe("First sentence. Second sentence.");
@@ -30,10 +40,25 @@ describe("sanitizeTextForTTS", () => {
     expect(sanitizeTextForTTS("word ".repeat(100), "low").length).toBeLessThanOrEqual(300);
   });
 
+  it("preserves decimal points and version numbers in low mode", () => {
+    expect(sanitizeTextForTTS("The price is $3.50. Version 1.2 works. More.", "low"))
+      .toBe("The price is $3.50. Version 1.2 works.");
+  });
+
   it("keeps all prose in normal and experimental modes", () => {
     const text = "One. Two. Three.\\n\\nFour.";
     expect(sanitizeTextForTTS(text, "normal")).toBe("One. Two. Three. Four.");
     expect(sanitizeTextForTTS(text, "experimental")).toBe("One. Two. Three. Four.");
     expect(sanitizeTextForTTS(text)).toBe("One. Two. Three. Four.");
+  });
+
+  describe("splitTextForTTS", () => {
+    it("splits long text into UTF-8 bounded chunks without dropping words", () => {
+      const text = `${"Hello ".repeat(1000)}${"猫".repeat(2000)}`.trim();
+      const chunks = splitTextForTTS(text);
+      expect(chunks.length).toBeGreaterThan(1);
+      expect(chunks.every((chunk) => new TextEncoder().encode(chunk).length <= 4500)).toBe(true);
+      expect(chunks.join(" ").replace(/\s/g, "")).toBe(text.replace(/\s/g, ""));
+    });
   });
 });
