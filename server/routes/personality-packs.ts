@@ -6,8 +6,10 @@ import {
   type PersonalityPack,
 } from "@shared/personality-packs";
 import { storage } from "../storage";
+import { getCsrfProtection } from "../googleAuth";
 
 const router = Router();
+router.use(getCsrfProtection() as any);
 
 async function installPack(userId: string, pack: PersonalityPack) {
   const agents = await storage.getUserAgents(userId);
@@ -52,6 +54,10 @@ function getUserId(req: Request, res: Response): string | undefined {
 
 router.get("/", (_req, res) => {
   res.json({ packs: personalityPacks });
+});
+
+router.get("/csrf-token", (req, res) => {
+  res.json({ csrfToken: (req as any).csrfToken() });
 });
 
 router.post("/:id/install", async (req, res) => {

@@ -45,13 +45,22 @@ export default function PersonalityPacksPage() {
     setLoading(pack.id);
     setStatus("");
     try {
+      const csrfResponse = await fetch("/api/personality-packs/csrf-token", {
+        credentials: "include",
+      });
+      if (!csrfResponse.ok) throw new Error("Could not verify this request.");
+      const { csrfToken } = await csrfResponse.json();
       const response = await fetch(
         pack.id.startsWith("imported-")
           ? "/api/personality-packs/install"
           : `/api/personality-packs/${encodeURIComponent(pack.id)}/install`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": csrfToken,
+          },
+          credentials: "include",
           body: pack.id.startsWith("imported-") ? JSON.stringify(pack) : undefined,
         },
       );
