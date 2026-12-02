@@ -15,6 +15,7 @@ Meowstik is a personal AI assistant built on Google Gemini. It's not just a chat
 | **[FEATURES.md](./FEATURES.md)** | Full feature list with status |
 | **[TOOLS.md](./TOOLS.md)** | Every tool Gemini can call, with parameters |
 | **[TTS.md](./TTS.md)** | Voice synthesis — Chirp3-HD, voices, expressive styles |
+| **[Personality curation](../prompts/README.md#curating-a-personality-pack-from-social-media)** | Consent-based social export, voice examples, and reference corpus preparation |
 | **[SUMMARIZATION_ENGINE.md](./SUMMARIZATION_ENGINE.md)** | Conversation & feedback summarization |
 | **[EVOLUTION_ENGINE.md](./EVOLUTION_ENGINE.md)** | Self-improvement loop via feedback → GitHub PRs |
 | **[AGENTS.md](./AGENTS.md)** | Desktop Agent and Browser Extension setup |
