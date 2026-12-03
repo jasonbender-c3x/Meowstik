@@ -581,19 +581,11 @@ export function useChat({
                 setIsLoading(false);
 
                 const textToSpeak = cleanContentForTTS || aiMessageContent;
-                const stripped = textToSpeak.trim();
-                const isNonSpeakable =
-                  stripped.startsWith("{") ||
-                  stripped.startsWith("[") ||
-                  stripped.startsWith("<thinking>") ||
-                  stripped.startsWith("```") ||
-                  /^[\s\W]+$/.test(stripped);
                 const browserTTSPermitted = shouldPlayBrowserTTS();
 
                 console.log("[TTS] Final Stream Check:", {
                   speechEventsReceived,
                   browserTTSPermitted,
-                  isNonSpeakable,
                   textLength: textToSpeak?.length || 0,
                   cleanContentForTTS_Len: cleanContentForTTS?.length || 0,
                   aiMessageContent_Len: aiMessageContent?.length || 0,
@@ -602,8 +594,7 @@ export function useChat({
                 if (
                   textToSpeak &&
                   speechEventsReceived === 0 &&
-                  browserTTSPermitted &&
-                  !isNonSpeakable
+                  browserTTSPermitted
                 ) {
                   console.log(
                     "[TTS] No speech events received, triggered full response browser TTS fallback"
