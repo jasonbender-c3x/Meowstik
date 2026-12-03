@@ -13,7 +13,7 @@
 
 import { Router, Request, Response } from "express";
 import { computerUseService, ComputerAction } from "../services/computer-use";
-import { sendToExtension, getConnectedExtensions } from "./extension";
+import { dispatchToExtension, getConnectedExtensions } from "../websocket-extension";
 import { desktopRelayService } from "../services/desktop-relay-service";
 
 const router = Router();
@@ -216,7 +216,7 @@ router.post("/execute", async (req: Request, res: Response) => {
 
     const targetConnection = connectionId || connections[0].id;
     
-    const sent = sendToExtension(targetConnection, {
+    const sent = dispatchToExtension(targetConnection, {
       type: "execute_command",
       command: action.type,
       params: action
@@ -501,6 +501,5 @@ router.post("/run-task", async (req: Request, res: Response) => {
 });
 
 export default router;
-
 
 

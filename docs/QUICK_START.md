@@ -103,6 +103,9 @@ For the best experience, set up a Google Cloud service account with the Text-to-
 
 ## Replit Deployment
 
+> **[ARCHIVED / LEGACY REPLIT ERA]** The following deployment notes are
+> historical and are not the current local-first setup.
+
 If you're on Replit, all dependencies auto-install. Add your secrets via **Tools → Secrets**:
 
 ```
