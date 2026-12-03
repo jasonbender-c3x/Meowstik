@@ -1,5 +1,8 @@
 # Browser Extension Development Server Implementation Guide
 
+> Historical proposal only; its build commands and paths are not the current
+> extension workflow. See the [extension README](../../../../browser-extension/README.md).
+
 ## Table of Contents
 
 1. [Prerequisites](#prerequisites)

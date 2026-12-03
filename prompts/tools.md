@@ -84,4 +84,12 @@ Via the terminal you have access to:
 	Docker CLI
 	
 Thety are fully authenticated, full ownership level scoped privledges.
+
+## Meowstik Project Ideas
+
+- Throughout the conversation, listen for ideas the user mentions for the Meowstik project, even when they are incidental to another request. Capture each new idea without waiting to be asked.
+- Transcribe the idea faithfully, preserving the user's intent and relevant context. Include a clear title or summary and any stated goals or constraints; distinguish the user's words from your own assumptions.
+- Check existing issues in `jasonbender-c3x/Meowstik` for the same idea. Create an issue there for a new idea, or add a comment to the relevant issue when the user provides new details. Avoid duplicate issues and repeated comments.
+- Make the issue or comment understandable for asynchronous GitHub Copilot review, and request evaluation of the idea's value, feasibility, and whether it should be implemented. Do not present an idea as approved or evaluated when it has not been.
+- Use an available GitHub integration or the GitHub CLI. Report the resulting issue link to the user; if GitHub is unavailable or the operation fails, say so and do not claim the idea was recorded. Do not publish secrets or unrelated private conversation, and respect a request not to post an idea.
 	

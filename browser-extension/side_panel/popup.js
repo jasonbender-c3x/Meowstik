@@ -1,9 +1,9 @@
 /**
- * Sentinel AI Assistant - Unified Popup Controller
+ * Meowstik AI Assistant - Unified Popup Controller
  * Integrated with Native Downloader for Markdown Exports
  */
 
-class SentinelPopup {
+class MeowstikPopup {
   constructor() {
     this.setupUI();
     this.setupListeners();
@@ -134,8 +134,8 @@ class SentinelPopup {
     }
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const content = `# Sentinel AI - Bias Report & Research\nGenerated: ${new Date().toLocaleString()}\n\n${messages}`;
-    const filename = `sentinel_research_${timestamp}.md`;
+    const content = `# Meowstik - Chat Export\nGenerated: ${new Date().toLocaleString()}\n\n${messages}`;
+    const filename = `meowstik_export_${timestamp}.md`;
 
     // Request the background worker to handle the 'downloads' permission
     chrome.runtime.sendMessage({
@@ -167,5 +167,5 @@ class SentinelPopup {
 
 // Start the UI
 document.addEventListener('DOMContentLoaded', () => {
-  window.sentinelUI = new SentinelPopup();
+  window.meowstikUI = new MeowstikPopup();
 });
