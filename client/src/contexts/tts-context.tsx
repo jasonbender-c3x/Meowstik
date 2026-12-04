@@ -10,16 +10,18 @@
  * ╚══════════════════════════════════════════════════════════════════════════════╝
  */
 
+import { sanitizeForSpeech } from "@/features/chat/streamingSpeech";
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
+import { sanitizeTextForTTS, type VerbosityMode } from "@shared/tts";
+export type { VerbosityMode } from "@shared/tts";
 
 /**
  * Verbosity Modes:
- * - mute: Silent - no speech or chat output except critical alerts
- * - low: Concise responses - both text and speech kept brief, only essential information
- * - normal: Verbose responses - comprehensive text and speech, detailed explanations (default)
- * - experimental: Dual-voice discussion - model generates two-voice dialogue until user interrupts
+ * - mute: No speech
+ * - low: Brief spoken summary
+ * - normal: All non-code prose (default)
+ * - experimental: All non-code prose
  */
-export type VerbosityMode = "mute" | "low" | "normal" | "experimental";
 
 interface TTSContextValue {
   verbosityMode: VerbosityMode;
@@ -28,6 +30,7 @@ interface TTSContextValue {
   setIsMuted: (muted: boolean) => void;
   toggleMuted: () => void;
   speak: (text: string) => Promise<void>;
+  enqueueSpeech: (text: string) => void;
   stopSpeaking: () => void;
   isSpeaking: boolean;
   isSupported: boolean;
@@ -254,7 +257,10 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const queuedUtterancesRef = useRef(0);
+
   const stopSpeaking = useCallback(() => {
+    queuedUtterancesRef.current = 0;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -279,22 +285,12 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     // - All other modes = unmuted (audio allowed based on mode rules)
     if (mode === "mute") {
       setIsMutedState(true);
-      // Stop any active speech when switching to mute
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-        audioRef.current = null;
-      }
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-      setIsSpeaking(false);
-      setIsUsingBrowserTTS(false);
+      stopSpeaking();
     } else {
       // Clear the legacy mute flag for non-mute modes
       setIsMutedState(false);
     }
-  }, []);
+  }, [stopSpeaking]);
 
   // Helper: Should HD audio from "say" tool be played?
   // Play in all modes except mute
@@ -303,9 +299,8 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   }, [isMuted, verbosityMode]);
 
   // Helper: Should browser TTS speak the chat response?
-  // In normal and experimental modes, all content is spoken
   const shouldPlayBrowserTTS = useCallback(() => {
-    return !isMuted && (verbosityMode === "normal" || verbosityMode === "experimental");
+    return !isMuted && verbosityMode !== "mute";
   }, [isMuted, verbosityMode]);
 
   const setIsMuted = useCallback((muted: boolean) => {
@@ -356,18 +351,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     
     stopSpeaking();
     
-    const cleanText = text
-      .replace(/```\w*\n?/g, "")
-      .replace(/```/g, "")
-      .replace(/`([^`]+)`/g, "$1")
-      .replace(/\*\*([^*]+)\*\*/g, "$1")
-      .replace(/\*([^*]+)\*/g, "$1")
-      .replace(/#{1,6}\s*/g, "")
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-      .replace(/[_~]/g, "")
-      .replace(/\n{2,}/g, ". ")
-      .replace(/\n/g, " ")
-      .trim();
+    const cleanText = sanitizeTextForTTS(text, verbosityMode);
     
     if (!cleanText) {
       console.log("[TTS Context] No text to speak after cleaning");
@@ -378,6 +362,33 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     speakWithBrowserTTS(cleanText);
   }, [isMuted, verbosityMode, stopSpeaking, speakWithBrowserTTS]);
 
+  const enqueueSpeech = useCallback((text: string) => {
+    if (isMuted || verbosityMode === "mute" || !("speechSynthesis" in window)) return;
+    const cleanText = sanitizeForSpeech(text);
+    if (!cleanText) return;
+
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.rate = 1.1;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+    utterance.lang = "en-US";
+
+    const finish = () => {
+      queuedUtterancesRef.current = Math.max(0, queuedUtterancesRef.current - 1);
+      if (queuedUtterancesRef.current === 0) {
+        setIsSpeaking(false);
+        setIsUsingBrowserTTS(false);
+      }
+    };
+    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onend = finish;
+    utterance.onerror = finish;
+
+    queuedUtterancesRef.current += 1;
+    setIsUsingBrowserTTS(true);
+    window.speechSynthesis.speak(utterance);
+  }, [isMuted, verbosityMode]);
+
   return (
     <TTSContext.Provider
       value={{
@@ -387,6 +398,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
         setIsMuted,
         toggleMuted,
         speak,
+        enqueueSpeech,
         stopSpeaking,
         isSpeaking,
         isSupported,
@@ -412,6 +424,4 @@ export function useTTS() {
   }
   return context;
 }
-
-
 

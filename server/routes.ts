@@ -61,19 +61,13 @@ import type { Express } from "express";
  * HTTP server creation utility and Server type.
  * The httpServer is passed through and returned to enable WebSocket attachment later.
  */
-import { createServer, type Server } from "http";
+import { type Server } from "http";
 
 /**
  * Storage abstraction layer for database operations.
  * Provides type-safe CRUD methods for chats and messages.
  */
 import { storage } from "./storage";
-
-/**
- * RAG service for processing document attachments.
- * Chunks and vectorizes documents for retrieval augmented generation.
- */
-// import { ragService } from "./services/rag-service";
 
 /**
  * Zod validation schemas for request body validation.
@@ -87,7 +81,6 @@ import { insertChatSchema, insertMessageSchema, GUEST_USER_ID } from "@shared/sc
  * Provides streaming text generation capabilities.
  */
 import { GoogleGenAI, FunctionCallingConfigMode, type FunctionCall } from "@google/genai";
-import { geminiFunctionDeclarations } from "./gemini-tools";
 import { getToolDeclarations } from "./gemini-tools-guest";
 
 /**
@@ -99,6 +92,7 @@ import { toolDispatcher } from "./services/tool-dispatcher";
 import { type ToolCall } from "@shared/schema";
 import { recognizeFamilyMember } from "./services/family-recognition";
 import { stripAllVoiceTags } from "./services/style-parser";
+import { sanitizeTextForTTS, splitTextForTTS, type VerbosityMode } from "@shared/tts";
 
 import { createApiRouter } from "./routes/index";
 import diagRouter from "./routes/diag";
@@ -173,10 +167,7 @@ export async function registerRoutes(
   // GOOGLE AUTH SETUP
   // Sets up session management and OAuth flow with Google as the identity provider
   // ═════════════════════════════════════════════════════════════════════════
-  const { setupAuth, isAuthenticated } = await import("./googleAuth");
-  // console.log("[Routes] Calling setupAuth...");
-  // await setupAuth(app); // REMOVED: Already called in server/index.ts
-  // console.log("[Routes] setupAuth completed.");
+  const { isAuthenticated } = await import("./googleAuth");
   console.log("[Routes] Google Auth module imported.");
   
   // Import authentication status middleware
@@ -540,23 +531,6 @@ export async function registerRoutes(
         console.log(`[family] Session personalized for: ${familyMember.name}`);
       }
 
-      // RAG processing removed
-      // ragService
-      //   .ingestMessage(
-      //     userMessage.content,
-      //     req.params.id,
-      //     savedMessage.id,
-      //     "user",
-      //     undefined,
-      //     userId,
-      //   )
-      //   .catch((error) => {
-      //     console.error(
-      //       `[RAG] Failed to ingest user message ${savedMessage.id}:`,
-      //       error,
-      //     );
-      //   });
-
       // ─────────────────────────────────────────────────────────────────────
       // STEP 1.5: Process and save any attachments
       // ─────────────────────────────────────────────────────────────────────
@@ -598,9 +572,8 @@ export async function registerRoutes(
         const sanitizedContent = content.replace(/\\x00/g, "");
 
         // Save attachment to database
-        let savedAttachment;
         try {
-          savedAttachment = await storage.createAttachment({
+          await storage.createAttachment({
             messageId: savedMessage.id,
             type: att.type || "file",
             filename: att.filename || "unnamed",
@@ -616,11 +589,6 @@ export async function registerRoutes(
           // Continue processing without this attachment rather than failing the whole message
           continue;
         }
-
-        // RAG processing removed per user request
-        // ragService.processAttachment(savedAttachment).catch((error) => {
-        //   console.error(`RAG processing failed for ${att.filename}:`, error);
-        // });
       }
 
       // ─────────────────────────────────────────────────────────────────────
@@ -696,6 +664,8 @@ export async function registerRoutes(
       res.setHeader("Content-Type", "text/event-stream"); // SSE MIME type
       res.setHeader("Cache-Control", "no-cache"); // Don't cache the stream
       res.setHeader("Connection", "keep-alive"); // Keep connection open
+      res.setHeader("X-Accel-Buffering", "no"); // Disable proxy buffering
+      res.flushHeaders?.(); // Send headers immediately so chunks stream progressively
 
       // ─────────────────────────────────────────────────────────────────────
       // STEP 3.5: Compose system prompt using PromptComposer
@@ -713,17 +683,11 @@ export async function registerRoutes(
       // - RAG context from relevant document chunks
       // - Contextual instructions based on attachments
       // Get verbosity mode from client (mute, low, normal, experimental)
-      const verbosityMode = req.body.verbosityMode || "normal";
+      const verbosityMode: VerbosityMode = ["mute", "low", "normal", "experimental"].includes(req.body.verbosityMode)
+        ? req.body.verbosityMode : "normal";
       const useVoice = verbosityMode !== "mute";
-      
-      // Determine content verbosity level for prompt context
-      const contentVerbosity = (() => {
-        switch (verbosityMode) {
-          case "mute": return "minimal";
-          case "low": return "low";
-          default: return "verbose"; // normal and experimental
-        }
-      })();
+      let speechDelivered = false;
+      const spokenUtterances: string[] = [];
       
       const composedPrompt = await promptComposer.compose({
         textContent: req.body.content || "",
@@ -734,78 +698,7 @@ export async function registerRoutes(
         // userId: userId, // Pass userId for data isolation in RAG context
       });
       
-      // Add voice/verbosity instructions based on mode
-      let finalSystemPrompt = composedPrompt.systemPrompt;
-      if (useVoice) {
-        let voiceInstruction = "";
-        
-        switch (verbosityMode) {
-          case "low":
-            voiceInstruction = `
-## VERBOSITY MODE: LOW (Concise Text & Speech)
-The user has LOW verbosity mode enabled. Keep both text and speech responses concise.
-- Keep responses brief and focused - aim for 1-3 sentences maximum
-- Use the \`say\` tool to provide concise spoken summaries
-- Provide only essential information without elaboration
-- Example: User asks "What's the weather?" → Response: "It's 72°F and sunny in your area."
-`;
-            break;
-            
-          case "normal":
-            voiceInstruction = `
-## VERBOSITY MODE: NORMAL (Verbose Text & Speech)
-The user has NORMAL verbosity mode enabled. Provide comprehensive, detailed responses in both text and speech.
-- Use the \`say\` tool to speak your complete responses
-- All text sent via \`write\` (except code blocks) should also be spoken
-- Provide thorough explanations with context and details
-- CALL the tools natively using the function calling interface.
-`;
-            break;
-            
-          case "experimental":
-            voiceInstruction = `
-## VERBOSITY MODE: EXPERIMENTAL (Dual-Voice Discussion)
-The user has EXPERIMENTAL mode enabled - generate a two-voice discussion format.
-- Structure your response as a dialogue between two AI personas discussing the topic
-- Use the \`say\` tool to present this discussion format
-- Continue the discussion until the user interrupts (barge-in)
-- Make the conversation natural, with back-and-forth exchanges
-- Example format:
-  Persona A: "That's an interesting question about..."
-  Persona B: "I agree, and I'd add that..."
-  Persona A: "Exactly! And another key point is..."
-`;
-            break;
-        }
-        
-        finalSystemPrompt = voiceInstruction + "\\n\\n" + finalSystemPrompt;
-      } else {
-        // Mute mode - minimal output, alerts only
-        const muteInstruction = `
-## VERBOSITY MODE: MUTE (Alerts Only)
-The user has MUTE mode enabled. Minimize all output.
-- Only respond to critical alerts or explicit user queries
-- Keep responses to absolute minimum (1 sentence or less)
-- No voice output whatsoever
-- Skip conversational niceties and get straight to the essential information
-`;
-        finalSystemPrompt = muteInstruction + "\\n\\n" + finalSystemPrompt;
-      }
-      
-      // Add content verbosity instruction
-      if (contentVerbosity === "low") {
-        const verbosityNote = "\\n\\n**Content Verbosity: LOW** - Keep all responses concise and focused. Maximum 1-3 sentences.\\n";
-        finalSystemPrompt = finalSystemPrompt + verbosityNote;
-      } else if (contentVerbosity === "minimal") {
-        const verbosityNote = "\\n\\n**Content Verbosity: MINIMAL** - Only respond to critical alerts or explicit queries. Maximum 1 sentence.\\n";
-        finalSystemPrompt = finalSystemPrompt + verbosityNote;
-      } else if (contentVerbosity === "verbose") {
-        const verbosityNote = "\\n\\n**Content Verbosity: VERBOSE** - Provide comprehensive, detailed explanations with context and examples.\\n";
-        finalSystemPrompt = finalSystemPrompt + verbosityNote;
-      }
-      
-      // Replace composedPrompt.systemPrompt with our modified version
-      const modifiedPrompt = { ...composedPrompt, systemPrompt: finalSystemPrompt };
+      const modifiedPrompt = composedPrompt;
 
       console.log(
         `System prompt composed: ${composedPrompt.systemPrompt.length} chars, ${composedPrompt.attachments.length} attachments`,
@@ -1125,8 +1018,6 @@ The user has MUTE mode enabled. Minimize all output.
             // Special handling for say tool — generate TTS audio and display text in chat
             if (toolCall.type === "say" && toolResult.success) {
               const { utterance, voice } = toolCall.parameters as { utterance: string; voice?: string };
-              // Strip ALL voice-style tags (e.g. [style: warm]) from display text;
-              // the raw utterance (with tags) is still forwarded to the TTS engine below.
               const cleanUtterance = stripAllVoiceTags(utterance || "");
 
               if (cleanUtterance.trim()) {
@@ -1137,33 +1028,41 @@ The user has MUTE mode enabled. Minimize all output.
                 sendChatContent += cleanUtterance + "\n\n";
 
                 // Generate and stream TTS audio
-                if (useVoice) {
+                const ttsText = sanitizeTextForTTS(cleanUtterance, verbosityMode);
+                if (ttsText && (verbosityMode !== "low" || !speechDelivered)) {
                   try {
                     const provider = process.env.TTS_PROVIDER || "google";
                     let ttsResult;
-                    if (provider === "elevenlabs" || provider === "11labs") {
-                      const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
-                      ttsResult = await generateSingleSpeakerAudio(utterance, voice || DEFAULT_ELEVENLABS_VOICE);
-                    } else {
-                      const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
-                      ttsResult = await generateSingleSpeakerAudio(utterance, voice || DEFAULT_TTS_VOICE);
-                    }
-                    if (ttsResult.audioBase64) {
-                      console.log(`[Routes][SAY] ✓ Audio generated, length: ${ttsResult.audioBase64.length}`);
-                      res.write(`data: ${JSON.stringify({
-                        speech: {
-                          utterance: cleanUtterance,
-                          audioGenerated: true,
-                          audioBase64: ttsResult.audioBase64,
-                          mimeType: ttsResult.mimeType || "audio/mpeg",
-                          duration: ttsResult.duration,
-                        }
-                      })}
+                    let utteranceDelivered = true;
+                    const style = utterance.match(/^\[style:\s*[a-zA-Z]+\]\s*/i)?.[0] || "";
+                    for (const chunk of splitTextForTTS(ttsText)) {
+                      if (provider === "elevenlabs" || provider === "11labs") {
+                        const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
+                        ttsResult = await generateSingleSpeakerAudio(style + chunk, voice || DEFAULT_ELEVENLABS_VOICE);
+                      } else {
+                        const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
+                        ttsResult = await generateSingleSpeakerAudio(style + chunk, voice || DEFAULT_TTS_VOICE);
+                      }
+                      if (ttsResult.audioBase64) {
+                        speechDelivered = true;
+                        console.log(`[Routes][SAY] ✓ Audio generated, length: ${ttsResult.audioBase64.length}`);
+                        res.write(`data: ${JSON.stringify({
+                          speech: {
+                            utterance: chunk,
+                            audioGenerated: true,
+                            audioBase64: ttsResult.audioBase64,
+                            mimeType: ttsResult.mimeType || "audio/mpeg",
+                            duration: ttsResult.duration,
+                          }
+                        })}
 
 `);
-                    } else {
-                      console.warn(`[Routes][SAY] TTS returned no audio: ${ttsResult.error}`);
+                      } else {
+                        utteranceDelivered = false;
+                        console.warn(`[Routes][SAY] TTS returned no audio: ${ttsResult.error}`);
+                      }
                     }
+                    if (utteranceDelivered) spokenUtterances.push(cleanUtterance);
                   } catch (ttsErr) {
                     console.error(`[Routes][SAY] TTS failed:`, ttsErr);
                   }
@@ -1302,12 +1201,12 @@ The user has MUTE mode enabled. Minimize all output.
               const limitedSummary = hasNoTruncate ? summary : (summary.length > 500 ? summary.substring(0, 500) + "..." : summary);
               return `• ${r.type}: ${limitedSummary}`;
             })
-            .join("\\n");
+            .join("\n");
           
           // Provide tool results to the model as a user message
           agenticHistory.push({
             role: "user", 
-            parts: [{ text: `Tool results:\\n${toolResultsText}\\n\\nContinue with more tools or call end_turn when ready.` }]
+            parts: [{ text: `Tool results:\n${toolResultsText}\n\nContinue with more tools, or reply in plain text when you are done.` }]
           });
           
           // Call LLM again with native function calling
@@ -1352,7 +1251,7 @@ The user has MUTE mode enabled. Minimize all output.
              usageMetadata.totalTokenCount += loopTurnUsage.totalTokenCount || 0;
           }
           
-          fullResponse += `\\n\\n[Turn ${loopIteration}]\\n${loopResponse}`;
+          fullResponse += `\n\n[Turn ${loopIteration}]\n${loopResponse}`;
           
           // Convert function calls to ToolCall format
           if (loopFunctionCalls.length > 0) {
@@ -1392,7 +1291,7 @@ The user has MUTE mode enabled. Minimize all output.
             parsedResponse = loopParsedResponse;
           } else {
             // No function calls - LLM responded with plain text, treat as implicit end_turn
-            console.log(`[AGENTIC LOOP] Turn ${loopIteration} - No function calls, treating as implicit end_turn`);
+            console.log(`[AGENTIC LOOP] Turn ${loopIteration} - No function calls, terminating turn implicitly`);
             const plainTextResponse = stripAllVoiceTags(loopResponse.trim());
             if (plainTextResponse) {
               res.write(`data: ${JSON.stringify({ text: plainTextResponse })}
@@ -1456,24 +1355,6 @@ The user has MUTE mode enabled. Minimize all output.
         geminiContent: geminiContentToStore,
         metadata: Object.keys(messageMetadata).length > 0 ? messageMetadata : undefined,
       });
-
-      // Ingest AI response for RAG recall (async, don't block)
-      // RAG processing removed
-      // ragService
-      //   .ingestMessage(
-      //     finalContent,
-      //     req.params.id,
-      //     savedAiMessage.id,
-      //     "ai",
-      //     undefined,
-      //     userId,
-      //   )
-      //   .catch((error) => {
-      //     console.error(
-      //       `[RAG] Failed to ingest AI message ${savedAiMessage.id}:`,
-      //       error,
-      //     );
-      //   });
 
       // Log to LLM debug buffer for debugging
       try {
@@ -1581,40 +1462,42 @@ The user has MUTE mode enabled. Minimize all output.
       // ─────────────────────────────────────────────────────────────────────
       // FALLBACK TTS: Only if zero streaming sentences AND zero say-tool calls
       // ─────────────────────────────────────────────────────────────────────
-      const sayToolCalled = toolResults.some(r => r.type === "say" && r.success);
-      if (useVoice && !sayToolCalled && finalContent && finalContent.trim().length > 0) {
+      let remainingContent = finalContent || "";
+      for (const utterance of spokenUtterances) {
+        remainingContent = remainingContent.replace(utterance, "");
+      }
+      const ttsText = sanitizeTextForTTS(remainingContent, verbosityMode);
+      if (useVoice && (verbosityMode !== "low" || !speechDelivered) && ttsText) {
         console.log(`[Routes][TTS-Fallback] No streaming TTS or say tool, generating single fallback`);
         try {
           const provider = process.env.TTS_PROVIDER || "google";
           let ttsResult;
-          const ttsText = finalContent.length > 500 
-            ? finalContent.substring(0, 500) + "..."
-            : finalContent;
+          for (const chunk of splitTextForTTS(ttsText)) {
+            if (provider === "elevenlabs" || provider === "11labs") {
+              const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
+              ttsResult = await generateSingleSpeakerAudio(chunk, DEFAULT_ELEVENLABS_VOICE);
+            } else {
+              const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
+              ttsResult = await generateSingleSpeakerAudio(chunk, DEFAULT_TTS_VOICE);
+            }
 
-          if (provider === "elevenlabs" || provider === "11labs") {
-            const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
-            ttsResult = await generateSingleSpeakerAudio(ttsText, DEFAULT_ELEVENLABS_VOICE);
-          } else {
-            const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
-            ttsResult = await generateSingleSpeakerAudio(ttsText, DEFAULT_TTS_VOICE);
-          }
-
-          if (ttsResult.audioBase64) {
-            console.log(`[Routes][TTS-Fallback] ✓ Generated fallback audio via ${provider}, length: ${ttsResult.audioBase64.length}`);
-            res.write(
-              `data: ${JSON.stringify({
-                speech: {
-                  utterance: ttsText,
-                  audioGenerated: true,
-                  audioBase64: ttsResult.audioBase64,
-                  mimeType: ttsResult.mimeType || "audio/mpeg",
-                  duration: ttsResult.duration,
-                  fallback: true,
-                },
-              })}
+            if (ttsResult.audioBase64) {
+              console.log(`[Routes][TTS-Fallback] ✓ Generated fallback audio via ${provider}, length: ${ttsResult.audioBase64.length}`);
+              res.write(
+                `data: ${JSON.stringify({
+                  speech: {
+                    utterance: chunk,
+                    audioGenerated: true,
+                    audioBase64: ttsResult.audioBase64,
+                    mimeType: ttsResult.mimeType || "audio/mpeg",
+                    duration: ttsResult.duration,
+                    fallback: true,
+                  },
+                })}
 
 `,
-            );
+              );
+            }
           }
         } catch (ttsError) {
           console.error(`[Routes][TTS-Fallback] Failed:`, ttsError);
@@ -2074,7 +1957,7 @@ The user has MUTE mode enabled. Minimize all output.
     }
   });
 
-  app.post("/api/debug/errors/analyze", async (req, res) => {
+  app.post("/api/debug/errors/analyze", async (_req, res) => {
     try {
       const { llmErrorBuffer } = await import("./services/llm-error-buffer");
       const { GoogleGenAI } = await import("@google/genai");

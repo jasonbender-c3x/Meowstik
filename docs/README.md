@@ -22,6 +22,7 @@ Meowstik is a personal AI assistant built on Google Gemini. It's not just a chat
 | **[INTEGRATIONS.md](./INTEGRATIONS.md)** | Google, Twilio, GitHub, ElevenLabs |
 | **[DEPLOYMENT.md](./DEPLOYMENT.md)** | Legacy deployment notes (includes Replit-era instructions) |
 | **[copilot/index.md](./copilot/index.md)** | Instructions for GitHub Copilot working on this repo |
+| **[copilot/website-deployment-assessment.md](./copilot/website-deployment-assessment.md)** | Copilot's capability to scaffold and deploy static websites |
 
 For local setup, start with the quick start above. The older `core/` guides and
 the [local development guide](./local-development.md) are historical; see their
