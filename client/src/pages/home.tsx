@@ -816,19 +816,10 @@ export default function Home() {
                 
                 // Only use browser TTS if NO speech events arrived (no HD audio or streaming TTS)
                 const textToSpeak = cleanContentForTTS || aiMessageContent;
-                // Detect content that should not be spoken: raw JSON, XML/thinking tags,
-                // code fences, or content that is entirely punctuation/symbols after stripping.
-                const stripped = textToSpeak.trim();
-                const isNonSpeakable =
-                  stripped.startsWith('{') ||
-                  stripped.startsWith('[') ||
-                  stripped.startsWith('<thinking>') ||
-                  stripped.startsWith('```') ||
-                  /^[\s\W]+$/.test(stripped);
                 const browserTTSPermitted = shouldPlayBrowserTTS();
                 
 
-                if (textToSpeak && speechEventsReceived === 0 && browserTTSPermitted && !isNonSpeakable) {
+                if (textToSpeak && speechEventsReceived === 0 && browserTTSPermitted) {
                   speak(textToSpeak);
                 } else if (speechEventsReceived > 0) {
                 }

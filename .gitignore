@@ -25,6 +25,9 @@ data/
 notebooklm-ingest/
 # Sensitive/temp files
 *.bak
+*~
+test_*.jpg
+webcam_test.jpg
 *.bak2
 meowstik-key.json
 server.log

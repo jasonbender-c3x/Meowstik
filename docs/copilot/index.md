@@ -4,6 +4,12 @@
 
 ---
 
+## Related Assessment
+
+- [Website scaffolding and deployment assessment](./website-deployment-assessment.md) — capability, limits, and a recommended GitHub Pages / Cloudflare Pages workflow
+
+---
+
 ## What This Codebase Is
 
 Meowstik is an AI personal assistant (meta-agent) built on:

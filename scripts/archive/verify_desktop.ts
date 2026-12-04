@@ -1,4 +1,4 @@
-import { desktopService } from './server/services/desktop-service.js';
+import { desktopService } from '../../server/services/desktop-service.js';
 import fs from 'fs';
 
 console.log('Testing DesktopService integration...');

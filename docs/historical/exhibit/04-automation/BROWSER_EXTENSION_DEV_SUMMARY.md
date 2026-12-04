@@ -1,5 +1,8 @@
 # Browser Extension Development Server - Quick Reference
 
+> Historical proposal only; its build commands and paths are not the current
+> extension workflow. See the [extension README](../../../../browser-extension/README.md).
+
 ## 📁 Documents Created
 
 This issue creates three comprehensive documents to set up a modern development environment for the Meowstik browser extension:
