@@ -61,19 +61,13 @@ import type { Express } from "express";
  * HTTP server creation utility and Server type.
  * The httpServer is passed through and returned to enable WebSocket attachment later.
  */
-import { createServer, type Server } from "http";
+import { type Server } from "http";
 
 /**
  * Storage abstraction layer for database operations.
  * Provides type-safe CRUD methods for chats and messages.
  */
 import { storage } from "./storage";
-
-/**
- * RAG service for processing document attachments.
- * Chunks and vectorizes documents for retrieval augmented generation.
- */
-// import { ragService } from "./services/rag-service";
 
 /**
  * Zod validation schemas for request body validation.
@@ -87,7 +81,6 @@ import { insertChatSchema, insertMessageSchema, GUEST_USER_ID } from "@shared/sc
  * Provides streaming text generation capabilities.
  */
 import { GoogleGenAI, FunctionCallingConfigMode, type FunctionCall } from "@google/genai";
-import { geminiFunctionDeclarations } from "./gemini-tools";
 import { getToolDeclarations } from "./gemini-tools-guest";
 
 /**
@@ -174,10 +167,7 @@ export async function registerRoutes(
   // GOOGLE AUTH SETUP
   // Sets up session management and OAuth flow with Google as the identity provider
   // ═════════════════════════════════════════════════════════════════════════
-  const { setupAuth, isAuthenticated } = await import("./googleAuth");
-  // console.log("[Routes] Calling setupAuth...");
-  // await setupAuth(app); // REMOVED: Already called in server/index.ts
-  // console.log("[Routes] setupAuth completed.");
+  const { isAuthenticated } = await import("./googleAuth");
   console.log("[Routes] Google Auth module imported.");
   
   // Import authentication status middleware
@@ -541,23 +531,6 @@ export async function registerRoutes(
         console.log(`[family] Session personalized for: ${familyMember.name}`);
       }
 
-      // RAG processing removed
-      // ragService
-      //   .ingestMessage(
-      //     userMessage.content,
-      //     req.params.id,
-      //     savedMessage.id,
-      //     "user",
-      //     undefined,
-      //     userId,
-      //   )
-      //   .catch((error) => {
-      //     console.error(
-      //       `[RAG] Failed to ingest user message ${savedMessage.id}:`,
-      //       error,
-      //     );
-      //   });
-
       // ─────────────────────────────────────────────────────────────────────
       // STEP 1.5: Process and save any attachments
       // ─────────────────────────────────────────────────────────────────────
@@ -599,9 +572,8 @@ export async function registerRoutes(
         const sanitizedContent = content.replace(/\\x00/g, "");
 
         // Save attachment to database
-        let savedAttachment;
         try {
-          savedAttachment = await storage.createAttachment({
+          await storage.createAttachment({
             messageId: savedMessage.id,
             type: att.type || "file",
             filename: att.filename || "unnamed",
@@ -617,11 +589,6 @@ export async function registerRoutes(
           // Continue processing without this attachment rather than failing the whole message
           continue;
         }
-
-        // RAG processing removed per user request
-        // ragService.processAttachment(savedAttachment).catch((error) => {
-        //   console.error(`RAG processing failed for ${att.filename}:`, error);
-        // });
       }
 
       // ─────────────────────────────────────────────────────────────────────
@@ -1239,7 +1206,7 @@ export async function registerRoutes(
           // Provide tool results to the model as a user message
           agenticHistory.push({
             role: "user", 
-            parts: [{ text: `Tool results:\n${toolResultsText}\n\nContinue with more tools or call end_turn when ready.` }]
+            parts: [{ text: `Tool results:\n${toolResultsText}\n\nContinue with more tools, or reply in plain text when you are done.` }]
           });
           
           // Call LLM again with native function calling
@@ -1324,7 +1291,7 @@ export async function registerRoutes(
             parsedResponse = loopParsedResponse;
           } else {
             // No function calls - LLM responded with plain text, treat as implicit end_turn
-            console.log(`[AGENTIC LOOP] Turn ${loopIteration} - No function calls, treating as implicit end_turn`);
+            console.log(`[AGENTIC LOOP] Turn ${loopIteration} - No function calls, terminating turn implicitly`);
             const plainTextResponse = stripAllVoiceTags(loopResponse.trim());
             if (plainTextResponse) {
               res.write(`data: ${JSON.stringify({ text: plainTextResponse })}
@@ -1388,24 +1355,6 @@ export async function registerRoutes(
         geminiContent: geminiContentToStore,
         metadata: Object.keys(messageMetadata).length > 0 ? messageMetadata : undefined,
       });
-
-      // Ingest AI response for RAG recall (async, don't block)
-      // RAG processing removed
-      // ragService
-      //   .ingestMessage(
-      //     finalContent,
-      //     req.params.id,
-      //     savedAiMessage.id,
-      //     "ai",
-      //     undefined,
-      //     userId,
-      //   )
-      //   .catch((error) => {
-      //     console.error(
-      //       `[RAG] Failed to ingest AI message ${savedAiMessage.id}:`,
-      //       error,
-      //     );
-      //   });
 
       // Log to LLM debug buffer for debugging
       try {
@@ -2008,7 +1957,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/debug/errors/analyze", async (req, res) => {
+  app.post("/api/debug/errors/analyze", async (_req, res) => {
     try {
       const { llmErrorBuffer } = await import("./services/llm-error-buffer");
       const { GoogleGenAI } = await import("@google/genai");

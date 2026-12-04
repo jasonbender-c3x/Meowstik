@@ -22,7 +22,7 @@ export const guestToolDeclarations: FunctionDeclaration[] = [
   // ═══════════════════════════════════════════════════════════════════════════
   {
     name: "send_chat",
-    description: "Send content to the chat window. NON-TERMINATING - does not end your turn. You can call this multiple times to provide incremental updates. Must explicitly call end_turn to finish.",
+    description: "Send content to the chat window. NON-TERMINATING - does not end your turn. You can call this multiple times to provide incremental updates.",
     parametersJsonSchema: {
       type: "object",
       properties: {
@@ -32,33 +32,6 @@ export const guestToolDeclarations: FunctionDeclaration[] = [
         }
       },
       required: ["content"]
-    }
-  },
-  {
-    name: "end_turn",
-    description: "Terminate your turn in the interactive agentic loop and return control to the user. This is the ONLY way to end your turn - call this when you have completed your response.",
-    parametersJsonSchema: {
-      type: "object",
-      properties: {}
-    }
-  },
-  {
-    name: "say",
-    description: "Generate HD voice audio output. NON-BLOCKING and NON-TERMINATING - speech generation happens concurrently with other operations. Use alongside or before send_chat. Must call end_turn to finish your turn.",
-    parametersJsonSchema: {
-      type: "object",
-      properties: {
-        utterance: {
-          type: "string",
-          description: "Text to speak aloud"
-        },
-        voice: {
-          type: "string",
-          enum: ["Kore", "Puck", "Charon", "Fenrir", "Aoede", "Leda", "Orus", "Zephyr"],
-          description: "Voice to use (default: Kore)"
-        }
-      },
-      required: ["utterance"]
     }
   },
   {
