@@ -10,6 +10,7 @@
  * ╚══════════════════════════════════════════════════════════════════════════════╝
  */
 
+import { sanitizeForSpeech } from "@/features/chat/streamingSpeech";
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { sanitizeTextForTTS, type VerbosityMode } from "@shared/tts";
 export type { VerbosityMode } from "@shared/tts";
@@ -29,6 +30,7 @@ interface TTSContextValue {
   setIsMuted: (muted: boolean) => void;
   toggleMuted: () => void;
   speak: (text: string) => Promise<void>;
+  enqueueSpeech: (text: string) => void;
   stopSpeaking: () => void;
   isSpeaking: boolean;
   isSupported: boolean;
@@ -255,7 +257,10 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const queuedUtterancesRef = useRef(0);
+
   const stopSpeaking = useCallback(() => {
+    queuedUtterancesRef.current = 0;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -357,6 +362,33 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     speakWithBrowserTTS(cleanText);
   }, [isMuted, verbosityMode, stopSpeaking, speakWithBrowserTTS]);
 
+  const enqueueSpeech = useCallback((text: string) => {
+    if (isMuted || verbosityMode === "mute" || !("speechSynthesis" in window)) return;
+    const cleanText = sanitizeForSpeech(text);
+    if (!cleanText) return;
+
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.rate = 1.1;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+    utterance.lang = "en-US";
+
+    const finish = () => {
+      queuedUtterancesRef.current = Math.max(0, queuedUtterancesRef.current - 1);
+      if (queuedUtterancesRef.current === 0) {
+        setIsSpeaking(false);
+        setIsUsingBrowserTTS(false);
+      }
+    };
+    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onend = finish;
+    utterance.onerror = finish;
+
+    queuedUtterancesRef.current += 1;
+    setIsUsingBrowserTTS(true);
+    window.speechSynthesis.speak(utterance);
+  }, [isMuted, verbosityMode]);
+
   return (
     <TTSContext.Provider
       value={{
@@ -366,6 +398,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
         setIsMuted,
         toggleMuted,
         speak,
+        enqueueSpeech,
         stopSpeaking,
         isSpeaking,
         isSupported,
