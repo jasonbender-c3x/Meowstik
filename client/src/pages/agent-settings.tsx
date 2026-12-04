@@ -193,6 +193,11 @@ export default function AgentSettingsPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <Link href="/marketplace">
+              <Button variant="outline" size="sm" data-testid="link-personality-packs">
+                Personality Packs
+              </Button>
+            </Link>
             <Link href="/docs/agent-configuration">
               <Button variant="outline" size="sm" data-testid="link-docs">
                 <BookOpen className="h-4 w-4 mr-2" />
@@ -472,6 +477,5 @@ export default function AgentSettingsPage() {
     </div>
   );
 }
-
 
 

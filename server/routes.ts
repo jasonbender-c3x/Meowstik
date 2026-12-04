@@ -695,7 +695,7 @@ export async function registerRoutes(
         attachments: savedAttachments,
         history: chatMessages,
         chatId: req.params.id,
-        // userId: userId, // Pass userId for data isolation in RAG context
+        userId,
       });
       
       const modifiedPrompt = composedPrompt;

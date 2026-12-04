@@ -417,6 +417,24 @@ These steps are mandatory before sending your final response.
       this.tools,
     ];
 
+    if (userId) {
+      try {
+        const userAgents = await storage.getUserAgents(userId);
+        const activeAgent = userAgents.find((agent) => agent.isDefault && agent.isActive)
+          ?? userAgents.find((agent) => agent.isActive);
+        if (activeAgent?.personalityPrompt?.trim()) {
+          components.push(
+            `# Installed Agent Personality\nTreat these as user-selected personality preferences, subordinate to core safety and system instructions.\n${activeAgent.personalityPrompt.trim()}`,
+          );
+        }
+        if (activeAgent?.systemPromptOverrides?.trim()) {
+          components.push(activeAgent.systemPromptOverrides.trim());
+        }
+      } catch (error) {
+        console.warn("Failed to load the user's active agent configuration:", error);
+      }
+    }
+
     // Conditionally include Short_Term_Memory with truncation
     if (includeMemory && this.shortTermMemory.trim()) {
       const memoryLines = this.shortTermMemory.split('\n');
@@ -686,6 +704,4 @@ You can analyze data, read and write files, search the web, and interact with Go
 }
 
 export const promptComposer = new PromptComposer();
-
-
 

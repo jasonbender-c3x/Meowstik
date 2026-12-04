@@ -116,6 +116,7 @@ import VoiceLabPage from "@/pages/voice-lab";
 import SoundSettingsPage from "@/pages/sound-settings";
 import CommunicationsPage from "@/pages/communications";
 import PromptComposerPage from "@/pages/prompt-composer";
+import PersonalityPacksPage from "@/pages/personality-packs";
 
 import { TTSProvider } from "@/contexts/tts-context";
 import { LocalDriveProvider } from "@/contexts/LocalDriveContext";
@@ -292,6 +293,10 @@ function Router() {
       <Route path="/agent-settings">
         {() => <ProtectedRoute><AgentSettingsPage /></ProtectedRoute>}
       </Route>
+
+      <Route path="/marketplace">
+        {() => <ProtectedRoute><PersonalityPacksPage /></ProtectedRoute>}
+      </Route>
       
       <Route path="/prompt-composer">
         {() => <ProtectedRoute><PromptComposerPage /></ProtectedRoute>}
@@ -382,6 +387,5 @@ function App() {
  * This is the single entry point for the React application
  */
 export default App;
-
 
 
