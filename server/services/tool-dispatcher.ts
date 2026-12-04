@@ -16,57 +16,19 @@
  */
 
 import { storage } from "../storage";
-import { webSearch, formatSearchResult } from "../integrations/web-search";
-import {
-  structuredLLMResponseSchema,
-  type StructuredLLMResponse,
-  type ToolCall,
-  type FileOperation,
-  type BinaryFileOperation,
-  type AutoexecScript,
-  httpGetParamsSchema,
-  httpPostParamsSchema,
-  httpPutParamsSchema,
-  copilotSendReportParamsSchema,
-} from "@shared/schema";
-import { httpGet, httpPost, httpPut, type HttpResponse } from "../integrations/http-client";
-import * as googleTasks from "../integrations/google-tasks";
-import * as gmail from "../integrations/gmail";
-import * as googleCalendar from "../integrations/google-calendar";
-import * as googleDrive from "../integrations/google-drive";
-import * as googleDocs from "../integrations/google-docs";
-import * as googleSheets from "../integrations/google-sheets";
-import * as googleContacts from "../integrations/google-contacts";
-import * as github from "../integrations/github";
-import * as twilio from "../integrations/twilio";
-import * as sshService from "./ssh-service";
-import * as arduino from "../integrations/arduino";
-import * as adb from "../integrations/adb";
-import * as fileQueue from "./file-queue";
-import * as petoi from "../integrations/petoi";
-import * as printer3d from "../integrations/printer3d";
-import * as kicad from "../integrations/kicad";
+import { webSearch } from "../integrations/web-search";
+import { structuredLLMResponseSchema, type ToolCall } from "@shared/schema";
 import * as chromecast from "./chromecast-service";
 import * as camera from "./camera-service";
-import { clientRouter } from "./client-router";
 import { exec } from "child_process";
 import { promisify } from "util";
 import * as fs from "fs/promises";
-import * as path from "path";
-import * as os from "os";
-import { z } from "zod";
-import { copilotService } from "./copilot-service";
 
 const execAsync = promisify(exec);
 
 export class ToolDispatcher {
-  private readonly workspaceDir: string;
   private sseResponse?: any;
 
-  constructor() {
-    this.workspaceDir = process.cwd();
-  }
-  
   setSseResponse(res: any) {
     this.sseResponse = res;
   }

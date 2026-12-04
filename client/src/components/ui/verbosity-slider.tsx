@@ -1,12 +1,12 @@
 
 /**
- * VerbositySlider - Controls voice output level and chat verbosity
+ * VerbositySlider - Controls voice output level
  * 
- * 4 Modes (aligned for both text and speech):
- * - Mute: Silent (alerts only)
- * - Low: Concise text & speech
- * - Normal: Verbose text & speech (default)
- * - Experimental: Dual-voice discussion mode
+ * 4 Modes:
+ * - Mute: Silent
+ * - Low: Brief spoken summary
+ * - Normal: Full spoken response (default)
+ * - Experimental: Full spoken response
  */
 
 import { useTTS, type VerbosityMode } from "@/contexts/tts-context";
@@ -15,10 +15,10 @@ import { motion } from "framer-motion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const modes: { id: VerbosityMode; icon: React.ReactNode; label: string; description: string }[] = [
-  { id: "mute", icon: <VolumeX className="h-4 w-4" />, label: "Mute", description: "Silent (alerts only)" },
-  { id: "low", icon: <Volume1 className="h-4 w-4" />, label: "Low", description: "Concise text & speech" },
-  { id: "normal", icon: <Volume2 className="h-4 w-4" />, label: "Normal", description: "Verbose text & speech" },
-  { id: "experimental", icon: <Radio className="h-4 w-4" />, label: "Experimental", description: "Dual-voice discussion mode" },
+  { id: "mute", icon: <VolumeX className="h-4 w-4" />, label: "Mute", description: "No speech" },
+  { id: "low", icon: <Volume1 className="h-4 w-4" />, label: "Low", description: "Brief spoken summary" },
+  { id: "normal", icon: <Volume2 className="h-4 w-4" />, label: "Normal", description: "Full spoken response" },
+  { id: "experimental", icon: <Radio className="h-4 w-4" />, label: "Experimental", description: "Full spoken response" },
 ];
 
 const DEFAULT_MODE: VerbosityMode = "normal";
@@ -93,6 +93,5 @@ export function VerbosityIndicator() {
     </TooltipProvider>
   );
 }
-
 
 
