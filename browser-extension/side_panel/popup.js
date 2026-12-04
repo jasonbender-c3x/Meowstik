@@ -1,28 +1,47 @@
 /**
- * Sentinel AI Assistant - Unified Popup Controller
+ * Meowstik AI Assistant - Unified Popup Controller
  * Integrated with Native Downloader for Markdown Exports
  */
 
-class SentinelPopup {
+class MeowstikPopup {
   constructor() {
     this.setupUI();
     this.setupListeners();
     this.initAudio();
+    this.refreshConnectionStatus();
   }
 
   setupUI() {
     this.chatContainer = document.getElementById('chat-messages');
-    this.userInput = document.getElementById('user-input');
+    this.userInput = document.getElementById('chat-input');
     this.sendBtn = document.getElementById('send-btn');
     this.exportBtn = document.getElementById('export-btn'); // New Export Button
     this.statusIndicator = document.getElementById('status-indicator');
+    this.connectionStatus = document.getElementById('connection-status');
+    this.serverUrl = document.getElementById('server-url');
+    this.saveSettingsBtn = document.getElementById('save-settings-btn');
+    this.connectBtn = document.getElementById('connect-btn');
   }
 
   setupListeners() {
-    this.sendBtn.addEventListener('click', () => this.handleSendMessage());
-    this.userInput.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') this.handleSendMessage();
+    this.sendBtn?.addEventListener('click', () => this.handleSendMessage());
+    this.userInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        this.handleSendMessage();
+      }
     });
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(item => item.classList.toggle('active', item === tab));
+        document.querySelectorAll('.tab-content').forEach(content => {
+          content.classList.toggle('hidden', content.id !== `${tab.dataset.tab}-tab`);
+        });
+      });
+    });
+    this.saveSettingsBtn?.addEventListener('click', () => this.saveServerUrl());
+    this.connectBtn?.addEventListener('click', () => this.saveServerUrl());
 
     // Integrated Downloader Trigger
     if (this.exportBtn) {
@@ -33,12 +52,44 @@ class SentinelPopup {
     chrome.runtime.onMessage.addListener((message) => {
       if (message.type === 'new_ai_response') {
         this.appendMessage('ai', message.content);
+      } else if (message.type === 'connection_status') {
+        this.updateConnectionStatus(message);
       }
     });
   }
 
+  updateConnectionStatus(status) {
+    const dot = this.connectionStatus?.querySelector('.status-dot');
+    const text = this.connectionStatus?.querySelector('.status-text');
+    dot?.classList.toggle('connected', !!status?.connected);
+    dot?.classList.toggle('disconnected', !status?.connected);
+    if (text) text.textContent = status?.connected ? 'Connected' : 'Disconnected';
+  }
+
+  refreshConnectionStatus() {
+    chrome.runtime.sendMessage({ type: 'get_connection_status' }, (response) => {
+      if (chrome.runtime.lastError || !response) {
+        this.updateConnectionStatus(null);
+        return;
+      }
+      if (this.serverUrl && typeof response.wsUrl === 'string') this.serverUrl.value = response.wsUrl;
+      this.updateConnectionStatus(response);
+    });
+  }
+
+  saveServerUrl() {
+    if (!this.serverUrl) return;
+    chrome.runtime.sendMessage({ type: 'set_server_url', url: this.serverUrl.value.trim() }, (response) => {
+      if (chrome.runtime.lastError || !response || response.error) {
+        this.showNotification(response?.error || 'Unable to save server URL.');
+        return;
+      }
+      this.refreshConnectionStatus();
+    });
+  }
+
   async handleSendMessage() {
-    const text = this.userInput.value.trim();
+    const text = this.userInput?.value.trim();
     if (!text) return;
 
     this.appendMessage('user', text);
@@ -48,12 +99,15 @@ class SentinelPopup {
     chrome.runtime.sendMessage({
       type: 'process_chat',
       content: text
+    }, () => {
+      if (chrome.runtime.lastError) this.showNotification('Chat is unavailable.');
     });
   }
 
   appendMessage(sender, text) {
+    if (!this.chatContainer) return;
     const msgDiv = document.createElement('div');
-    msgDiv.className = `message ${sender}-message p-2 my-1 rounded-lg ${
+    msgDiv.className = `message ${sender === 'user' ? 'user' : 'assistant'} ${sender}-message p-2 my-1 rounded-lg ${
       sender === 'user' ? 'bg-blue-100 ml-4' : 'bg-gray-100 mr-4'
     }`;
     msgDiv.innerText = text;
@@ -66,6 +120,7 @@ class SentinelPopup {
    * Exports the current chat history to a Markdown file on Debian 13
    */
   async exportCurrentChat() {
+    if (!this.chatContainer) return;
     const messages = Array.from(this.chatContainer.querySelectorAll('.message'))
       .map(m => {
         const role = m.classList.contains('user-message') ? 'USER' : 'AI';
@@ -79,8 +134,8 @@ class SentinelPopup {
     }
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const content = `# Sentinel AI - Bias Report & Research\nGenerated: ${new Date().toLocaleString()}\n\n${messages}`;
-    const filename = `sentinel_research_${timestamp}.md`;
+    const content = `# Meowstik - Chat Export\nGenerated: ${new Date().toLocaleString()}\n\n${messages}`;
+    const filename = `meowstik_export_${timestamp}.md`;
 
     // Request the background worker to handle the 'downloads' permission
     chrome.runtime.sendMessage({
@@ -88,11 +143,10 @@ class SentinelPopup {
       content: content,
       filename: filename
     }, (response) => {
-      if (response?.success) {
+      if (!chrome.runtime.lastError && response?.success) {
         this.showNotification(`File saved: ${filename}`);
       } else {
-        console.error("Export failed:", response?.error);
-        this.showNotification("Export failed. Check console.");
+        this.showNotification("Export failed.");
       }
     });
   }
@@ -100,7 +154,8 @@ class SentinelPopup {
   showNotification(msg) {
     if (this.statusIndicator) {
       this.statusIndicator.innerText = msg;
-      setTimeout(() => { this.statusIndicator.innerText = ''; }, 3000);
+      clearTimeout(this.notificationTimer);
+      this.notificationTimer = setTimeout(() => { this.statusIndicator.innerText = ''; }, 3000);
     }
   }
 
@@ -112,5 +167,5 @@ class SentinelPopup {
 
 // Start the UI
 document.addEventListener('DOMContentLoaded', () => {
-  window.sentinelUI = new SentinelPopup();
+  window.meowstikUI = new MeowstikPopup();
 });

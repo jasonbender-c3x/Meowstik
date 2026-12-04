@@ -104,12 +104,12 @@ npm run diagnose:tts-iam
 # Build main application
 npm run build
 
-# Build browser extension
-npm run build:ext
-
 # Type check
 npm run check
 ```
+
+The browser extension does not require a build; load `browser-extension/`
+unpacked in `chrome://extensions/`. See [its README](browser-extension/README.md).
 
 ---
 

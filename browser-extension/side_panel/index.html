@@ -29,6 +29,7 @@
 
       <div class="tab-content" id="chat-tab">
         <div class="chat-messages" id="chat-messages"></div>
+        <button class="action-btn" id="export-btn">Export Markdown</button>
         <div class="chat-input-container">
           <textarea id="chat-input" placeholder="Ask Meowstik anything..." rows="2"></textarea>
           <button id="send-btn" class="icon-btn" title="Send message">
@@ -94,7 +95,7 @@
       <div class="tab-content hidden" id="settings-tab">
         <div class="settings-container">
           <div class="setting-group">
-            <label>Server URL</label>
+            <label for="server-url">Server URL</label>
             <input type="text" id="server-url" placeholder="wss://your-app-url.com">
           </div>
           <div class="setting-group">
@@ -131,6 +132,7 @@
     </main>
 
     <footer class="footer">
+      <span id="status-indicator" role="status"></span>
       <span class="version">v1.0.0</span>
       <a href="#" id="open-full-ui">Open Full UI ↗</a>
     </footer>

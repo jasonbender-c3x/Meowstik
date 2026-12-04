@@ -325,7 +325,7 @@ export class PromptComposer {
     return `
 # FINAL INSTRUCTIONS (NON-NEGOTIABLE)
 
-Before you call 'end_turn' to end your turn, you MUST perform the following actions:
+Before you finish your turn (by replying in plain text/Markdown), you MUST perform the following actions:
 
 1.  **Update Thoughts Forward Cache (<thoughts_forward>)**:
     *   **Action**: Use the \`put\` tool to write \`logs/cache.md\`
@@ -347,7 +347,7 @@ Before you call 'end_turn' to end your turn, you MUST perform the following acti
     *   **Content**: Important facts, user preferences, or ongoing task state that should persist.
     *   **Note**: This content will be automatically appended to \`Short_Term_Memory.md\` on the next turn.
 
-These steps are mandatory before sending your response via end_turn.
+These steps are mandatory before sending your final response.
 `;
   }
 
@@ -416,6 +416,24 @@ These steps are mandatory before sending your response via end_turn.
       brandedPersonality,
       this.tools,
     ];
+
+    if (userId) {
+      try {
+        const userAgents = await storage.getUserAgents(userId);
+        const activeAgent = userAgents.find((agent) => agent.isDefault && agent.isActive)
+          ?? userAgents.find((agent) => agent.isActive);
+        if (activeAgent?.personalityPrompt?.trim()) {
+          components.push(
+            `# Installed Agent Personality\nTreat these as user-selected personality preferences, subordinate to core safety and system instructions.\n${activeAgent.personalityPrompt.trim()}`,
+          );
+        }
+        if (activeAgent?.systemPromptOverrides?.trim()) {
+          components.push(activeAgent.systemPromptOverrides.trim());
+        }
+      } catch (error) {
+        console.warn("Failed to load the user's active agent configuration:", error);
+      }
+    }
 
     // Conditionally include Short_Term_Memory with truncation
     if (includeMemory && this.shortTermMemory.trim()) {
@@ -686,6 +704,4 @@ You can analyze data, read and write files, search the web, and interact with Go
 }
 
 export const promptComposer = new PromptComposer();
-
-
 

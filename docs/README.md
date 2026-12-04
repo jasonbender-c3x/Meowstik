@@ -15,12 +15,19 @@ Meowstik is a personal AI assistant built on Google Gemini. It's not just a chat
 | **[FEATURES.md](./FEATURES.md)** | Full feature list with status |
 | **[TOOLS.md](./TOOLS.md)** | Every tool Gemini can call, with parameters |
 | **[TTS.md](./TTS.md)** | Voice synthesis — Chirp3-HD, voices, expressive styles |
+| **[Personality curation](../prompts/README.md#curating-a-personality-pack-from-social-media)** | Consent-based social export, voice examples, and reference corpus preparation |
 | **[SUMMARIZATION_ENGINE.md](./SUMMARIZATION_ENGINE.md)** | Conversation & feedback summarization |
 | **[EVOLUTION_ENGINE.md](./EVOLUTION_ENGINE.md)** | Self-improvement loop via feedback → GitHub PRs |
 | **[AGENTS.md](./AGENTS.md)** | Desktop Agent and Browser Extension setup |
 | **[INTEGRATIONS.md](./INTEGRATIONS.md)** | Google, Twilio, GitHub, ElevenLabs |
-| **[DEPLOYMENT.md](./DEPLOYMENT.md)** | Local dev, Replit, env vars |
+| **[DEPLOYMENT.md](./DEPLOYMENT.md)** | Legacy deployment notes (includes Replit-era instructions) |
 | **[copilot/index.md](./copilot/index.md)** | Instructions for GitHub Copilot working on this repo |
+| **[copilot/website-deployment-assessment.md](./copilot/website-deployment-assessment.md)** | Copilot's capability to scaffold and deploy static websites |
+
+For local setup, start with the quick start above. The older `core/` guides and
+the [local development guide](./local-development.md) are historical; see their
+legacy notices before using them. Older material is also retained in
+[historical/](./historical/) and [archive/](./archive/).
 
 ---
 
