@@ -360,18 +360,25 @@ function buildAppBufferSnapshot(limit: number): LogsSourceSnapshot {
 }
 
 function buildOrchestrationSnapshot(limit: number): LogsSourceSnapshot {
-  const entries = orchestrationLogger.getRecent(limit).map((entry, index) => ({
-    id: toEntryId("orchestration", index),
-    timestamp: entry.timestamp.toISOString(),
-    level: entry.level,
-    stream: entry.source,
-    text: redactLogMessage(entry.message),
-    meta: entry.error?.message
-      ? redactLogMessage(entry.error.message)
-      : entry.data
-        ? redactLogMessage(JSON.stringify(entry.data))
-        : undefined,
-  }));
+  const entries = orchestrationLogger.getRecent(limit).map((entry, index) => {
+    const metadata = {
+      sessionId: entry.sessionId,
+      taskId: entry.taskId,
+      agentId: entry.agentId,
+      data: entry.data,
+      error: entry.error,
+    };
+    const hasMetadata = Object.values(metadata).some((value) => value !== undefined);
+
+    return {
+      id: toEntryId("orchestration", index),
+      timestamp: entry.timestamp.toISOString(),
+      level: entry.level,
+      stream: entry.source,
+      text: redactLogMessage(entry.message),
+      meta: hasMetadata ? redactLogMessage(JSON.stringify(metadata)) : undefined,
+    };
+  });
 
   return {
     source: {

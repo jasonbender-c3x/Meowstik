@@ -126,9 +126,6 @@ The 7 foundational tools that form the base layer.
 | Tool | Description | Required params |
 |------|-------------|-----------------|
 | `web_search` | Google Custom Search | `query` |
-| `exa_search` | Exa neural search | `query` |
-
-**Exa options:** `useAutoprompt` (bool), `type` (`neural` | `keyword`), `maxResults`
 
 ---
 

@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-MEOWSTIK_DIR="/home/runner/workspace/Meowstik"
+MEOWSTIK_DIR="/home/runner/Meowstik"
 cd "$MEOWSTIK_DIR"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
@@ -66,9 +66,9 @@ if command -v qterminal >/dev/null 2>&1; then
         --profile "MeowLogs" \
         -e "tail -f $LOG_DIR/server.log" \
         > /dev/null 2>&1 &
-elif command -v xterm >/dev/null 2>&1; then
-    echo "📟 MEOW: Opening xterm for server logs..."
-    nohup xterm \
+elif command -v lxterminal >/dev/null 2>&1; then
+    echo "📟 MEOW: Opening Lxterminal for server logs..."
+    nohup lxterminal \
         -T "Meowstik Server Logs" \
         -fa "Monospace" \
         -fs 14 \
@@ -80,14 +80,14 @@ fi
 
 # 4. Start the Server
 echo "🚀 MEOW: Launching Meowstik Core..."
-NODE_OPTIONS="--max-old-space-size=2048" PORT="$PORT" pnpm run dev 2>&1 | tee -a "$LOG_DIR/server.log"
+NODE_OPTIONS="--max-old-space-size=4096" PORT="$PORT" pnpm run dev 2>&1 | tee -a "$LOG_DIR/server.log"
 
 # Mount Google Drive if not already mounted
-if ! mountpoint -q /mnt/MyDrive 2>/dev/null; then
-  sudo mkdir -p /mnt/MyDrive
-  rclone mount gdrive: /mnt/MyDrive --daemon --vfs-cache-mode minimal --allow-other &
+if ! mountpoint -q /mnt/GoogleDrive 2>/dev/null; then
+  sudo mkdir -p /mnt/GoogleDrive
+  rclone mount gdrive: /mnt/GoogleDrive --daemon --vfs-cache-mode minimal --allow-other &
   sleep 3
-  echo "✅ Google Drive mounted at /mnt/MyDrive"
+  echo "✅ Google Drive mounted at /mnt/GoogleDrive"
 fi
 
 # Restore service account key from Drive if missing

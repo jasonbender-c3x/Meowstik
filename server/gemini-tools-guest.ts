@@ -91,20 +91,6 @@ export const guestToolDeclarations: FunctionDeclaration[] = [
       required: ["query"]
     }
   },
-  {
-    name: "exa_search",
-    description: "Search the web using Exa (neural search engine)",
-    parametersJsonSchema: {
-      type: "object",
-      properties: {
-        query: { type: "string", description: "Search query" },
-        maxResults: { type: "number", description: "Max results to return (default: 10)" },
-        useAutoprompt: { type: "boolean", description: "Whether to use autoprompt (default: true)" },
-        type: { type: "string", enum: ["neural", "keyword"], description: "Search type (default: neural)" }
-      },
-      required: ["query"]
-    }
-  },
   // V2: Removed duckduckgo_search, tavily_search and perplexity_search
   // Use web_search (free) instead
 

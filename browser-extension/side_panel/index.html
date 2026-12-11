@@ -22,6 +22,7 @@
     <main class="main">
       <div class="tabs">
         <button class="tab active" data-tab="chat">Chat</button>
+        <button class="tab" data-tab="threads">Threads</button>
         <button class="tab" data-tab="voice">Live Voice</button>
         <button class="tab" data-tab="capture">Screen</button>
         <button class="tab" data-tab="settings">Settings</button>
@@ -36,6 +37,21 @@
               <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
             </svg>
           </button>
+        </div>
+      </div>
+
+      <div class="tab-content hidden" id="threads-tab">
+        <div class="threads-container">
+          <div class="threads-toolbar">
+            <div>
+              <h2>Gemini threads</h2>
+              <p id="threads-status" class="threads-status">Ready to inspect the active tab.</p>
+            </div>
+            <button class="action-btn" id="refresh-threads-btn">Refresh</button>
+          </div>
+          <div id="thread-list" class="thread-list">
+            <div class="capture-placeholder">Open a Gemini Workspace tab, then refresh.</div>
+          </div>
         </div>
       </div>
 

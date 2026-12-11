@@ -21,6 +21,7 @@ interface UseChatOptions {
   loadChats: (autoSelect?: boolean) => Promise<void>;
   setIsWorkbenchOpen: (open: boolean) => void;
   setWorkbenchTab: (tab: "editor" | "terminal") => void;
+  onExecutionError?: (interactionId?: string, messageId?: string) => void;
 }
 
 function buildTempAIMessage(
@@ -65,6 +66,7 @@ export function useChat({
   loadChats,
   setIsWorkbenchOpen,
   setWorkbenchTab,
+  onExecutionError,
 }: UseChatOptions) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
@@ -574,6 +576,12 @@ export function useChat({
                   continue;
                 }
                 console.log("[SSE] Done event received");
+                const failedToolResults = (data.toolResults || []).filter(
+                  (toolResult: { success?: boolean }) => toolResult.success === false,
+                );
+                if (failedToolResults.length > 0) {
+                  onExecutionError?.(data.debugInteractionId, data.debugMessageId);
+                }
                 if (sseTimeoutId !== null) {
                   clearTimeout(sseTimeoutId);
                   sseTimeoutId = null;

@@ -4,6 +4,18 @@
 
 Meowstik is not just a chat application. It is a comprehensive ecosystem of interconnected agents, interfaces, and protocols designed to give AI models (specifically Gemini) agency over the digital world. It bridges the gap between text-based reasoning and active execution across local desktops, web browsers, and remote servers, while also acting as a **local project control plane** for Git, runtime processes, secrets, logs, publishing, deployments, read-to-me workflows, and recall.
 
+## Galatea and Greplika
+
+Meowstik is a working template and reference implementation for **Greplika**. **Galatea is the personal distribution being built today**, using the same practical goal of a user-controlled Gemini workspace with the affordances of VS Code rather than a constrained chat surface. Galatea keeps the official Gemini integration while providing real files, terminal and scratchpad execution, browser and repository access, persistent project state, and explicit tool permissions.
+
+**Greplika** is the broader open-source control-plane direction that grows from this work. **Galatea is the personal version being built today.** It uses Copilot SDK orchestration, Gemini and other model adapters, GitHub, user-owned Google Cloud and Drive resources, Docker runners, provider connectors, and reusable prompt-driven workflows to reproduce the useful parts of a Replit-style experience without hiding infrastructure costs behind a platform markup.
+
+See:
+
+- [Galatea intent and implementation plan](./docs/galatea/README.md)
+- [Galatea IP record](./docs/ip/galatea.md)
+- [Greplika IP and project record](./docs/ip/greplika.md)
+
 ---
 
 ## 🌌 The "Meta" Architecture

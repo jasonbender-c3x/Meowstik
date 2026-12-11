@@ -56,6 +56,7 @@ import * as path from "path";
 import * as os from "os";
 import { z } from "zod";
 import { copilotService } from "./copilot-service";
+import { ionosMcpClient, workspaceUniversalMcpClient } from "./mcp-client";
 
 const execAsync = promisify(exec);
 
@@ -178,6 +179,14 @@ export class ToolDispatcher {
 
       switch (toolCall.type as any) {
         case "web_search": result = await this.executeWebSearch(toolCall); break;
+        case "workspace_search": result = await this.executeWorkspaceSearch(toolCall); break;
+        case "ionos_domain_availability": result = await this.executeIonosDomainAvailability(toolCall); break;
+        case "ionos_domain_recommendations": result = await this.executeIonosDomainRecommendations(toolCall); break;
+        case "ionos_dns_list_zones": result = await this.executeIonosDnsListZones(); break;
+        case "ionos_dns_get_zone": result = await this.executeIonosDnsGetZone(toolCall); break;
+        case "ionos_dns_create_records": result = await this.executeIonosDnsCreateRecords(toolCall); break;
+        case "ionos_dns_update_record": result = await this.executeIonosDnsUpdateRecord(toolCall); break;
+        case "ionos_dns_delete_record": result = await this.executeIonosDnsDeleteRecord(toolCall); break;
         case "terminal": result = await this.executeTerminal(toolCall); break;
         case "file_get": case "get": result = await this.executeFileGet(toolCall); break;
         case "file_put": case "put": result = await this.executeFilePut(toolCall); break;
@@ -309,6 +318,99 @@ export class ToolDispatcher {
 
   // Placeholder implementations for basic tools
   private async executeWebSearch(toolCall: ToolCall) { return webSearch(toolCall.parameters as any); }
+
+  private async executeWorkspaceSearch(toolCall: ToolCall) {
+    const { query } = toolCall.parameters as { query?: string };
+    if (!query?.trim()) {
+      return { success: false, error: "A workspace search query is required." };
+    }
+
+    const result = await workspaceUniversalMcpClient.callTool("search_corpus", { query });
+    return { success: true, source: "google-workspace-universal-search", result };
+  }
+
+  private async executeIonosDomainAvailability(toolCall: ToolCall) {
+    const { domain } = toolCall.parameters as { domain?: string };
+    if (!domain?.trim()) throw new Error("A domain explicitly supplied by the user is required.");
+    return {
+      success: true,
+      source: "ionos",
+      result: await ionosMcpClient.callTool("domains_check_domain_availability", { domains: [domain.trim()] }),
+    };
+  }
+
+  private async executeIonosDomainRecommendations(toolCall: ToolCall) {
+    const { query } = toolCall.parameters as { query?: string };
+    if (!query?.trim()) throw new Error("A domain recommendation query is required.");
+    return {
+      success: true,
+      source: "ionos",
+      result: await ionosMcpClient.callTool("domains_get_domain_recommendations", { phrase: query.trim() }),
+    };
+  }
+
+  private async executeIonosDnsListZones() {
+    return { success: true, source: "ionos", result: await ionosMcpClient.callTool("dns_get_zones") };
+  }
+
+  private async executeIonosDnsGetZone(toolCall: ToolCall) {
+    const { zoneId, recordName, recordType } = toolCall.parameters as {
+      zoneId?: string; recordName?: string; recordType?: string;
+    };
+    if (!zoneId?.trim()) throw new Error("zoneId is required.");
+    return {
+      success: true,
+      source: "ionos",
+      result: await ionosMcpClient.callTool("dns_get_zone", {
+        zone_id: zoneId,
+        ...(recordName ? { record_name: recordName } : {}),
+        ...(recordType ? { record_type: recordType } : {}),
+      }),
+    };
+  }
+
+  private async executeIonosDnsCreateRecords(toolCall: ToolCall) {
+    const { zoneId, records } = toolCall.parameters as { zoneId?: string; records?: unknown[] };
+    if (!zoneId?.trim() || !Array.isArray(records) || records.length === 0) {
+      throw new Error("zoneId and at least one DNS record are required.");
+    }
+    return {
+      success: true,
+      source: "ionos",
+      result: await ionosMcpClient.callTool("dns_create_records", { zone_id: zoneId, records }),
+    };
+  }
+
+  private async executeIonosDnsUpdateRecord(toolCall: ToolCall) {
+    const { zoneId, recordId, content, ttl, disabled, confirm } = toolCall.parameters as {
+      zoneId?: string; recordId?: string; content?: string; ttl?: number; disabled?: boolean; confirm?: boolean;
+    };
+    if (confirm !== true) throw new Error("Explicit confirmation is required before updating a DNS record.");
+    if (!zoneId?.trim() || !recordId?.trim()) throw new Error("zoneId and recordId are required.");
+    return {
+      success: true,
+      source: "ionos",
+      result: await ionosMcpClient.callTool("dns_update_record", {
+        zone_id: zoneId, record_id: recordId,
+        ...(content !== undefined ? { content } : {}),
+        ...(ttl !== undefined ? { ttl } : {}),
+        ...(disabled !== undefined ? { disabled } : {}),
+      }),
+    };
+  }
+
+  private async executeIonosDnsDeleteRecord(toolCall: ToolCall) {
+    const { zoneId, recordId, confirm } = toolCall.parameters as {
+      zoneId?: string; recordId?: string; confirm?: boolean;
+    };
+    if (confirm !== true) throw new Error("Explicit confirmation is required before deleting a DNS record.");
+    if (!zoneId?.trim() || !recordId?.trim()) throw new Error("zoneId and recordId are required.");
+    return {
+      success: true,
+      source: "ionos",
+      result: await ionosMcpClient.callTool("dns_delete_record", { zone_id: zoneId, record_id: recordId }),
+    };
+  }
   private async executeTerminal(toolCall: ToolCall) {
     const { command } = toolCall.parameters as { command: string };
     const { stdout, stderr } = await execAsync(command);

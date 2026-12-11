@@ -104,7 +104,7 @@ export class PromptComposer {
   private shortTermMemory: string = "";
   private cache: string = "";
   private todoList: string = "";
-  private executionLog: string = "";
+  private executionAttentionRequired = false;
   private promptsLoaded: boolean = false;
 
   constructor() {
@@ -187,23 +187,25 @@ export class PromptComposer {
       this.todoList = "";
     }
 
-    // Load execution_log.md (tail last 20 lines)
-    try {
-      const logPath = path.join(logsDir, "execution_log.md");
-      if (fs.existsSync(logPath)) {
-        const content = fs.readFileSync(logPath, "utf-8");
-        const lines = content.split("\n").filter(l => l.trim());
-        const lastLines = lines.slice(-20);
-        this.executionLog = lastLines.join("\n");
-      } else {
-        this.executionLog = "";
-      }
-    } catch (error) {
-      console.warn("Could not load execution_log.md", error);
-      this.executionLog = "";
-    }
+    this.refreshExecutionAttention(logsDir);
 
     this.promptsLoaded = true;
+  }
+
+  private refreshExecutionAttention(logsDir: string): void {
+    try {
+      const logPath = path.join(logsDir, "execution_log.md");
+      if (!fs.existsSync(logPath)) {
+        this.executionAttentionRequired = false;
+        return;
+      }
+
+      const content = fs.readFileSync(logPath, "utf-8");
+      this.executionAttentionRequired = /\b(error|failed|failure|exception|fatal)\b|✗/i.test(content);
+    } catch (error) {
+      console.warn("Could not inspect execution_log.md", error);
+      this.executionAttentionRequired = false;
+    }
   }
 
   /**
@@ -341,7 +343,7 @@ Before you call 'end_turn' to end your turn, you MUST perform the following acti
 
 2.  **Append Execution Log & Personal Log (Optional)**:
     *   **Action**: Use the \`append\` tool with \`name: "personal"\` to log personal reflections or user preferences to your permanent diary.
-    *   **Note**: Your tool executions are now *automatically* logged to \`execution_log.md\`. You do NOT need to manually log tool calls anymore.
+    *   **Note**: Tool executions are logged separately for debugging. Do not copy execution logs into your response or memory files.
 
 3.  **Update Short-Term Memory (Optional)**:
     *   **Action**: Use the \`put\` tool to write \`logs/STM_APPEND.md\` when you need to remember something important across sessions.
@@ -407,6 +409,7 @@ These steps are mandatory before sending your response via end_turn.
       this.promptsLoaded = false;
       this.loadPrompts();
     }
+    this.refreshExecutionAttention(path.join(process.cwd(), "logs"));
 
     // Inject branding into core directives and personality
     const brandedCoreDirectives = this.applyBrandingToText(this.coreDirectives, agentName);
@@ -436,9 +439,10 @@ These steps are mandatory before sending your response via end_turn.
       components.push(truncatedMemory);
     }
 
-    // Conditionally include Execution Log (Objective Truth)
-    if (this.executionLog && this.executionLog.trim()) {
-      components.push(`# Recent Execution History (Objective Truth)\n| Timestamp | Tool | Args | Result |\n|---|---|---|---|\n${this.executionLog}`);
+    // Keep execution details out of the system prompt. Surface only a compact
+    // signal when a previous execution needs attention.
+    if (this.executionAttentionRequired) {
+      components.push("# Execution Attention\nError in previous execution logs requires attention. Review the latest tool results and address the failure before continuing.");
     }
 
     // Conditionally include to-do list

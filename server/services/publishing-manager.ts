@@ -341,10 +341,10 @@ function normalizePublishingState(input: unknown): PublishingStateFile {
   }
 
   const state = input as Partial<PublishingStateFile>;
-  const projects = Array.isArray(state.projects)
+  const projects: PublishingProjectState[] = Array.isArray(state.projects)
     ? state.projects
-        .filter((value): value is Partial<PublishingProjectState> => !!value && typeof value === "object")
-        .map((value) => ({
+        .filter((value): value is PublishingProjectState => !!value && typeof value === "object")
+        .map((value): PublishingProjectState => ({
           repoId: typeof value.repoId === "string" ? value.repoId : "",
           serviceId: typeof value.serviceId === "string" ? value.serviceId : null,
           preferredLaunchScript:
@@ -354,7 +354,9 @@ function normalizePublishingState(input: unknown): PublishingStateFile {
               ? value.preferredLaunchScript
               : null,
           lastBuildStatus:
-            value.lastBuildStatus === "succeeded" || value.lastBuildStatus === "failed" ? value.lastBuildStatus : "idle",
+            (value.lastBuildStatus === "succeeded" || value.lastBuildStatus === "failed"
+              ? value.lastBuildStatus
+              : "idle") as BuildStatus,
           lastBuildCommand: typeof value.lastBuildCommand === "string" ? value.lastBuildCommand : null,
           lastBuildOutput: typeof value.lastBuildOutput === "string" ? value.lastBuildOutput : null,
           lastBuildExitCode: typeof value.lastBuildExitCode === "number" ? value.lastBuildExitCode : null,

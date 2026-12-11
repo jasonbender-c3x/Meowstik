@@ -73,24 +73,19 @@ import { TooltipProvider } from "@/components/ui/tooltip";
  * 
  * NotFound: 404 fallback page for unmatched routes
  * Home: Main chat interface with AI conversation
- * EditorPage: HTML/CSS/JS code editor with Monaco
  * PreviewPage: Live preview of editor content
  * GoogleServicesPage: Google Workspace integrations dashboard
  */
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
-import EditorPage from "@/pages/editor";
 import PreviewPage from "@/pages/preview";
 import GoogleServicesPage from "@/pages/google-services";
 import HelpPage from "@/pages/help";
 import MusicGenerationPage from "@/pages/music-generation";
 import ExpressiveSpeechPage from "@/pages/expressive-speech";
 import ImageGenerationPage from "@/pages/image-generation";
-import TerminalPage from "@/pages/terminal";
 import DebugPage from "@/pages/debug";
 import SettingsPage from "@/pages/settings";
-import PythonSandboxPage from "@/pages/python-sandbox";
-import WebSearchPage from "@/pages/web-search";
 
 import MarkdownPlaygroundPage from "@/pages/markdown-playground";
 import EvolutionPage from "@/pages/evolution";
@@ -112,9 +107,8 @@ import InstallPage from "@/pages/install";
 
 import LoginPage from "@/pages/login";
 import AudioSettingsPage from "@/pages/audio-settings";
-import VoiceLabPage from "@/pages/voice-lab";
+import VoiceLabPage from "@/pages/speech-settings";
 import SoundSettingsPage from "@/pages/sound-settings";
-import CommunicationsPage from "@/pages/communications";
 import PromptComposerPage from "@/pages/prompt-composer";
 import ReadToMePage from "@/pages/read-to-me";
 import RuntimePage from "@/pages/runtime";
@@ -145,7 +139,6 @@ import { ProtectedRoute } from "@/components/protected-route";
  * │  Path          │  Component            │  Description                      │
  * ├────────────────┼───────────────────────┼───────────────────────────────────┤
  * │  /             │  Home                 │  Main AI chat interface           │
- * │  /editor       │  EditorPage           │  Code editor (HTML/CSS/JS)        │
  * │  /preview      │  PreviewPage          │  Live preview of editor code      │
  * │  /google       │  GoogleServicesPage   │  Google Workspace dashboard       │
  * │  *             │  NotFound             │  404 fallback for unmatched URLs  │
@@ -160,7 +153,6 @@ import { ProtectedRoute } from "@/components/protected-route";
  * 
  * @example
  * // URL: "/" renders Home component
- * // URL: "/editor" renders EditorPage component
  * // URL: "/unknown" renders NotFound component
  */
 function Router() {
@@ -174,10 +166,6 @@ function Router() {
       {/* Protected Routes - Authentication required */}
       <Route path="/">
         {() => <ProtectedRoute><Home /></ProtectedRoute>}
-      </Route>
-      
-      <Route path="/editor">
-        {() => <ProtectedRoute><EditorPage /></ProtectedRoute>}
       </Route>
       
       <Route path="/preview">
@@ -206,9 +194,6 @@ function Router() {
         {() => <ProtectedRoute><SoundSettingsPage /></ProtectedRoute>}
       </Route>
       
-      <Route path="/communications">
-        {() => <ProtectedRoute><CommunicationsPage /></ProtectedRoute>}
-      </Route>
 
       <Route path="/read-to-me">
         {() => <ProtectedRoute><ReadToMePage /></ProtectedRoute>}
@@ -218,10 +203,6 @@ function Router() {
         {() => <ProtectedRoute><ImageGenerationPage /></ProtectedRoute>}
       </Route>
       
-      <Route path="/terminal">
-        {() => <ProtectedRoute><TerminalPage /></ProtectedRoute>}
-      </Route>
-
       <Route path="/runtime">
         {() => <ProtectedRoute><RuntimePage /></ProtectedRoute>}
       </Route>
@@ -266,15 +247,6 @@ function Router() {
         {() => <ProtectedRoute><AudioSettingsPage /></ProtectedRoute>}
       </Route>
       
-      <Route path="/python">
-        {() => <ProtectedRoute><PythonSandboxPage /></ProtectedRoute>}
-      </Route>
-      
-      <Route path="/testing">{() => { window.location.href = '/browser'; return null; }}</Route>
-      
-      <Route path="/search">
-        {() => <ProtectedRoute><WebSearchPage /></ProtectedRoute>}
-      </Route>
       
 
 

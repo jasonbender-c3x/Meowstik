@@ -150,7 +150,7 @@ export default function Home() {
    * When true, sidebar shows only icons
    * Default: collapsed for guests (no history), expanded for logged-in users
    */
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false); // Start expanded to show labels
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true); // Start collapsed; users can expand it
 
   /**
    * Messages array for the current chat session
@@ -238,7 +238,7 @@ export default function Home() {
    */
   const [errorCount, setErrorCount] = useState(0);
   const [, navigate] = useLocation();
-  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(true);
+  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(false);
   const [workbenchTab, setWorkbenchTab] = useState<"editor" | "terminal">("editor");
   const [isDesktopViewport, setIsDesktopViewport] = useState(false);
 
@@ -323,15 +323,10 @@ export default function Home() {
   }, [messages, isLoading]);
 
   /**
-   * Effect: Expand sidebar for authenticated users
-   * Guests keep sidebar collapsed (no chat history), logged-in users see it expanded
+   * Keep the sidebar collapsed for guests.
    */
   useEffect(() => {
-    if (isAuthenticated) {
-      setIsSidebarCollapsed(false); // Expand for logged-in users
-    } else {
-      setIsSidebarCollapsed(true); // Keep collapsed for guests
-    }
+    if (!isAuthenticated) setIsSidebarCollapsed(true);
   }, [isAuthenticated]);
 
   /**

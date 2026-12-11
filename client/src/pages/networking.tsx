@@ -5,7 +5,6 @@ import {
   ExternalLink,
   Globe,
   Loader2,
-  Phone,
   RefreshCw,
   Rocket,
   Server,
@@ -371,12 +370,6 @@ export default function NetworkingPage() {
                         <Button variant="outline">
                           <Server className="h-4 w-4" />
                           <span className="ml-2">Runtime</span>
-                        </Button>
-                      </Link>
-                      <Link href="/communications">
-                        <Button variant="outline">
-                          <Phone className="h-4 w-4" />
-                          <span className="ml-2">Communications</span>
                         </Button>
                       </Link>
                     </div>

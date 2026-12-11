@@ -60,7 +60,6 @@ Vite hot-reloads the React client automatically. The Express server restarts via
 
 | Variable | Description |
 |----------|-------------|
-| `EXA_API_KEY` | Exa neural search API key |
 | `GOOGLE_SEARCH_API_KEY` | Google Custom Search API key |
 | `GOOGLE_SEARCH_ENGINE_ID` | Google Custom Search Engine ID |
 

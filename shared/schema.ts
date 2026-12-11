@@ -912,6 +912,13 @@ export const ToolTypes = {
   CONTACTS_CREATE: "contacts_create",
   CONTACTS_UPDATE: "contacts_update",
   CONTACTS_DELETE: "contacts_delete",
+  IONOS_DOMAIN_AVAILABILITY: "ionos_domain_availability",
+  IONOS_DOMAIN_RECOMMENDATIONS: "ionos_domain_recommendations",
+  IONOS_DNS_LIST_ZONES: "ionos_dns_list_zones",
+  IONOS_DNS_GET_ZONE: "ionos_dns_get_zone",
+  IONOS_DNS_CREATE_RECORDS: "ionos_dns_create_records",
+  IONOS_DNS_UPDATE_RECORD: "ionos_dns_update_record",
+  IONOS_DNS_DELETE_RECORD: "ionos_dns_delete_record",
 } as const;
 
 export type ToolType = typeof ToolTypes[keyof typeof ToolTypes];
@@ -996,6 +1003,10 @@ export const toolCallSchema = z.object({
     "debug_echo",
     // Contacts
     "contacts_list", "contacts_search", "contacts_get", "contacts_create", "contacts_update", "contacts_delete",
+    // IONOS domain and DNS
+    "ionos_domain_availability", "ionos_domain_recommendations",
+    "ionos_dns_list_zones", "ionos_dns_get_zone", "ionos_dns_create_records",
+    "ionos_dns_update_record", "ionos_dns_delete_record",
     "copilot_send_report",
     // Twilio SMS/Voice
     "sms_send", "sms_list", "call_make", "call_list",

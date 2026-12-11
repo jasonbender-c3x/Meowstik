@@ -907,6 +907,7 @@ The user has MUTE mode enabled. Minimize all output.
           size: a.size || 0,
           mimeType: a.mimeType,
         })),
+        availableTools: toolDeclarations,
         model: modelMode,
         totalInputTokensEstimate,
       });
@@ -955,6 +956,7 @@ The user has MUTE mode enabled. Minimize all output.
       // Collect function calls from response chunks
       const collectedFunctionCalls: FunctionCall[] = [];
       let parsedResponse: { toolCalls?: ToolCall[] } | null = null;
+      const allParsedToolCalls: ToolCall[] = [];
 
       let initialTurnUsage: typeof usageMetadata | undefined;
       for await (const chunk of result) {
@@ -1024,6 +1026,13 @@ The user has MUTE mode enabled. Minimize all output.
           priority: 0,
         }));
         parsedResponse = { toolCalls };
+        allParsedToolCalls.push(...toolCalls);
+        fullResponse += toolCalls
+          .map((toolCall) => `\n[Function call: ${JSON.stringify({
+            name: toolCall.type,
+            args: toolCall.parameters,
+          })}]`)
+          .join("");
         console.log(`[Routes] Converted ${toolCalls.length} function calls to ToolCall format`);
         for (const tc of toolCalls) {
           console.log(`  • ${tc.type}: ${JSON.stringify(tc.parameters).substring(0, 100)}`);
@@ -1110,7 +1119,7 @@ The user has MUTE mode enabled. Minimize all output.
                 || (toolResult.result as { content?: string })?.content
                 || "";
               if (rawContent) {
-                const cleanContent = stripAllVoiceTags(rawContent);
+                const cleanContent = stripAllVoiceTags(rawContent).replace(/\\r?\\n/g, "\n");
                 // Stream the content to the client
                 res.write(`data: ${JSON.stringify({ text: cleanContent })}
 
@@ -1133,14 +1142,14 @@ The user has MUTE mode enabled. Minimize all output.
               const { utterance, voice } = toolCall.parameters as { utterance: string; voice?: string };
               // Strip ALL voice-style tags (e.g. [style: warm]) from display text;
               // the raw utterance (with tags) is still forwarded to the TTS engine below.
-              const cleanUtterance = stripAllVoiceTags(utterance || "");
+              const cleanUtterance = stripAllVoiceTags(utterance || "").replace(/\\r?\\n/g, "\n");
 
               if (cleanUtterance.trim()) {
                 // Always write spoken text to the chat window
                 res.write(`data: ${JSON.stringify({ text: cleanUtterance })}
 
 `);
-                sendChatContent += cleanUtterance + "\\n\\n";
+                sendChatContent += cleanUtterance + "\n\n";
 
                 // Generate and stream TTS audio
                 if (useVoice) {
@@ -1340,7 +1349,11 @@ The user has MUTE mode enabled. Minimize all output.
           
           for await (const chunk of loopResult) {
             const text = chunk.text || "";
-            if (text) loopResponse += text;
+            if (text) {
+              loopResponse += text;
+              cleanContentForStorage += text;
+              res.write(`data: ${JSON.stringify({ text })}\n\n`);
+            }
             
             // Collect function calls
             if (chunk.functionCalls && chunk.functionCalls.length > 0) {
@@ -1358,7 +1371,7 @@ The user has MUTE mode enabled. Minimize all output.
              usageMetadata.totalTokenCount += loopTurnUsage.totalTokenCount || 0;
           }
           
-          fullResponse += `\\n\\n[Turn ${loopIteration}]\\n${loopResponse}`;
+          fullResponse += `\n\n[Turn ${loopIteration}]\n${loopResponse}`;
           
           // Convert function calls to ToolCall format
           if (loopFunctionCalls.length > 0) {
@@ -1370,6 +1383,13 @@ The user has MUTE mode enabled. Minimize all output.
               priority: 0,
             }));
             loopParsedResponse = { toolCalls };
+            allParsedToolCalls.push(...toolCalls);
+            fullResponse += toolCalls
+              .map((toolCall) => `\n[Function call: ${JSON.stringify({
+                name: toolCall.type,
+                args: toolCall.parameters,
+              })}]`)
+              .join("");
             
             console.log(`[AGENTIC LOOP] Turn ${loopIteration} - ${toolCalls.length} function calls`);
             for (const tc of toolCalls) {
@@ -1431,10 +1451,10 @@ The user has MUTE mode enabled. Minimize all output.
       // ─────────────────────────────────────────────────────────────────────
 
       // Clean up the accumulated prose-only content
-      // Remove any residual tool_code blocks, empty code blocks, and cleanup
       // Strip voice style tags (e.g. [style: cheerful]) — for TTS only, not display
-      let finalContent = stripAllVoiceTags(cleanContentForStorage)
-        // Remove code blocks containing tool call arrays (identified by known tool types)
+      const finalContent = stripAllVoiceTags(cleanContentForStorage)
+        .replace(/\\r?\\n/g, "\n")
+        .trimEnd();
 
       // Prepare Gemini content for storage (keep original for multi-turn context)
       // Always use the accumulated fullResponse to ensure complete content is stored
@@ -1479,6 +1499,7 @@ The user has MUTE mode enabled. Minimize all output.
         });
 
       // Log to LLM debug buffer for debugging
+      let debugInteractionId: string | undefined;
       try {
         const { llmDebugBuffer } = await import("./services/llm-debug-buffer");
         const { promptComposer } = await import("./services/prompt-composer");
@@ -1494,7 +1515,7 @@ The user has MUTE mode enabled. Minimize all output.
           chatId: req.params.id,
           rawResponse: fullResponse,
           cleanContent: finalContent,
-          toolCalls: (parsedResponse?.toolCalls || []).map(tc => ({
+          toolCalls: allParsedToolCalls.map(tc => ({
             type: tc.type,
             parameters: tc.parameters,
           })),
@@ -1512,7 +1533,7 @@ The user has MUTE mode enabled. Minimize all output.
         console.log(`[IOLogger] Output logged to: ${outputLogFilename}`);
         
         // Add to debug buffer with enhanced data
-        await llmDebugBuffer.add({
+        debugInteractionId = await llmDebugBuffer.add({
           chatId: req.params.id,
           messageId: savedMessage.id,
           userId: userId,
@@ -1539,7 +1560,7 @@ The user has MUTE mode enabled. Minimize all output.
             mimeType: a.mimeType,
           })),
           rawResponse: fullResponse,
-          parsedToolCalls: parsedResponse?.toolCalls || [],
+          parsedToolCalls: allParsedToolCalls,
           cleanContent: finalContent,
           toolResults,
           model: modelMode,
@@ -1630,6 +1651,8 @@ The user has MUTE mode enabled. Minimize all output.
       res.write(
         `data: ${JSON.stringify({
           done: true,
+          debugInteractionId,
+          debugMessageId: savedAiMessage.id,
           toolResults: toolResults.length > 0 ? toolResults : undefined,
           savedMessage: {
             id: savedAiMessage.id,

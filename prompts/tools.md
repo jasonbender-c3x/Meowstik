@@ -19,6 +19,24 @@ All CLIs below are installed and authenticated with full ownership-scoped privil
 ## Master To-Do List
 Persistent task tracker stored in the database and cached at `logs/todo.md`. Check it at session start and update it as tasks are completed or discovered.
 
+## MCP Capability Selection
+MCP server schemas are supplied by the active host; do not duplicate their
+parameters in this prompt. Select capabilities by purpose:
+
+- **NotebookLM:** Use for deep, domain-specific source grounding, long-running
+  research, and notebook-backed long-term memory. Query relevant notebooks in
+  parallel when useful, and allow latency when the result improves the answer.
+- **Memory:** Store durable project facts, decisions, entities, and
+  relationships that should be recalled across sessions. Do not store
+  credentials, secrets, or transient conversation details.
+- **Sequential thinking:** Use for complex multi-step planning, debugging,
+  architecture, and decomposition. Do not invoke it for simple requests.
+- **Local files and logs:** Prefer these for immediate state, recent events,
+  exact artifacts, and data that should not be promoted to durable memory.
+
+Treat MCP results as evidence with provenance. When sources disagree, surface
+the conflict rather than silently merging unsupported claims.
+
 ## Standard SDK Pattern (One-Shot Reference)
 When writing ad-hoc Node/JS automation against external APIs (e.g., Google Workspace), follow standard idiomatic SDK patterns and extrapolate sibling APIs from training:
 

@@ -78,14 +78,11 @@ import {
   PanelLeftClose,
   PanelLeft,
   Bug,
-  Terminal,
-  Code,
   Music,
   Mic,
   Image,
   Cloud,
   FileCode,
-  TestTube,
   Globe,
   Radio,
   RefreshCw,
@@ -96,7 +93,6 @@ import {
   User,
   Info,
   Search,
-  Phone,
   BookOpen,
   Rocket,
   Server,
@@ -546,74 +542,6 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                 {/* Tools Section Header */}
                 {!effectiveCollapsed && <h3 className="text-xs font-semibold text-muted-foreground mb-2 mt-4 px-2">Tools</h3>}
                 
-                {/* Python Sandbox Button */}
-                <Link href="/python">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/python" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Python Sandbox" : undefined}
-                    data-testid="button-python"
-                  >
-                    <FileCode className="h-4 w-4" />
-                    {!effectiveCollapsed && "Python Sandbox"}
-                  </Button>
-                </Link>
-                
-                {/* Playwright Testing Button */}
-                <Link href="/testing">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/testing" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Playwright Testing" : undefined}
-                    data-testid="button-testing"
-                  >
-                    <TestTube className="h-4 w-4" />
-                    {!effectiveCollapsed && "Playwright Testing"}
-                  </Button>
-                </Link>
-                
-                {/* Web Search Button */}
-                <Link href="/search">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/search" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Web Search" : undefined}
-                    data-testid="button-web-search"
-                  >
-                    <Globe className="h-4 w-4" />
-                    {!effectiveCollapsed && "Web Search"}
-                  </Button>
-                </Link>
-                
-                {/* Communications Button (SMS, Voice Calls) */}
-                <Link href="/communications">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/communications" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Communications" : undefined}
-                    data-testid="button-communications"
-                  >
-                    <Phone className="h-4 w-4" />
-                    {!effectiveCollapsed && "Communications"}
-                  </Button>
-                </Link>
-
                 <Link href="/read-to-me">
                   <Button
                     variant="ghost"
@@ -664,40 +592,6 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   </Button>
                 </Link>
                 
-                {/* Editor Button */}
-                <Link href="/editor">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/editor" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Editor" : undefined}
-                    data-testid="button-editor"
-                  >
-                    <Code className="h-4 w-4" />
-                    {!effectiveCollapsed && "Editor"}
-                  </Button>
-                </Link>
-                
-                {/* Terminal Button */}
-                <Link href="/terminal">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/terminal" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Terminal" : undefined}
-                    data-testid="button-terminal"
-                  >
-                    <Terminal className="h-4 w-4" />
-                    {!effectiveCollapsed && "Terminal"}
-                  </Button>
-                </Link>
-
                 <Link href="/runtime">
                   <Button
                     variant="ghost"

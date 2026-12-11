@@ -12,17 +12,32 @@ class SentinelPopup {
 
   setupUI() {
     this.chatContainer = document.getElementById('chat-messages');
-    this.userInput = document.getElementById('user-input');
+    this.userInput = document.getElementById('chat-input');
     this.sendBtn = document.getElementById('send-btn');
     this.exportBtn = document.getElementById('export-btn'); // New Export Button
-    this.statusIndicator = document.getElementById('status-indicator');
+    this.statusIndicator = document.getElementById('connection-status');
+    this.threadList = document.getElementById('thread-list');
+    this.threadStatus = document.getElementById('threads-status');
+    this.refreshThreadsBtn = document.getElementById('refresh-threads-btn');
   }
 
   setupListeners() {
-    this.sendBtn.addEventListener('click', () => this.handleSendMessage());
+    this.sendBtn?.addEventListener('click', () => this.handleSendMessage());
     this.userInput.addEventListener('keypress', (e) => {
       if (e.key === 'Enter') this.handleSendMessage();
     });
+
+    document.querySelectorAll('.tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach((item) => item.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach((content) => content.classList.add('hidden'));
+        tab.classList.add('active');
+        document.getElementById(`${tab.dataset.tab}-tab`)?.classList.remove('hidden');
+        if (tab.dataset.tab === 'threads') this.loadThreads();
+      });
+    });
+
+    this.refreshThreadsBtn?.addEventListener('click', () => this.loadThreads());
 
     // Integrated Downloader Trigger
     if (this.exportBtn) {
@@ -35,6 +50,60 @@ class SentinelPopup {
         this.appendMessage('ai', message.content);
       }
     });
+  }
+
+  async loadThreads() {
+    if (!this.threadList || !this.threadStatus) return;
+
+    this.threadStatus.textContent = 'Reading visible threads from the active tab...';
+    this.threadList.replaceChildren();
+
+    try {
+      const result = await chrome.runtime.sendMessage({
+        type: 'get_gemini_discussion_threads'
+      });
+
+      if (!result?.supported) {
+        this.threadStatus.textContent = result?.error || 'Open Gemini Workspace in the active tab.';
+        this.renderThreadPlaceholder('No supported Gemini page detected.');
+        return;
+      }
+
+      const threads = result.threads || [];
+      this.threadStatus.textContent = `${threads.length} visible thread${threads.length === 1 ? '' : 's'} found.`;
+      if (!threads.length) {
+        this.renderThreadPlaceholder('No visible discussion links were found.');
+        return;
+      }
+
+      threads.forEach((thread) => {
+        const card = document.createElement('article');
+        card.className = 'thread-card';
+
+        const link = document.createElement('a');
+        link.href = thread.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = thread.title || 'Untitled thread';
+
+        const meta = document.createElement('div');
+        meta.className = 'thread-meta';
+        meta.textContent = thread.url;
+
+        card.append(link, meta);
+        this.threadList.appendChild(card);
+      });
+    } catch (error) {
+      this.threadStatus.textContent = `Unable to read threads: ${error.message}`;
+      this.renderThreadPlaceholder('The active tab may not be ready.');
+    }
+  }
+
+  renderThreadPlaceholder(text) {
+    const placeholder = document.createElement('div');
+    placeholder.className = 'capture-placeholder';
+    placeholder.textContent = text;
+    this.threadList?.appendChild(placeholder);
   }
 
   async handleSendMessage() {

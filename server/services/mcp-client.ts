@@ -1,134 +1,287 @@
-
-import { spawn, ChildProcess } from "child_process";
+import { ChildProcess, spawn } from "child_process";
+import * as fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import * as fs from "fs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Point to source directly and use tsx to avoid build step
-const SERVER_SRC_PATH = path.resolve(__dirname, "../../servers/puppeteer-mcp/src/index.ts");
-const SERVER_DIR = path.dirname(SERVER_SRC_PATH);
+const REGISTRY_PATH = path.resolve(__dirname, "../../mcp/registry.json");
+
+interface LocalMCPServerDefinition {
+  description: string;
+  package: string;
+  command: string;
+  args: string[];
+  env?: Record<string, string>;
+}
+
+interface RemoteMCPServerDefinition {
+  description: string;
+  transport: "streamable-http";
+  url: string;
+}
+
+type MCPServerDefinition = LocalMCPServerDefinition | RemoteMCPServerDefinition;
+
+interface MCPRegistry {
+  version: number;
+  servers: Record<string, MCPServerDefinition>;
+}
 
 export class MCPClient {
   private process: ChildProcess | null = null;
   private requestId = 0;
-  private pendingRequests = new Map<number, { resolve: (val: any) => void, reject: (err: any) => void }>();
+  private pendingRequests = new Map<number, {
+    resolve: (value: any) => void;
+    reject: (error: any) => void;
+  }>();
   private buffer = "";
+  private initialized = false;
 
-  constructor() {
-    // Lazy start
-  }
+  constructor(private readonly serverId: string) {}
 
-  private startServer() {
-    if (!fs.existsSync(SERVER_SRC_PATH)) {
-      console.error("MCP Server source not found at", SERVER_SRC_PATH);
-      return;
+  private loadServerDefinition(): LocalMCPServerDefinition {
+    if (!fs.existsSync(REGISTRY_PATH)) {
+      throw new Error(`MCP registry not found at ${REGISTRY_PATH}`);
     }
 
-    console.log("Starting MCP Server from", SERVER_SRC_PATH);
-    
-    // Use npx tsx to run the server directly from source
-    this.process = spawn("npx", ["tsx", SERVER_SRC_PATH], {
-      stdio: ["pipe", "pipe", "inherit"],
-      cwd: SERVER_DIR,
-      env: { ...process.env }
-    });
-
-    this.process.stdout?.on("data", (data) => {
-      this.handleData(data);
-    });
-
-    this.process.on("error", (err) => {
-      console.error("MCP Server process error:", err);
-    });
-    
-    this.process.on("exit", (code) => {
-      console.log("MCP Server exited with code", code);
-      this.process = null;
-      // Re-start logic could go here
-    });
+    const registry = JSON.parse(fs.readFileSync(REGISTRY_PATH, "utf8")) as MCPRegistry;
+    const definition = registry.servers[this.serverId];
+    if (!definition) {
+      throw new Error(`MCP server '${this.serverId}' is not registered`);
+    }
+    if (!("command" in definition) || !("args" in definition)) {
+      throw new Error(`MCP server '${this.serverId}' is not a local stdio server`);
+    }
+    return definition;
   }
 
-  private handleData(chunk: Buffer) {
+  private async startServer(): Promise<void> {
+    const definition = this.loadServerDefinition();
+    console.log(`Starting MCP server '${this.serverId}'`);
+
+    this.process = spawn(definition.command, definition.args, {
+      stdio: ["pipe", "pipe", "inherit"],
+      cwd: path.resolve(__dirname, "../.."),
+      env: { ...process.env, ...definition.env },
+    });
+
+    this.process.stdout?.on("data", (data) => this.handleData(data));
+    this.process.on("error", (error) => console.error("MCP server process error:", error));
+    this.process.on("exit", (code) => {
+      console.log(`MCP server '${this.serverId}' exited with code ${code}`);
+      this.process = null;
+      this.initialized = false;
+    });
+
+    await this.sendRequest("initialize", {
+      protocolVersion: "2025-03-26",
+      capabilities: {},
+      clientInfo: { name: "meowstik", version: "1.0.0" },
+    });
+    this.sendNotification("notifications/initialized");
+    this.initialized = true;
+  }
+
+  private handleData(chunk: Buffer): void {
     this.buffer += chunk.toString();
-    
-    let newlineIndex;
+
+    let newlineIndex: number;
     while ((newlineIndex = this.buffer.indexOf("\n")) !== -1) {
       const line = this.buffer.slice(0, newlineIndex);
       this.buffer = this.buffer.slice(newlineIndex + 1);
-
       if (!line.trim()) continue;
 
       try {
-        const msg = JSON.parse(line);
-        // Handle response
-        if (msg.id !== undefined && this.pendingRequests.has(msg.id)) {
-          const { resolve, reject } = this.pendingRequests.get(msg.id)!;
-          
-          if (msg.error) {
-            reject(new Error(msg.error.message || "Unknown error"));
-          } else if (msg.result) {
-            resolve(msg.result);
-          } else {
-             // JSON-RPC 2.0 success response might just have result (even if null)
-             // Check if result property exists
-             if ('result' in msg) {
-                 resolve(msg.result);
-             } else {
-                 // Maybe it's a notification or partial?
-             }
-          }
-          this.pendingRequests.delete(msg.id);
+        const message = JSON.parse(line);
+        if (message.id === undefined || !this.pendingRequests.has(message.id)) continue;
+
+        const pending = this.pendingRequests.get(message.id)!;
+        this.pendingRequests.delete(message.id);
+        if (message.error) {
+          pending.reject(new Error(message.error.message || "Unknown MCP error"));
+        } else {
+          pending.resolve(message.result);
         }
-      } catch (e) {
-        // Ignore non-JSON lines (e.g. debug logs from server)
+      } catch {
+        // Ignore non-JSON diagnostic output from a server.
       }
     }
   }
 
-  async callTool(name: string, args: any): Promise<any> {
-    if (!this.process) {
-      this.startServer();
-      // Give it a moment to start? Usually stdio is ready immediately.
-      // But maybe we should wait for a ready signal? 
-      // For now, assume it's ready.
-      await new Promise(resolve => setTimeout(resolve, 1000));
+  private sendNotification(method: string, params?: Record<string, unknown>): void {
+    if (!this.process?.stdin) {
+      throw new Error("MCP server process not running");
     }
-    
-    const id = this.requestId++;
-    // MCP CallToolRequest
-    // method: tools/call
-    // params: { name: string, arguments: object }
-    const request = {
+    this.process.stdin.write(JSON.stringify({
       jsonrpc: "2.0",
-      id,
-      method: "tools/call",
-      params: {
-        name,
-        arguments: args || {}
-      }
-    };
+      method,
+      ...(params ? { params } : {}),
+    }) + "\n");
+  }
 
+  private sendRequest(method: string, params: Record<string, unknown>): Promise<any> {
+    const id = this.requestId++;
     return new Promise((resolve, reject) => {
       this.pendingRequests.set(id, { resolve, reject });
-      
-      if (this.process?.stdin) {
-        const payload = JSON.stringify(request) + "\n";
-        this.process.stdin.write(payload);
-      } else {
+      if (!this.process?.stdin) {
         this.pendingRequests.delete(id);
-        reject(new Error("MCP Server process not running"));
+        reject(new Error("MCP server process not running"));
+        return;
       }
+
+      this.process.stdin.write(JSON.stringify({
+        jsonrpc: "2.0",
+        id,
+        method,
+        params,
+      }) + "\n");
     });
   }
 
+  async callTool(name: string, args: Record<string, unknown> = {}): Promise<any> {
+    if (!this.process) await this.startServer();
+    if (!this.initialized) {
+      throw new Error(`MCP server '${this.serverId}' is not initialized`);
+    }
+    return this.sendRequest("tools/call", { name, arguments: args });
+  }
+
   async listTools(): Promise<any> {
-      // Implement if needed
-      return [];
+    if (!this.process) await this.startServer();
+    if (!this.initialized) {
+      throw new Error(`MCP server '${this.serverId}' is not initialized`);
+    }
+    return this.sendRequest("tools/list", {});
   }
 }
 
-export const mcpClient = new MCPClient();
+class RemoteMCPClient {
+  private requestId = 0;
+  private sessionId: string | null = null;
+  private initialized = false;
 
+  constructor(
+    private readonly serverId: string,
+    private readonly url: string,
+    private readonly getAccessToken: () => Promise<string>,
+  ) {}
 
+  private async request(method: string, params: Record<string, unknown> = {}): Promise<any> {
+    const accessToken = await this.getAccessToken();
+    const response = await fetch(this.url, {
+      method: "POST",
+      headers: {
+        Accept: "application/json, text/event-stream",
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        ...(this.sessionId ? { "Mcp-Session-Id": this.sessionId } : {}),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: ++this.requestId,
+        method,
+        params,
+      }),
+    });
 
+    const returnedSessionId = response.headers.get("Mcp-Session-Id");
+    if (returnedSessionId) this.sessionId = returnedSessionId;
+
+    const body = await response.text();
+    if (!response.ok) {
+      throw new Error(`MCP server '${this.serverId}' returned ${response.status}: ${body.slice(0, 500)}`);
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("text/event-stream")) {
+      const eventData = body
+        .split("\n")
+        .filter(line => line.startsWith("data:"))
+        .map(line => line.slice(5).trim())
+        .filter(Boolean)
+        .pop();
+      if (!eventData) throw new Error(`MCP server '${this.serverId}' returned an empty event stream`);
+      return JSON.parse(eventData).result;
+    }
+
+    const message = JSON.parse(body);
+    if (message.error) {
+      throw new Error(message.error.message || `MCP server '${this.serverId}' request failed`);
+    }
+    return message.result;
+  }
+
+  private async notify(method: string, params: Record<string, unknown> = {}): Promise<void> {
+    const accessToken = await this.getAccessToken();
+    const response = await fetch(this.url, {
+      method: "POST",
+      headers: {
+        Accept: "application/json, text/event-stream",
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        ...(this.sessionId ? { "Mcp-Session-Id": this.sessionId } : {}),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        method,
+        params,
+      }),
+    });
+
+    const returnedSessionId = response.headers.get("Mcp-Session-Id");
+    if (returnedSessionId) this.sessionId = returnedSessionId;
+    if (!response.ok && response.status !== 202) {
+      const body = await response.text();
+      throw new Error(`MCP server '${this.serverId}' notification failed with ${response.status}: ${body.slice(0, 500)}`);
+    }
+  }
+
+  private async initialize(): Promise<void> {
+    if (this.initialized) return;
+    await this.request("initialize", {
+      protocolVersion: "2025-03-26",
+      capabilities: {},
+      clientInfo: { name: "meowstik", version: "1.0.0" },
+    });
+    await this.notify("notifications/initialized");
+    this.initialized = true;
+  }
+
+  async callTool(name: string, args: Record<string, unknown> = {}): Promise<any> {
+    await this.initialize();
+    return this.request("tools/call", { name, arguments: args });
+  }
+
+  async listTools(): Promise<any> {
+    await this.initialize();
+    return this.request("tools/list");
+  }
+}
+
+export const mcpClient = new MCPClient("puppeteer");
+export const notebookLmMcpClient = new MCPClient("notebooklm");
+export const workspaceUniversalMcpClient = new RemoteMCPClient(
+  "workspace-universal",
+  "https://workspacemcp.googleapis.com/mcp/v1",
+  async () => {
+    const { getAuthenticatedClient } = await import("../integrations/google-auth");
+    const client = await getAuthenticatedClient();
+    const token = await client.getAccessToken();
+    if (!token.token) {
+      throw new Error("Google OAuth did not return an access token");
+    }
+    return token.token;
+  },
+);
+
+export const ionosMcpClient = new RemoteMCPClient(
+  "ionos",
+  "https://mcp.ionos.com/mcp",
+  async () => {
+    const token = process.env.IONOS_PAT?.trim();
+    if (!token) {
+      throw new Error("IONOS_PAT is not configured. Add an IONOS Personal Access Token in Meowstik Environment / Secrets.");
+    }
+    return token;
+  },
+);

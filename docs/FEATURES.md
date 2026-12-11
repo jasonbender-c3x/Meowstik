@@ -329,9 +329,7 @@ Persistent SSH sessions to remote servers:
 
 **Status: Active**
 
-Dual search backends:
-- **Exa** (`exa_search`) — neural search engine, best for semantic queries
-- **Google Custom Search** (`web_search`) — traditional keyword search
+Web search uses the configured Google/Gemini search backend through `web_search`.
 
 ---
 

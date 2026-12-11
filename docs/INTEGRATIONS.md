@@ -142,18 +142,6 @@ TTS_PROVIDER=elevenlabs
 
 ---
 
-## Exa (Neural Web Search)
-
-```env
-EXA_API_KEY=your_key
-```
-
-**Library:** `exa-js`
-
-Exa provides semantic / neural search. Better than keyword search for conceptual queries. Used by the `exa_search` tool.
-
----
-
 ## Google Custom Search
 
 ```env

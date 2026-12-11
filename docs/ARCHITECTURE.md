@@ -96,7 +96,7 @@ Meowstik/
 │   │   ├── google-contacts.ts  # People API
 │   │   ├── github.ts           # GitHub Octokit
 │   │   ├── twilio.ts           # Twilio SMS/Voice
-│   │   ├── web-search.ts       # Google + Exa search
+│   │   ├── web-search.ts       # Google/Gemini web search
 │   │   └── ...
 │   └── services/               # Core business logic
 │       ├── tool-dispatcher.ts  # Executes Gemini tool calls

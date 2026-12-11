@@ -425,7 +425,7 @@ async function inspectStarterSite(): Promise<StarterSiteInspection> {
     };
   }
 
-  const entries = await fsp.readdir(targetPath).catch(() => []);
+  const entries: string[] = await fsp.readdir(targetPath).catch(() => [] as string[]);
   const hasMarker = entries.includes(STARTER_SITE_MARKER_FILE);
   const packageName = await readPackageName(path.join(targetPath, "package.json"));
   const recognized = looksLikeStarterSite(packageName, hasMarker);

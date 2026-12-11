@@ -136,7 +136,6 @@ const ALL_TOOLS: ToolDef[] = [
   { name: "search", params: "query:string, scope?", category: "search" },
   { name: "web_search", params: "query:string, maxTokens?, searchRecency?, domains?", category: "search" },
   { name: "google_search", params: "query:string, maxResults?", category: "search" },
-  { name: "exa_search", params: "query:string, maxResults?, useAutoprompt?, type?", category: "search" },
   
   // === HTTP CLIENT (3) ===
   { name: "http_get", params: "url:string, headers?:object, params?:object, timeout?:number", category: "search" },

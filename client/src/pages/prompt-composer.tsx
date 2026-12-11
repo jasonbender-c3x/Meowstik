@@ -492,12 +492,28 @@ export default function PromptComposerPage() {
                 Personality
               </TabsTrigger>
               <TabsTrigger
+                value="tools"
+                className="gap-1.5"
+                data-testid="tab-tools"
+              >
+                <Server className="h-4 w-4" />
+                Tools
+              </TabsTrigger>
+              <TabsTrigger
                 value="short-term-memory"
                 className="gap-1.5"
                 data-testid="tab-short-term-memory"
               >
                 <MemoryStick className="h-4 w-4" />
                 Short-Term Memory
+              </TabsTrigger>
+              <TabsTrigger
+                value="cache"
+                className="gap-1.5"
+                data-testid="tab-cache"
+              >
+                <Brain className="h-4 w-4" />
+                Thoughts Forward
               </TabsTrigger>
               <TabsTrigger
                 value="environment-metadata"
@@ -545,6 +561,19 @@ export default function PromptComposerPage() {
               />
             </TabsContent>
 
+            {/* Tools */}
+            <TabsContent
+              value="tools"
+              className="flex-1 flex flex-col mt-0"
+            >
+              <h2 className="text-base font-semibold mb-3">Tools</h2>
+              <FileEditor
+                fileName="tools"
+                label="Tools"
+                description="Tool definitions and implementation guidance loaded from prompts/tools.md."
+              />
+            </TabsContent>
+
             {/* Short-Term Memory */}
             <TabsContent
               value="short-term-memory"
@@ -557,6 +586,19 @@ export default function PromptComposerPage() {
                 fileName="short-term-memory"
                 label="Short-Term Memory"
                 description="Persistent user-defined memory injected into every prompt (logs/Short_Term_Memory.md). The AI can also append to this file automatically."
+              />
+            </TabsContent>
+
+            {/* Cache */}
+            <TabsContent
+              value="cache"
+              className="flex-1 flex flex-col mt-0"
+            >
+              <h2 className="text-base font-semibold mb-3">Thoughts Forward</h2>
+              <FileEditor
+                fileName="cache"
+                label="Thoughts Forward"
+                description="The previous-turn handoff loaded from logs/cache.md. It is updated by the runtime and can be edited here when needed."
               />
             </TabsContent>
 

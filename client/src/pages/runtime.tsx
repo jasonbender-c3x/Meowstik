@@ -331,12 +331,6 @@ export default function RuntimePage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Link href="/terminal">
-              <Button variant="outline" data-testid="button-open-terminal">
-                <Terminal className="h-4 w-4" />
-                <span className="ml-2">Terminal</span>
-              </Button>
-            </Link>
             <Link href="/queue">
               <Button variant="outline" data-testid="button-open-queue">
                 <Activity className="h-4 w-4" />

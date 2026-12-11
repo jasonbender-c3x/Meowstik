@@ -138,6 +138,15 @@ class BackgroundService {
         return;
       }
 
+      if (type === 'get_gemini_discussion_threads') {
+        const tabId = await this.resolveTabId(msg.tabId);
+        const result = await chrome.tabs.sendMessage(tabId, {
+          type: 'get_gemini_discussion_threads'
+        });
+        this.reply(id, { result });
+        return;
+      }
+
       if (type === 'execute_command') {
         const tabId = await this.resolveTabId(msg.tabId);
         const result = await chrome.tabs.sendMessage(tabId, {
@@ -197,6 +206,12 @@ class BackgroundService {
         sendResponse({ connected: this.isConnected, wsUrl: this.wsUrl });
         return false;
       }
+      if (message.type === 'get_gemini_discussion_threads') {
+        this.getGeminiDiscussionThreads(message.tabId)
+          .then((result) => sendResponse(result))
+          .catch((error) => sendResponse({ supported: false, threads: [], error: error.message }));
+        return true;
+      }
       if (message.type === 'set_server_url') {
         this.wsUrl = this.normalizeWsUrl(message.url);
         chrome.storage.local.set({ serverUrl: this.wsUrl }).catch(() => {});
@@ -205,6 +220,13 @@ class BackgroundService {
         sendResponse({ success: true, wsUrl: this.wsUrl });
         return false;
       }
+    });
+  }
+
+  async getGeminiDiscussionThreads(tabId) {
+    const resolvedTabId = await this.resolveTabId(tabId);
+    return chrome.tabs.sendMessage(resolvedTabId, {
+      type: 'get_gemini_discussion_threads'
     });
   }
 

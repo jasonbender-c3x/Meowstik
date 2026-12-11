@@ -2,6 +2,8 @@
 import { Modality } from "@google/genai";
 import { createGoogleGenAI } from "../services/google-genai";
 
+const IMAGE_MODEL = process.env.IMAGE_MODEL || "gemini-3.1-flash-image";
+
 const ai = createGoogleGenAI();
 
 export interface ImageGenerationOptions {
@@ -45,7 +47,7 @@ export async function generateImage(options: ImageGenerationOptions): Promise<Ge
 
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview-preview-image-generation",
+      model: IMAGE_MODEL,
       contents: [{ role: "user", parts: [{ text: fullPrompt + aspectRatioInstruction }] }],
       config: {
         responseModalities: [Modality.TEXT, Modality.IMAGE],
@@ -94,7 +96,7 @@ export async function generateImage(options: ImageGenerationOptions): Promise<Ge
       style,
       aspectRatio
     }, {
-      model: "gemini-3-flash-preview-preview-image-generation"
+      model: IMAGE_MODEL
     });
     
     throw new Error(`Failed to generate image: ${error instanceof Error ? error.message : String(error)}`);
@@ -108,7 +110,7 @@ export async function editImageWithPrompt(
 ): Promise<GeneratedImage> {
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview-preview-image-generation",
+      model: IMAGE_MODEL,
       contents: [
         {
           role: "user",
@@ -169,7 +171,7 @@ export async function editImageWithPrompt(
       promptLength: editPrompt.length,
       imageMimeType: mimeType
     }, {
-      model: "gemini-3-flash-preview-preview-image-generation"
+      model: IMAGE_MODEL
     });
     
     throw new Error(`Failed to edit image: ${error instanceof Error ? error.message : String(error)}`);

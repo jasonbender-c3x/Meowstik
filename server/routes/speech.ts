@@ -53,7 +53,10 @@ const generateTTS = asyncHandler(async (req, res) => {
   let result;
   if (ttsProvider === "elevenlabs" || ttsProvider === "11labs") {
     const { generateMultiSpeakerAudio } = await import("../integrations/elevenlabs-tts");
-    result = await generateMultiSpeakerAudio({ text, speakers: speakersList });
+    result = await generateMultiSpeakerAudio({
+      text,
+      speakers: speakersList,
+    });
   } else {
     const { generateMultiSpeakerAudio } = await import("../integrations/expressive-tts");
     result = await generateMultiSpeakerAudio({

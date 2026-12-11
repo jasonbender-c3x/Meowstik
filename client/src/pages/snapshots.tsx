@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
   ArrowLeft,
@@ -89,7 +89,7 @@ const COMPONENT_ORDER: SnapshotComponent[] = [
   "code",
 ];
 
-const COMPONENT_ICONS: Record<SnapshotComponent, JSX.Element> = {
+const COMPONENT_ICONS: Record<SnapshotComponent, ReactNode> = {
   database: <Database className="h-4 w-4" />,
   environment: <Shield className="h-4 w-4" />,
   runtime: <Server className="h-4 w-4" />,
