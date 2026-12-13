@@ -15,7 +15,6 @@ Requirements:
 The script will generate icons and place them in:
 - browser-extension/icons/
 - extension/icons/
-- extension-src/icons/
 - public/icons/
 """
 
@@ -72,7 +71,6 @@ def main():
     icon_dirs = [
         'browser-extension/icons',
         'extension/icons',
-        'extension-src/icons',
         'public/icons'
     ]
     

@@ -121,13 +121,13 @@ export function useSpeechRecognition(
     recognition.onerror = (event: any) => {
       console.error('[SpeechRecognition] Error:', event.error);
       
-      // Ignore 'no-speech' errors as they're expected during silence
-      if (event.error !== 'no-speech') {
+      // Ignore timeout-style errors; mic simply shuts off gracefully
+      if (!['no-speech', 'network', 'aborted'].includes(event.error)) {
         setError(`Speech recognition error: ${event.error}`);
       }
       
       // Stop on certain error types
-      if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(event.error)) {
+      if (['not-allowed', 'service-not-allowed', 'audio-capture', 'network'].includes(event.error)) {
         setIsListening(false);
       }
     };

@@ -1,10 +1,10 @@
 # 📘 Meowstik Core Documentation
 
-**Current System Reference - Always Up-to-Date**
+> **[ARCHIVED / LEGACY REPLIT ERA]** This old index and its guides are
+> historical and contain obsolete links and architecture details. Use the
+> [current documentation index](../README.md) instead.
 
-This directory contains the **active, authoritative documentation** for the Meowstik system as it exists today. These docs are maintained and should be your primary reference when working with the codebase.
-
-For historical documentation showing the system's evolution, see [`../exhibit/`](../exhibit/).
+For other historical documentation, see [`../historical/`](../historical/).
 
 ---
 

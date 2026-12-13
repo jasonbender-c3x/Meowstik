@@ -1,5 +1,9 @@
 # Agent Attribution System
 
+> **[ARCHIVED / LEGACY REPLIT ERA]** This guide includes historical Replit
+> authentication and commands that may no longer be available. See the
+> [documentation index](./README.md).
+
 ## Overview
 
 The Agent Attribution System provides per-agent tracking and attribution for all automated actions performed by the AI system. This ensures clear accountability and auditability for GitHub commits, pull requests, issues, and Google Workspace operations.

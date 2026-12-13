@@ -59,25 +59,6 @@ export const geminiFunctionDeclarations: FunctionDeclaration[] = [
     }
   },
   {
-    name: "write",
-    description: "Send markdown content to the chat window. NON-TERMINATING",
-    parametersJsonSchema: {
-      type: "object",
-      properties: {
-        content: { type: "string", description: "Markdown content to display" }
-      },
-      required: ["content"]
-    }
-  },
-  {
-    name: "end_turn",
-    description: "Terminate your turn in the interactive agentic loop and return control to the user. This is the ONLY way to end your turn - call this when you have completed your response.",
-    parametersJsonSchema: {
-      type: "object",
-      properties: {}
-    }
-  },
-  {
     name: "append",
     description: "Append content to a named log file in ~/workspace/logs/{name}.md",
     parametersJsonSchema: {
@@ -87,24 +68,6 @@ export const geminiFunctionDeclarations: FunctionDeclaration[] = [
         content: { type: "string", description: "Content to append" }
       },
       required: ["name", "content"]
-    }
-  },
-  {
-    name: "say",
-    description: "Generate HD voice audio output. NON-BLOCKING and NON-TERMINATING - speech generation happens concurrently with other operations. Use alongside or before send_chat or write. Must call end_turn to finish your turn.",
-    parametersJsonSchema: {
-      type: "object",
-      properties: {
-        utterance: {
-          type: "string",
-          description: "Text to speak aloud"
-        },
-        voice: {
-          type: "string",
-          description: "Voice to use: Kore, Puck, Charon, Fenrir, Aoede, Leda, Orus, or Zephyr (default: Kore)"
-        }
-      },
-      required: ["utterance"]
     }
   },
   {

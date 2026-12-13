@@ -1,5 +1,9 @@
 # Deployment
 
+> **[ARCHIVED / LEGACY REPLIT ERA]** These deployment notes include outdated
+> Replit and build instructions. For the current local-first starting point, see
+> [Quick Start](./QUICK_START.md).
+
 How to run Meowstik in different environments.
 
 ---

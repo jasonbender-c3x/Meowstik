@@ -241,6 +241,11 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
         'aborted': 'Speech recognition was aborted.',
         'service-not-allowed': 'Speech recognition service is not available in this browser.',
       };
+      // Timeouts surface as 'network'/'no-speech'/'aborted'; shut the mic off quietly
+      if (['network', 'no-speech', 'aborted'].includes(event.error)) {
+        setIsListening(false);
+        return;
+      }
       setError(friendlyMessages[event.error] || `Speech recognition error: ${event.error}`);
       setIsListening(false);
     };

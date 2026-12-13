@@ -1,5 +1,8 @@
 # Meowstik - Complete Feature Documentation
 
+> **[ARCHIVED / LEGACY REPLIT ERA]** This historical feature list describes an
+> older PostgreSQL-based system. See [Features](../FEATURES.md) for the current overview.
+
 A next-generation AI chat interface with integrated Google Workspace services, code editing capabilities, and voice interaction.
 
 ---

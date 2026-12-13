@@ -1,5 +1,9 @@
 # Home Dev Mode - Developer Authentication Bypass
 
+> **[ARCHIVED / LEGACY REPLIT ERA]** This guide describes the former Replit
+> authentication flow and may not reflect the current implementation.
+> See [Quick Start](./QUICK_START.md).
+
 ## Overview
 
 Home Dev Mode is a simplified authentication system designed specifically for local development environments. It bypasses the standard Replit OAuth flow and auto-logs you in as a default developer user.

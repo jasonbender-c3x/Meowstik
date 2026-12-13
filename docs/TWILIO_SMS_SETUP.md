@@ -1,5 +1,9 @@
 # Twilio SMS Integration - Complete Setup Guide
 
+> **[ARCHIVED / LEGACY REPLIT ERA]** This setup guide includes historical Replit
+> and PostgreSQL instructions and may not reflect the current local-first
+> implementation. See [Quick Start](./QUICK_START.md).
+
 This guide walks you through configuring and deploying the Twilio SMS integration for Meowstik AI assistant.
 
 > 📖 **Related Documentation**:

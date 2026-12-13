@@ -1,5 +1,8 @@
 # Agent Attribution System - Quick Start
 
+> **[ARCHIVED / LEGACY REPLIT ERA]** This historical setup guide may reference
+> obsolete commands and authentication. See the [documentation index](../README.md).
+
 ## What Was Built
 
 A complete agent attribution system that clearly identifies which AI agent performed each GitHub operation (commits, PRs, issues) while maintaining security through OAuth authentication.

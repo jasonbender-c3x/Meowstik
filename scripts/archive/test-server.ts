@@ -1,6 +1,6 @@
 
 import express from 'express';
-import playwrightRouter from './server/routes/playwright';
+import playwrightRouter from '../../server/routes/playwright';
 
 const app = express();
 app.use(express.json());

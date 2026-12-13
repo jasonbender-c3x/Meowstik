@@ -14,12 +14,18 @@
 
 import { Router } from "express";
 import { storage } from "../storage";
-import { WebSocket, WebSocketServer } from 'ws';
+import { getConnectedExtensions } from "../websocket-extension";
 import { v4 as uuidv4 } from 'uuid';
 import { createGoogleGenAI } from "../services/google-genai";
 
 const router = Router();
-const genAI = createGoogleGenAI();
+let _genAI: ReturnType<typeof createGoogleGenAI> | null = null;
+function getGenAI() {
+  if (!_genAI) {
+    _genAI = createGoogleGenAI();
+  }
+  return _genAI;
+}
 
 const extensionTokens = new Map<string, { createdAt: Date; lastUsed: Date; origin?: string }>();
 
@@ -178,7 +184,7 @@ async function analyzeScreenshot(data: { screenshot: string; url: string; title:
 
 Be concise but informative.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -229,7 +235,7 @@ async function analyzeConsoleLogs(data: { logs: any[]; url: string }) {
 
 Be concise and actionable.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -282,7 +288,7 @@ async function analyzeNetworkRequests(data: { requests: any[]; url: string }) {
 
 Be concise and actionable.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -329,7 +335,7 @@ async function analyzePageContent(data: { content: any; url: string; title: stri
 
 Be concise but helpful.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -369,7 +375,7 @@ async function analyzeSelection(data: { text: string; url: string }) {
 
 Be concise but informative.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -400,7 +406,7 @@ async function explainText(data: { text: string; url: string }) {
   // FIX: Separate system instruction from user message
   const systemInstruction = `Explain text in simple terms. Provide a clear, easy-to-understand explanation of concepts and terms.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -456,7 +462,7 @@ async function analyzeHAR(data: { har: any }) {
 3. Optimization suggestions
 4. Notable patterns`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -494,7 +500,7 @@ async function answerDevToolsQuestion(data: { question: string; context: any }) 
   // FIX: Separate system instruction from user message
   const systemInstruction = `You are a developer tools assistant. Answer technical questions based on provided context. Be technical but clear.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -564,7 +570,7 @@ Title: ${title}
 Content: ${typeof context === "string" ? context.substring(0, 5000) : context?.text?.substring(0, 5000) || ""}`;
   }
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     contents: [
       {
@@ -587,173 +593,11 @@ Respond helpfully and concisely. If the context is relevant, use it in your answ
 // WEBSOCKET SUPPORT FOR REAL-TIME EXTENSION COMMUNICATION
 // =============================================================================
 
-interface ExtensionConnection {
-  id: string;
-  ws: WebSocket;
-  capabilities: string[];
-  connectedAt: Date;
-  lastHeartbeat: Date;
-  source: 'popup' | 'background';
-}
-
-const extensionConnections = new Map<string, ExtensionConnection>();
-
-let wss: WebSocketServer | null = null;
-
-export function initExtensionWebSocket(server: any) {
-  wss = new WebSocketServer({ noServer: true });
-
-  server.on('upgrade', (request: any, socket: any, head: any) => {
-    const pathname = new URL(request.url, `http://${request.headers.host}`).pathname;
-    
-    if (pathname === '/api/extension/connect') {
-      wss!.handleUpgrade(request, socket, head, (ws) => {
-        wss!.emit('connection', ws, request);
-      });
-    }
-  });
-
-  wss.on('connection', (ws: WebSocket, request: any) => {
-    const connectionId = uuidv4();
-    console.log(`[Extension WS] New connection: ${connectionId}`);
-
-    const connection: ExtensionConnection = {
-      id: connectionId,
-      ws,
-      capabilities: [],
-      connectedAt: new Date(),
-      lastHeartbeat: new Date(),
-      source: 'popup'
-    };
-
-    extensionConnections.set(connectionId, connection);
-
-    ws.on('message', async (data: Buffer) => {
-      try {
-        const message = JSON.parse(data.toString());
-        await handleExtensionWSMessage(connectionId, message);
-      } catch (error) {
-        console.error('[Extension WS] Invalid message:', error);
-        ws.send(JSON.stringify({ type: 'error', message: 'Invalid message format' }));
-      }
-    });
-
-    ws.on('close', () => {
-      console.log(`[Extension WS] Connection closed: ${connectionId}`);
-      extensionConnections.delete(connectionId);
-    });
-
-    ws.on('error', (error) => {
-      console.error(`[Extension WS] Connection error: ${connectionId}`, error);
-      extensionConnections.delete(connectionId);
-    });
-
-    ws.send(JSON.stringify({
-      type: 'connected',
-      connectionId,
-      serverTime: new Date().toISOString()
-    }));
-  });
-
-  // Heartbeat check
-  setInterval(() => {
-    const now = Date.now();
-    extensionConnections.forEach((conn, id) => {
-      if (now - conn.lastHeartbeat.getTime() > 60000) {
-        console.log(`[Extension WS] Connection timeout: ${id}`);
-        conn.ws.close();
-        extensionConnections.delete(id);
-      }
-    });
-  }, 30000);
-
-  console.log('[Extension WS] WebSocket server initialized');
-}
-
-async function handleExtensionWSMessage(connectionId: string, message: any) {
-  const connection = extensionConnections.get(connectionId);
-  if (!connection) return;
-
-  connection.lastHeartbeat = new Date();
-
-  switch (message.type) {
-    case 'extension_connected':
-      connection.capabilities = message.capabilities || [];
-      connection.source = message.source || 'popup';
-      console.log(`[Extension WS] Extension registered:`, connection.capabilities);
-      break;
-
-    case 'heartbeat':
-      connection.ws.send(JSON.stringify({ type: 'heartbeat_ack' }));
-      break;
-
-    case 'chat_message':
-      const chatResult = await handleChat({ 
-        message: message.content, 
-        url: message.url || '', 
-        title: message.title || '' 
-      });
-      connection.ws.send(JSON.stringify({ type: 'chat_response', content: chatResult.message }));
-      break;
-
-    case 'analyze_image':
-      const imgResult = await analyzeScreenshot({ 
-        screenshot: `data:image/png;base64,${message.image}`, 
-        url: message.url || '', 
-        title: message.context || '' 
-      });
-      connection.ws.send(JSON.stringify({ type: 'chat_response', content: imgResult.message }));
-      break;
-
-    case 'voice_audio':
-      console.log('[Extension WS] Received voice audio chunk');
-      break;
-
-    case 'element_selected':
-      console.log('[Extension WS] Element selected:', message.element?.tag);
-      const selResult = await analyzeSelection({ text: message.element?.text || '', url: '' });
-      connection.ws.send(JSON.stringify({ type: 'chat_response', content: selResult.message }));
-      break;
-
-    case 'console_log':
-      console.log(`[Extension Console] [${message.level}]`, message.args?.join(' '));
-      break;
-
-    default:
-      console.log(`[Extension WS] Unknown message type: ${message.type}`);
-  }
-}
-
-export function sendToExtension(connectionId: string, message: any): boolean {
-  const connection = extensionConnections.get(connectionId);
-  if (connection && connection.ws.readyState === WebSocket.OPEN) {
-    connection.ws.send(JSON.stringify(message));
-    return true;
-  }
-  return false;
-}
-
-export function broadcastToExtensions(message: any) {
-  extensionConnections.forEach((connection) => {
-    if (connection.ws.readyState === WebSocket.OPEN) {
-      connection.ws.send(JSON.stringify(message));
-    }
-  });
-}
-
-export function getConnectedExtensions() {
-  return Array.from(extensionConnections.values()).map(conn => ({
-    id: conn.id,
-    capabilities: conn.capabilities,
-    connectedAt: conn.connectedAt,
-    source: conn.source
-  }));
-}
-
 router.get('/ws-status', (req, res) => {
+  const connections = getConnectedExtensions();
   res.json({
-    connected: extensionConnections.size,
-    connections: getConnectedExtensions()
+    connected: connections.length,
+    connections
   });
 });
 
@@ -912,6 +756,5 @@ setInterval(() => {
 }, 5 * 60 * 1000);
 
 export default router;
-
 
 

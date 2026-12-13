@@ -3,12 +3,14 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import type { Server, IncomingMessage } from 'http';
 import type { Duplex } from 'stream';
+import { randomUUID } from 'crypto';
 
 interface ExtensionClient {
   ws: WebSocket;
   id: string;
   capabilities: string[];
   connectedAt: Date;
+  source: 'popup' | 'background';
 }
 
 // Store active extension connections
@@ -19,10 +21,10 @@ export function setupExtensionWebSocket(httpServer: Server): void {
   const wss = new WebSocketServer({ noServer: true });
 
   httpServer.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
-    const url = request.url;
+    const pathname = request.url?.split('?', 1)[0];
     
     // Match the URL used in service-worker.js
-    if (url === '/api/extension/connect') {
+    if (pathname === '/api/extension/connect') {
       wss.handleUpgrade(request, socket, head, (ws) => {
         wss.emit('connection', ws, request);
         handleConnection(ws);
@@ -40,19 +42,23 @@ function handleConnection(ws: WebSocket): void {
   if (activeExtension) {
     console.log('[Extension WS] Closing previous connection');
     activeExtension.ws.close();
+    rejectPendingRequests();
   }
 
   activeExtension = {
     ws,
-    id: Math.random().toString(36).substring(7),
+    id: randomUUID(),
     capabilities: [],
-    connectedAt: new Date()
+    connectedAt: new Date(),
+    source: 'popup'
   };
 
   ws.on('message', (data) => {
     try {
       const message = JSON.parse(data.toString());
-      handleMessage(message);
+      if (activeExtension?.ws === ws) {
+        handleMessage(message);
+      }
     } catch (error) {
       console.error('[Extension WS] Invalid message:', error);
     }
@@ -62,18 +68,21 @@ function handleConnection(ws: WebSocket): void {
     console.log('[Extension WS] Extension disconnected');
     if (activeExtension?.ws === ws) {
       activeExtension = null;
+      rejectPendingRequests();
     }
-    // Reject any pending requests
-    for (const [id, req] of Array.from(pendingRequests)) {
-      clearTimeout(req.timeout);
-      req.reject(new Error('Extension disconnected'));
-    }
-    pendingRequests.clear();
   });
 
   ws.on('error', (error) => {
     console.error('[Extension WS] WebSocket error:', error);
   });
+}
+
+function rejectPendingRequests(): void {
+  for (const req of pendingRequests.values()) {
+    clearTimeout(req.timeout);
+    req.reject(new Error('Extension disconnected'));
+  }
+  pendingRequests.clear();
 }
 
 // @ts-ignore
@@ -82,7 +91,8 @@ function handleMessage(message: any): void {
   if (message.type === 'extension_connected') {
     if (activeExtension) {
       // @ts-ignore
-      activeExtension.capabilities = message.capabilities || [];
+      activeExtension.capabilities = Array.isArray(message.capabilities) ? message.capabilities : [];
+      activeExtension.source = message.source === 'background' ? 'background' : 'popup';
       console.log('[Extension WS] Capabilities:', activeExtension.capabilities);
     }
     return;
@@ -117,7 +127,7 @@ export function sendToExtension(type: string, payload: any = {}, timeoutMs = 300
     return Promise.reject(new Error('Extension not connected'));
   }
 
-  const id = Math.random().toString(36).substring(7);
+  const id = randomUUID();
   const message = {
     id,
     type,
@@ -147,6 +157,25 @@ export function sendToExtension(type: string, payload: any = {}, timeoutMs = 300
  */
 export function isExtensionConnected(): boolean {
   return !!activeExtension && activeExtension.ws.readyState === WebSocket.OPEN;
+}
+
+export function getConnectedExtensions() {
+  if (!activeExtension || activeExtension.ws.readyState !== WebSocket.OPEN) return [];
+  const { id, capabilities, connectedAt, source } = activeExtension;
+  return [{ id, capabilities, connectedAt, source }];
+}
+
+export function dispatchToExtension(connectionId: string, message: any): boolean {
+  if (!activeExtension || activeExtension.id !== connectionId || activeExtension.ws.readyState !== WebSocket.OPEN) {
+    return false;
+  }
+  try {
+    activeExtension.ws.send(JSON.stringify(message));
+    return true;
+  } catch (error) {
+    console.error('[Extension WS] Failed to send message:', error);
+    return false;
+  }
 }
 
 /**
@@ -206,6 +235,4 @@ export async function scrapePage(url: string): Promise<any> {
       await sendToExtension('tab_control', { action: 'close', tabId });
   }
 }
-
-
 

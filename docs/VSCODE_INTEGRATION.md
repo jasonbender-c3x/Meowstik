@@ -7,6 +7,11 @@ Meowstik offers a powerful integration with Visual Studio Code, enabling seamles
 3.  **Execute Commands**: Run terminal commands and build scripts.
 4.  **Voice Coding**: Dictate code changes and see them applied instantly.
 
+> **GitHub.dev:** The current extension targets desktop VS Code and is not
+> compatible with GitHub.dev's browser extension host. See the
+> [GitHub.dev integration architecture](./GITHUB_DEV_INTEGRATION.md) for the
+> proposed web-extension path and deployment requirements.
+
 ## Architecture
 
 The integration consists of two main components:

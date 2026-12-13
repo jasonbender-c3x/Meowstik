@@ -44,6 +44,7 @@ import orchestratorRouter from "./orchestrator";
 import databaseAdminRouter from "./database-admin";
 import brandingRouter from "./branding";
 import userAgentsRouter from "./user-agents";
+import personalityPacksRouter from "./personality-packs";
 import hardwareRouter from "./hardware";
 import todoRouter from "./todo";
 import promptComposerRouter from "./prompt-composer";
@@ -97,6 +98,7 @@ export function createApiRouter(): Router {
   router.use("/database", databaseAdminRouter);
   router.use("/branding", brandingRouter);
   router.use("/user-agents", userAgentsRouter);
+  router.use("/personality-packs", personalityPacksRouter);
   router.use("/hardware", hardwareRouter);
   router.use("/todos", todoRouter);
   router.use("/prompt-composer", promptComposerRouter);

@@ -24,8 +24,8 @@ const VERBOSITY_CONFIGS = [
   {
     mode: "mute" as VerbosityMode,
     name: "Mute",
-    description: "No voice output, alerts only",
-    textLength: "None",
+    description: "No voice output",
+    textLength: "Full response",
     speechDuration: "0s",
     costMultiplier: 0,
     useCase: "Silent mode, screen reading only"
@@ -33,8 +33,8 @@ const VERBOSITY_CONFIGS = [
   {
     mode: "low" as VerbosityMode,
     name: "Low (Concise)",
-    description: "Brief responses, essential info only",
-    textLength: "1-2 sentences",
+    description: "Brief spoken summary",
+    textLength: "Full response",
     speechDuration: "5-10s",
     costMultiplier: 0.3,
     useCase: "Quick updates, minimal interaction"
@@ -42,20 +42,20 @@ const VERBOSITY_CONFIGS = [
   {
     mode: "normal" as VerbosityMode,
     name: "Normal (Verbose)",
-    description: "Full responses with context",
-    textLength: "3-5 sentences",
+    description: "Full spoken response",
+    textLength: "Full response",
     speechDuration: "15-30s",
     costMultiplier: 1.0,
     useCase: "Balanced conversation, detailed answers"
   },
   {
     mode: "experimental" as VerbosityMode,
-    name: "Experimental (Dual-Voice)",
-    description: "AI discusses with itself using two voices",
-    textLength: "Multiple paragraphs",
-    speechDuration: "60-120s",
-    costMultiplier: 3.0,
-    useCase: "Deep analysis, exploring topics"
+    name: "Experimental",
+    description: "Full spoken response",
+    textLength: "Full response",
+    speechDuration: "15-30s",
+    costMultiplier: 1.0,
+    useCase: "Full spoken conversation"
   },
 ];
 
@@ -88,17 +88,17 @@ export default function SoundSettingsPage() {
   const calculateCosts = () => {
     const config = VERBOSITY_CONFIGS.find(c => c.mode === verbosityMode) || VERBOSITY_CONFIGS[2];
     
-    // Estimate characters per message based on verbosity
-    const avgCharsPerMessage = {
+    // Text responses are independent of speech verbosity.
+    const outputChars = monthlyMessages * 400;
+    const spokenChars = monthlyMessages * ({
       mute: 0,
       low: 150,
       normal: 400,
-      experimental: 1200,
-    }[config.mode] || 400;
+      experimental: 400,
+    }[config.mode] ?? 400);
 
     // LLM costs
     const inputChars = monthlyMessages * 200; // avg user input
-    const outputChars = monthlyMessages * avgCharsPerMessage;
     
     const geminiFlashCost = (
       (inputChars / 1000) * COST_BREAKDOWN.geminiFlash.inputCost +
@@ -112,7 +112,7 @@ export default function SoundSettingsPage() {
 
     // TTS costs (if not muted)
     const ttsCost = config.mode !== "mute" 
-      ? outputChars * COST_BREAKDOWN.tts.cost 
+      ? spokenChars * COST_BREAKDOWN.tts.cost
       : 0;
 
     // Gemini Live costs (alternative)
@@ -120,8 +120,8 @@ export default function SoundSettingsPage() {
       mute: 0,
       low: 7.5,
       normal: 22.5,
-      experimental: 90,
-    }[config.mode] || 22.5;
+      experimental: 22.5,
+    }[config.mode] ?? 22.5;
 
     const geminiLiveCost = monthlyMessages * avgSecondsPerMessage * COST_BREAKDOWN.geminiLive.cost;
 
@@ -451,6 +451,4 @@ export default function SoundSettingsPage() {
     </div>
   );
 }
-
-
 

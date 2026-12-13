@@ -4,32 +4,101 @@
  */
 
 const DEFAULT_WS_URL = 'ws://localhost:5000/api/extension/connect';
-const RECONNECT_DELAY_MS = 5000;
 
 class BackgroundService {
   constructor() {
-    this.ws = null;
     this.wsUrl = DEFAULT_WS_URL;
-    this.reconnectTimer = null;
-    this.isConnected = false;
+    this.socket = null;
+    this.connected = false;
+    this.heartbeat = null;
+    this.ready = this.loadConnection();
     this.init();
   }
 
-  async init() {
+  async loadConnection() {
+    try {
+      const stored = await chrome.storage.local.get(['wsUrl', 'serverUrl']);
+      const savedUrl = stored?.wsUrl || stored?.serverUrl;
+      if (savedUrl) {
+        this.wsUrl = this.normalizeUrl(savedUrl);
+        this.connect();
+      }
+    } catch (error) {
+      // Use the default URL when saved settings cannot be loaded.
+    }
+  }
+
+  normalizeUrl(value) {
+    const url = new URL((value || '').trim());
+    if (url.protocol === 'http:') url.protocol = 'ws:';
+    if (url.protocol === 'https:') url.protocol = 'wss:';
+    if (!['ws:', 'wss:'].includes(url.protocol) || url.username || url.password || url.hash) {
+      throw new Error('Enter a valid WebSocket server URL.');
+    }
+    if (url.pathname === '/') url.pathname = '/api/extension/connect';
+    return url.toString();
+  }
+
+  connectionStatus() {
+    return { connected: this.connected, wsUrl: this.wsUrl };
+  }
+
+  notifyConnectionStatus() {
+    if (!chrome.runtime?.sendMessage) return;
+    chrome.runtime.sendMessage({ type: 'connection_status', ...this.connectionStatus() }, () => {
+      void chrome.runtime.lastError;
+    });
+  }
+
+  connect() {
+    clearInterval(this.heartbeat);
+    const previous = this.socket;
+    this.socket = null;
+    this.connected = false;
+    if (previous) previous.close();
+    try {
+      const socket = new WebSocket(this.wsUrl);
+      this.socket = socket;
+      socket.addEventListener('open', () => {
+        if (this.socket !== socket) return;
+        this.connected = true;
+        socket.send(JSON.stringify({
+          type: 'extension_connected',
+          capabilities: ['scrape', 'tab_control', 'execute_command', 'screenshot', 'downloads']
+        }));
+        this.heartbeat = setInterval(() => {
+          if (socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: 'heartbeat' }));
+          }
+        }, 25000);
+        this.notifyConnectionStatus();
+      });
+      socket.addEventListener('message', async (event) => {
+        try {
+          const message = JSON.parse(event.data);
+          await this.handleServerMessage(message, socket);
+        } catch (error) {
+          // Ignore messages that are not valid JSON.
+        }
+      });
+      const disconnected = () => {
+        if (this.socket !== socket) return;
+        this.connected = false;
+        clearInterval(this.heartbeat);
+        this.notifyConnectionStatus();
+      };
+      socket.addEventListener('close', disconnected);
+      socket.addEventListener('error', disconnected);
+    } catch (error) {
+      this.socket = null;
+    }
+    this.notifyConnectionStatus();
+  }
+
+  init() {
     this.setupSidePanel();
     this.setupMessageListeners();
     this.setupCommandListeners();
-
-    try {
-      const stored = await chrome.storage.local.get(['serverUrl']);
-      if (stored.serverUrl) {
-        this.wsUrl = this.normalizeWsUrl(stored.serverUrl);
-      }
-    } catch (err) {
-      console.warn('[Meowstik SW] Could not read storage:', err);
-    }
-
-    this.connect();
   }
 
   setupSidePanel() {
@@ -38,75 +107,9 @@ class BackgroundService {
     }
   }
 
-  normalizeWsUrl(url) {
-    let trimmed = (url || '').trim();
-    if (!trimmed) return DEFAULT_WS_URL;
-    if (trimmed.startsWith('http://')) trimmed = 'ws://' + trimmed.slice(7);
-    if (trimmed.startsWith('https://')) trimmed = 'wss://' + trimmed.slice(8);
-    if (!trimmed.endsWith('/api/extension/connect')) {
-      trimmed = trimmed.replace(/\/+$/, '') + '/api/extension/connect';
-    }
-    return trimmed;
-  }
-
-  connect() {
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-
-    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
-      return;
-    }
-
-    try {
-      console.log('[Meowstik SW] Connecting to', this.wsUrl);
-      this.ws = new WebSocket(this.wsUrl);
-
-      this.ws.onopen = () => {
-        this.isConnected = true;
-        console.log('[Meowstik SW] Connected to Meowstik server');
-        this.ws.send(JSON.stringify({
-          type: 'extension_connected',
-          capabilities: ['scrape', 'tab_control', 'execute_command', 'screenshot', 'downloads']
-        }));
-      };
-
-      this.ws.onmessage = async (event) => {
-        try {
-          const msg = JSON.parse(event.data);
-          await this.handleServerMessage(msg);
-        } catch (err) {
-          console.error('[Meowstik SW] Failed to handle server message:', err);
-        }
-      };
-
-      this.ws.onclose = () => {
-        this.isConnected = false;
-        this.ws = null;
-        this.scheduleReconnect();
-      };
-
-      this.ws.onerror = (err) => {
-        console.warn('[Meowstik SW] WebSocket error:', err);
-      };
-    } catch (err) {
-      console.error('[Meowstik SW] Connection failed:', err);
-      this.scheduleReconnect();
-    }
-  }
-
-  scheduleReconnect() {
-    if (this.reconnectTimer) return;
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = null;
-      this.connect();
-    }, RECONNECT_DELAY_MS);
-  }
-
-  reply(id, payload) {
-    if (!id || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-    this.ws.send(JSON.stringify({ id, ...payload }));
+  reply(id, payload, socket = this.socket) {
+    if (!id || !socket || this.socket !== socket || socket.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({ id, ...payload }));
   }
 
   async resolveTabId(tabId) {
@@ -116,12 +119,19 @@ class BackgroundService {
     return active.id;
   }
 
-  async handleServerMessage(msg) {
+  async handleServerMessage(msg, socket = this.socket) {
     const { id, type } = msg;
+    if (!chrome.tabs) {
+      if (id) {
+        this.reply(id, { error: 'Request not supported by this extension.' }, socket);
+      }
+      return;
+    }
+
     try {
       if (type === 'tab_control') {
         const result = await this.handleTabControl(msg);
-        this.reply(id, { result });
+        this.reply(id, { result }, socket);
         return;
       }
 
@@ -134,7 +144,7 @@ class BackgroundService {
           content: content?.text || content?.content || '',
           html: content?.html || '',
           result: content
-        });
+        }, socket);
         return;
       }
 
@@ -143,7 +153,7 @@ class BackgroundService {
         const result = await chrome.tabs.sendMessage(tabId, {
           type: 'get_gemini_discussion_threads'
         });
-        this.reply(id, { result });
+        this.reply(id, { result }, socket);
         return;
       }
 
@@ -154,21 +164,21 @@ class BackgroundService {
           command: msg.command,
           params: msg.params || {}
         });
-        this.reply(id, { result });
+        this.reply(id, { result }, socket);
         return;
       }
 
       if (type === 'screenshot' || type === 'capture_screenshot') {
         const dataUrl = await chrome.tabs.captureVisibleTab(null, { format: 'png' });
-        this.reply(id, { dataUrl, result: { dataUrl } });
+        this.reply(id, { dataUrl, result: { dataUrl } }, socket);
         return;
       }
 
       if (id) {
-        this.reply(id, { error: `Unsupported extension command: ${type}` });
+        this.reply(id, { error: 'Request not supported by this extension.' }, socket);
       }
     } catch (err) {
-      this.reply(id, { error: err?.message || String(err) });
+      this.reply(id, { error: err?.message || String(err) }, socket);
     }
   }
 
@@ -203,8 +213,8 @@ class BackgroundService {
         return true;
       }
       if (message.type === 'get_connection_status') {
-        sendResponse({ connected: this.isConnected, wsUrl: this.wsUrl });
-        return false;
+        this.ready.then(() => sendResponse(this.connectionStatus()));
+        return true;
       }
       if (message.type === 'get_gemini_discussion_threads') {
         this.getGeminiDiscussionThreads(message.tabId)
@@ -213,12 +223,18 @@ class BackgroundService {
         return true;
       }
       if (message.type === 'set_server_url') {
-        this.wsUrl = this.normalizeWsUrl(message.url);
-        chrome.storage.local.set({ serverUrl: this.wsUrl }).catch(() => {});
-        if (this.ws) this.ws.close();
-        this.connect();
-        sendResponse({ success: true, wsUrl: this.wsUrl });
-        return false;
+        this.ready.then(async () => {
+          try {
+            const url = this.normalizeUrl(message.url);
+            await chrome.storage.local.set({ wsUrl: url });
+            this.wsUrl = url;
+            this.connect();
+            sendResponse(this.connectionStatus());
+          } catch (error) {
+            sendResponse({ error: 'Unable to save server URL. Enter a valid WebSocket URL.' });
+          }
+        });
+        return true;
       }
     });
   }

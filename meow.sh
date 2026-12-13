@@ -10,6 +10,7 @@ MEOWSTIK_DIR="/home/runner/Meowstik"
 cd "$MEOWSTIK_DIR"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
+source "${SCRIPT_DIR}/scripts/screen-record.sh"
 
 # Load environment variables (canonical vault first, then local overrides)
 for envfile in "$HOME/.secrets/.env" "$SCRIPT_DIR/.env" "/mnt/MyDrive/.secrets/.env"; do

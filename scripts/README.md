@@ -18,7 +18,6 @@ python3 scripts/generate-icons.py
 **Output:**
 - `browser-extension/icons/` - Icons for the standalone browser extension
 - `extension/icons/` - Icons for the legacy extension
-- `extension-src/icons/` - Icons for the built extension (via Vite)
 - `public/icons/` - Icons for the web app
 
 ## Agent Attribution Scripts

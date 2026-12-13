@@ -36,6 +36,7 @@
  * @see https://github.com/molefrog/wouter
  */
 import { Switch, Route } from "wouter";
+import { useEffect } from "react";
 
 /**
  * TanStack Query (React Query) client instance
@@ -119,11 +120,13 @@ import PublishingPage from "@/pages/publishing";
 import DeploymentsPage from "@/pages/deployments";
 import NetworkingPage from "@/pages/networking";
 import SnapshotsPage from "@/pages/snapshots";
+import PersonalityPacksPage from "@/pages/personality-packs";
 
 import { TTSProvider } from "@/contexts/tts-context";
 import { LocalDriveProvider } from "@/contexts/LocalDriveContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/protected-route";
+import { installClientErrorReporting } from "@/lib/client-error-reporter";
 
 // ============================================================================
 // ROUTER COMPONENT
@@ -309,6 +312,10 @@ function Router() {
       <Route path="/agent-settings">
         {() => <ProtectedRoute><AgentSettingsPage /></ProtectedRoute>}
       </Route>
+
+      <Route path="/marketplace">
+        {() => <ProtectedRoute><PersonalityPacksPage /></ProtectedRoute>}
+      </Route>
       
       <Route path="/prompt-composer">
         {() => <ProtectedRoute><PromptComposerPage /></ProtectedRoute>}
@@ -359,6 +366,8 @@ function Router() {
  * createRoot(document.getElementById("root")!).render(<App />);
  */
 function App() {
+  useEffect(() => installClientErrorReporting(), []);
+
   return (
     // QueryClientProvider: Makes React Query available throughout the app
     // The client instance is imported from ./lib/queryClient.ts

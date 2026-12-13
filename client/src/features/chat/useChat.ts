@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import type { Chat, Message } from "@shared/schema";
 import { useTTS } from "@/contexts/tts-context";
 import { playSound } from "@/lib/soundboard";
+import { StreamingSentenceSplitter } from "./streamingSpeech";
+import { getRecentClientErrors, reportClientError } from "@/lib/client-error-reporter";
 
 interface Attachment {
   id: string;
@@ -77,6 +79,7 @@ export function useChat({
 
   const {
     speak,
+    enqueueSpeech,
     stopSpeaking,
     shouldPlayHDAudio,
     shouldPlayBrowserTTS,
@@ -241,6 +244,7 @@ export function useChat({
             size: a.size,
             dataUrl: a.dataUrl,
           })),
+          clientErrors: getRecentClientErrors(),
         }),
       });
 
@@ -324,6 +328,22 @@ export function useChat({
         }
       };
 
+      const speechSplitter = new StreamingSentenceSplitter(verbosityMode);
+      let streamedSentences = 0;
+      const enqueueStreamed = (sentences: string[]) => {
+        if (
+          speechEventsReceived > 0 ||
+          isStaleGeneration() ||
+          !shouldPlayHDAudio()
+        ) {
+          return;
+        }
+        for (const sentence of sentences) {
+          streamedSentences++;
+          enqueueSpeech(sentence);
+        }
+      };
+
       const SSE_INACTIVITY_TIMEOUT_MS = 30_000;
       let sseTimeoutId: ReturnType<typeof setTimeout> | null = null;
       const resetSseTimeout = () => {
@@ -375,6 +395,7 @@ export function useChat({
 
               if (data.text) {
                 aiMessageContent += data.text;
+                enqueueStreamed(speechSplitter.push(data.text));
                 setMessages((prev) =>
                   upsertTempAIMessage(
                     prev,
@@ -587,21 +608,14 @@ export function useChat({
                   sseTimeoutId = null;
                 }
                 setIsLoading(false);
+                enqueueStreamed(speechSplitter.flush());
 
                 const textToSpeak = cleanContentForTTS || aiMessageContent;
-                const stripped = textToSpeak.trim();
-                const isNonSpeakable =
-                  stripped.startsWith("{") ||
-                  stripped.startsWith("[") ||
-                  stripped.startsWith("<thinking>") ||
-                  stripped.startsWith("```") ||
-                  /^[\s\W]+$/.test(stripped);
                 const browserTTSPermitted = shouldPlayBrowserTTS();
 
                 console.log("[TTS] Final Stream Check:", {
                   speechEventsReceived,
                   browserTTSPermitted,
-                  isNonSpeakable,
                   textLength: textToSpeak?.length || 0,
                   cleanContentForTTS_Len: cleanContentForTTS?.length || 0,
                   aiMessageContent_Len: aiMessageContent?.length || 0,
@@ -610,8 +624,9 @@ export function useChat({
                 if (
                   textToSpeak &&
                   speechEventsReceived === 0 &&
-                  browserTTSPermitted &&
-                  !isNonSpeakable
+                  streamedSentences === 0 &&
+                  verbosityMode !== "low" &&
+                  browserTTSPermitted
                 ) {
                   console.log(
                     "[TTS] No speech events received, triggered full response browser TTS fallback"
@@ -687,6 +702,7 @@ export function useChat({
         console.log("[handleSendMessage] Request aborted by user");
       } else {
         console.error("[handleSendMessage] Failed to send message:", error);
+        reportClientError(error, "chat.send");
       }
       if (
         abortControllerRef.current &&

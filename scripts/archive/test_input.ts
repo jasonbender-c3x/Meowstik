@@ -1,5 +1,5 @@
 
-import { desktopService } from './server/services/desktop-service';
+import { desktopService } from '../../server/services/desktop-service';
 
 async function testInput() {
   console.log('Testing Desktop Input...');

@@ -15,7 +15,10 @@ AI-powered browser assistant with voice, screen capture, and automation capabili
 
 ### From Source (Development)
 
-1. Clone or download this directory
+The extension is plain JavaScript and loads directly from `browser-extension/`;
+no build step is required.
+
+1. Clone or download the repository
 2. Generate icons (if not already present):
    ```bash
    python3 scripts/generate-icons.py
@@ -24,6 +27,10 @@ AI-powered browser assistant with voice, screen capture, and automation capabili
 4. Enable "Developer mode" (top right toggle)
 5. Click "Load unpacked"
 6. Select the `browser-extension` directory
+
+After changing extension files, reload the extension on `chrome://extensions/`.
+To check the JavaScript files with TypeScript without emitting build output, run
+`npx tsc -p tsconfig.extension.json --noEmit` from the repository root.
 
 ### Configuration
 
@@ -48,8 +55,8 @@ browser-extension/
 ├── content/
 │   ├── content-script.js  # Page interaction & DOM access
 │   └── content-style.css  # Injected styles
-├── popup/
-│   ├── popup.html         # Popup UI
+├── side_panel/
+│   ├── index.html         # Side panel UI
 │   ├── popup.css          # Popup styles
 │   ├── popup.js           # Popup logic
 │   └── audio-processor.js # Voice audio worklet
