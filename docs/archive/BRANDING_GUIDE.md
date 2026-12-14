@@ -304,8 +304,8 @@ After configuring your branding:
 ## Support
 
 For issues or questions:
-- Check the [API documentation](./API.md)
-- Review the [System Overview](./system-overview.md)
+- Check the branding routes in `server/routes/branding.ts`
+- Review the active system overview in [Architecture](./ARCHITECTURE.md)
 - File an issue on GitHub
 
 ---

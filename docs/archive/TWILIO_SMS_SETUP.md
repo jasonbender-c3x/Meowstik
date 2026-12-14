@@ -7,9 +7,8 @@
 This guide walks you through configuring and deploying the Twilio SMS integration for Meowstik AI assistant.
 
 > 📖 **Related Documentation**:
-> - [Technical Implementation Details](exhibit/02-integrations/TWILIO_SMS_WEBHOOK.md)
-> - [Webhook API Reference](exhibit/02-integrations/twilio-sms-webhook.md)
-> - [Implementation Summary](../TWILIO_IMPLEMENTATION_SUMMARY.md)
+> See the active Twilio routes and services under `server/routes/twilio.ts`,
+> `server/websocket-twilio.ts`, and `server/integrations/twilio.ts`.
 
 ## Overview
 
@@ -163,8 +162,10 @@ Send a test SMS to your Twilio number to verify the complete flow.
 4. **Guest Access**:
    - Unknown numbers receive responses with restricted, safe-only access
 5. **AI Response**: You should receive an SMS response within seconds
-6. **Communications Sync**: If the local SQLite communications tables are empty, the Communications page can seed recent SMS and call history from Twilio on first load
-7. **AI Call Missions**: The Communications page can also launch outbound AI calls with a mission prompt, using the same Twilio/Gemini voice path
+6. **Communications Sync**: Backend routes and services can synchronize recent SMS
+   and call history from Twilio; the former Communications page is not active.
+7. **AI Call Missions**: Backend Twilio/Gemini voice flows remain available
+   through their routes and webhooks; there is no active Communications UI.
 
 ### Testing Checklist
 
@@ -424,7 +425,8 @@ After successful deployment:
 
 - **Twilio Documentation**: [Programmable SMS](https://www.twilio.com/docs/sms)
 - **Google Contacts API**: [People API Guide](https://developers.google.com/people)
-- **Webhook Guide**: [twilio-sms-webhook.md](exhibit/02-integrations/twilio-sms-webhook.md)
+- **Webhook implementation**: `server/routes/twilio.ts` and
+  `server/websocket-twilio.ts`
 - **E.164 Format**: [Twilio E.164 Guide](https://www.twilio.com/docs/glossary/what-e164)
 - **ngrok**: [Getting Started with ngrok](https://ngrok.com/docs/getting-started)
 

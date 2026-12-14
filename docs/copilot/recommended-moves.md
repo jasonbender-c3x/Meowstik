@@ -106,7 +106,7 @@ These remain in `docs/` or move to `docs/current/`.
 | `docs/DATABASE_IMPLEMENTATION_GUIDE.md` | ✅ Keep | Active guide |
 | `docs/database-migration-guide.md` | ✅ Keep | Active guide |
 | `docs/local-development.md` | ✅ Keep | Dev guide |
-| `docs/desktop-agent-localhost-dev.md` | ✅ Keep | Dev guide |
+| `docs/AGENTS.md` | ✅ Keep | Native Live Mode and extension guide |
 | `docs/HOME_DEV_IMPLEMENTATION.md` | ✅ Keep | Active |
 | `docs/HOME_DEV_MODE.md` | ✅ Keep | Active |
 | `docs/LLM_ORCHESTRATION_GUIDE.md` | ✅ Keep | Active guide |

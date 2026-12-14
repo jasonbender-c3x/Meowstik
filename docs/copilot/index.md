@@ -44,7 +44,7 @@ server/services/jit-tool-protocol.ts — predicts needed tools per message
 When adding a new tool:
 1. Declare it in `gemini-tools.ts` as a `FunctionDeclaration`
 2. Add the execution case in `tool-dispatcher.ts`
-3. JIT prediction in `jit-tool-protocol.ts` may need updating if the tool has a non-obvious use pattern
+3. JIT category mapping in `jit-tool-protocol.ts` may need updating if the tool has a non-obvious use pattern
 
 ### 3. Schema Conventions
 

@@ -1,8 +1,7 @@
 # Deployment
 
-> **[ARCHIVED / LEGACY REPLIT ERA]** These deployment notes include outdated
-> Replit and build instructions. For the current local-first starting point, see
-> [Quick Start](./QUICK_START.md).
+> This page contains self-hosting and legacy Replit notes. For the current
+> local-first workflow, see [Local development](./local-development.md).
 
 How to run Meowstik in different environments.
 
@@ -73,12 +72,6 @@ Vite hot-reloads the React client automatically. The Express server restarts via
 |----------|-------------|
 | `GITHUB_TOKEN` | GitHub PAT (or configure via OAuth in UI) |
 
-### Agents
-
-| Variable | Description |
-|----------|-------------|
-| `ENABLE_DESKTOP_AGENT` | `true` to enable desktop agent WebSocket endpoint |
-
 ### Browser Automation
 
 | Variable | Description |
@@ -87,6 +80,7 @@ Vite hot-reloads the React client automatically. The Express server restarts via
 | `BROWSERBASE_PROJECT_ID` | Browserbase project ID |
 | `CUSTOM_BROWSER_WS_ENDPOINT` | Custom Puppeteer WS endpoint |
 | `CUSTOM_BROWSER_AUTH_TOKEN` | Auth token for custom browser |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` | Optional Chromium path for Native Live Mode |
 
 ### Misc
 
