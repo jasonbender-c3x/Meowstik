@@ -12,21 +12,22 @@ graph TD
     Client <-->|"REST + SSE"| Server[Meowstik Server\nExpress + Node.js]
 
     subgraph "Server Core"
-        Server --> Gemini[Google Gemini AI\ngemini-2.0-flash / 2.5-pro]
+        Server --> Gemini[Google Gemini AI]
         Server --> TTS[Google Cloud TTS\nChirp3-HD]
         Server --> DB[(SQLite Database\nbetter-sqlite3 + Drizzle ORM)]
         Server --> Memory[logs/Short_Term_Memory.md\nFile-based session memory]
-        Server --> SE[Summarization Engine\ngemini-2.0-flash]
-        SE --> EE[Evolution Engine\nFeedback → GitHub PRs]
         Server --> Dispatcher[Tool Dispatcher\nserver/services/tool-dispatcher.ts]
-        Server --> JIT[JIT Tool Loader\nserver/services/jit-tool-protocol.ts]
+        Server --> Feedback[Feedback API\n/api/feedback]
+        Server --> JIT[JIT Tool Context API\n/api/jit/*]
         Server --> Cron[Cron Scheduler\nserver/services/cron-scheduler.ts]
     end
 
     subgraph "Agents"
-        Server <-->|"WebSocket"| Desktop[Desktop Agent\ndesktop-agent/]
+        Server <-->|"WebSocket endpoints"| Desktop[Desktop Collaboration Client]
         Server <-->|"WebSocket"| Extension[Browser Extension\nbrowser-extension/]
     end
+
+    DesktopApp[Electron launcher\ndesktop-app/] --> Server
 
     subgraph "External"
         Server <-->|"SMS/Voice"| Twilio[Twilio]
@@ -51,16 +52,13 @@ sequenceDiagram
     participant U as User
     participant C as Client (React)
     participant S as Server
-    participant J as JIT Loader
     participant G as Gemini
     participant D as Tool Dispatcher
 
     U->>C: Send message
     C->>S: POST /api/chats/:id/messages
-    S->>S: Load chat history + personality + tools
-    S->>J: Predict needed tools (JIT)
-    J-->>S: Minimal tool subset
-    S->>G: Prompt with history + tools
+    S->>S: Load history and attachments; compose prompt
+    S->>G: Prompt + Gemini function declarations
     G-->>S: Stream: text chunks + tool calls
     S-->>C: SSE: token stream
     loop For each tool call
@@ -69,9 +67,14 @@ sequenceDiagram
         S-->>C: SSE: tool_call_start / tool_call_success
         S->>G: Tool result → continue generation
     end
-    S->>S: Save message + tool logs to DB
+    S->>S: Persist messages and tool-call records
     S-->>C: SSE: done
 ```
+
+The JIT endpoints are separate from this chat path: the chat handler uses the
+Gemini declarations in `server/gemini-tools.ts` and dispatches calls through
+`server/services/tool-dispatcher.ts`. It does not currently request a JIT
+prediction or inject a JIT-filtered manifest.
 
 ---
 
@@ -100,9 +103,8 @@ Meowstik/
 │   │   └── ...
 │   └── services/               # Core business logic
 │       ├── tool-dispatcher.ts  # Executes Gemini tool calls
-│       ├── evolution-engine.ts # Feedback → patterns → PRs
 │       ├── summarization-engine.ts  # Conversation/feedback summarization
-│       ├── jit-tool-protocol.ts    # Just-in-time tool selection
+│       ├── jit-tool-protocol.ts    # JIT tool-category prediction/context
 │       ├── prompt-composer.ts      # Assembles LLM context
 │       ├── cron-scheduler.ts       # Scheduled task runner
 │       ├── computer-use.ts         # Vision-based desktop automation
@@ -114,8 +116,9 @@ Meowstik/
 │   └── src/hooks/              # React hooks
 ├── shared/                     # Shared types between server + client
 │   └── schema.ts               # Drizzle table definitions + Zod schemas
-├── desktop-agent/              # Node.js OS control agent
+├── desktop-app/                # Electron desktop application
 ├── browser-extension/          # Chrome extension
+├── vscode-extension/           # VS Code extension
 ├── prompts/                    # LLM system prompt fragments
 │   ├── personality.md          # Character + communication style
 │   ├── core-directives.md      # Operational instructions
@@ -147,7 +150,6 @@ erDiagram
     }
     messages {
         text id PK
-        text chatId FK
         text role "user | assistant | system"
         text content
         timestamp createdAt
@@ -189,16 +191,41 @@ erDiagram
 
 ---
 
+## JIT Tool Protocol
+
+`server/services/jit-tool-protocol.ts` predicts tool categories and builds a
+compressed tool manifest filtered to those categories. The API is exposed by
+`POST /api/jit/predict`, `POST /api/jit/context`, and `GET /api/jit/examples`.
+Prediction first checks query keywords; if none match, it can ask Gemini when
+`GEMINI_API_KEY` is configured. The JIT endpoints are available to callers but
+are not wired into the standard chat request lifecycle above. If prediction
+falls back to the `general` category, the context builder returns the full
+manifest rather than a reduced general-only tool list.
+
 ## Prompt Assembly
 
 The system prompt is assembled dynamically per request by `server/services/prompt-composer.ts`:
 
-1. **Core directives** (`prompts/core-directives.md`) — operational rules
-2. **Personality** (`prompts/personality.md`) — character, tone, voice style tags
-3. **Tool instructions** (`prompts/tools.md`) — how to use tools correctly
-4. **User branding** — custom persona name/style if user has configured it
-5. **Chat history** — recent messages (windowed)
-6. **Attachments** — any files/images in the current message
+1. Agent identity, environment metadata, core directives, personality, and tool instructions
+2. The active user's default/active user-agent personality and prompt overrides, when configured
+3. Conversation history and processed attachments for the current request
+
+Branding is applied to the core directives and personality text; tool instructions
+are inserted without branding so repository-specific tool identifiers remain fixed.
+
+## Feedback and summarization
+
+The feedback UI submits ratings and comments to `POST /api/feedback`. The route
+validates the payload and stores it; `GET /api/feedback` and
+`GET /api/feedback/stats` expose records and aggregate counts. This is a
+collection/reporting path, not an automatic code-improvement loop.
+
+`server/services/summarization-engine.ts` contains conversation summarization
+functions that use Gemini and persist conversation summaries. It also defines
+`summarizeFeedbackBatch`, which returns extracted patterns but does not persist
+them. These functions are not called by the normal chat or feedback route paths.
+There is no current `server/services/evolution-engine.ts` or server
+`/api/evolution/*` route to turn feedback summaries into GitHub pull requests.
 
 ---
 
@@ -253,9 +280,11 @@ logs/
 **Location:** `conversation_summaries` table in SQLite  
 **Managed by:** `server/services/summarization-engine.ts`
 
-Structured AI-generated summaries produced by the Summarization Engine. These are used by the **Evolution Engine** for pattern analysis — not for live prompt injection.
+Structured AI-generated summaries produced when the summarization functions are
+called. They are stored separately from prompt memory and are not automatically
+fed into live prompts or a feedback-analysis pipeline.
 
 | Layer | Purpose | Storage | Injection point |
 |-------|---------|---------|-----------------|
 | Short-Term Memory | Session context, user facts | `logs/Short_Term_Memory.md` | Every prompt |
-| Conversation Summaries | Pattern analysis feed | SQLite `conversation_summaries` | Evolution Engine only |
+| Conversation Summaries | Conversation recap | SQLite `conversation_summaries` | Not automatically injected |

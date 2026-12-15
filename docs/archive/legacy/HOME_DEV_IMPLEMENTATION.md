@@ -2,7 +2,7 @@
 
 > **[ARCHIVED / LEGACY REPLIT ERA]** This implementation record describes the
 > former Replit authentication and PostgreSQL setup; it is not current setup
-> guidance. See [Quick Start](./QUICK_START.md).
+> guidance. See [Quick Start](../../QUICK_START.md).
 
 ## Issue Addressed
 **Issue #**: Auth: Create Developer-Specific Login for Home Dev Server

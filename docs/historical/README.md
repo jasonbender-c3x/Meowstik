@@ -19,7 +19,7 @@ This folder preserves the development history of Meowstik — a timeline of feat
 | `refactor/` | RAG system audits, incomplete feature tracking |
 | `proposals/` | Feature proposals (many now implemented or abandoned) |
 | `forward-looking/` | Roadmaps, vision docs, kernel proposals |
-| `v2-vision/` | v2 architecture planning (now current) |
+| `v2-vision/` | Proposed v2 architecture; not a description of the current runtime |
 | `documentation-site-generators/` | Docusaurus/VitePress/Nextra evaluation |
 | `*.md` | Misc stale root-level docs |
 

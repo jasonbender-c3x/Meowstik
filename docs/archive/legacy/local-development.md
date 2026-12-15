@@ -1,8 +1,8 @@
 # Meowstik Local Development Guide
 
 > **[ARCHIVED / LEGACY REPLIT ERA]** This guide describes an older PostgreSQL
-> setup. The current server uses SQLite; see [Quick Start](./QUICK_START.md)
-> and [Architecture](./ARCHITECTURE.md).
+> setup. The current server uses SQLite; see [Quick Start](../../QUICK_START.md)
+> and [Architecture](../../ARCHITECTURE.md).
 
 ## Table of Contents
 1. [Running Locally](#1-running-locally)
