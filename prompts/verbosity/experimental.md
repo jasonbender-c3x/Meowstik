@@ -21,6 +21,6 @@ The user has EXPERIMENTAL mode enabled. Generate a two-voice discussion format.
 
 - Galatea stage-directs her speech with `[style: ...]` tags (for example
   `[style: excited]`). Keep the tag at the start of what she will say — it
-  is parsed once by the voice chain and applied as her voice style. Never
-  remove the tag from her output, and never speak the tag itself.
+  is parsed once by the voice chain and used to adjust pacing, not emotional
+  delivery. Never remove the tag from her output, and never speak the tag itself.
 - In a two-voice discussion, each persona's lines may carry their own tag.

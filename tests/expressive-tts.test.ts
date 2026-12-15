@@ -110,4 +110,31 @@ describe("expressive-tts OAuth refresh", () => {
       audioBase64: "cmV0cnktc3VjY2Vzcw==",
     });
   });
+
+  it("applies Chirp style pacing without changing the selected voice or spoken text", async () => {
+    getTokensMock.mockResolvedValue({
+      access_token: "current-token",
+      expiry_date: Date.now() + VALID_TOKEN_EXPIRY_MS,
+    });
+
+    const { generateSingleSpeakerAudio } = await import("../server/integrations/expressive-tts.ts");
+    const { VoiceStyle, VOICE_STYLE_MAPPING } = await import("../shared/voice-styles.ts");
+    for (const style of Object.values(VoiceStyle)) {
+      const result = await generateSingleSpeakerAudio({ style, cleanText: "Hello & welcome." }, "Puck");
+      expect(result.success).toBe(true);
+      expect(synthesizeMock).toHaveBeenLastCalledWith({
+        requestBody: {
+          input: { text: "Hello & welcome." },
+          voice: { languageCode: "en-US", name: "en-US-Chirp3-HD-Puck" },
+          audioConfig: {
+            audioEncoding: "MP3",
+            speakingRate: Number(VOICE_STYLE_MAPPING[style].google.rate ?? "1.0"),
+          },
+        },
+      });
+    }
+    expect(VOICE_STYLE_MAPPING[VoiceStyle.Cheerful].google.rate).not.toBe(
+      VOICE_STYLE_MAPPING[VoiceStyle.Calm].google.rate
+    );
+  });
 });

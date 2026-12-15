@@ -11,9 +11,8 @@
  * STYLE FLOW — the [style: ...] tag is parsed EXACTLY ONCE, upstream, by
  * parseVoiceStyle() (server/services/style-parser.ts). Callers pass the
  * resulting ParsedSpeech { style, cleanText } in; this file NEVER re-parses
- * the tag out of the text. The style arrives here as a value and is applied
- * via SSML prosody (non-Chirp voices) or plain text (Chirp 3 HD, which
- * conveys style through the voice itself — see buildSSML).
+ * the tag out of the text. Chirp 3 HD applies the style's speaking rate;
+ * this adjusts pacing, not the voice's emotional delivery.
  *
  * Supports two authentication methods:
  * 1. Service Account (preferred): Set GOOGLE_APPLICATION_CREDENTIALS env var
@@ -45,7 +44,6 @@ export interface TTSResponse {
 export const DEFAULT_TTS_VOICE = "Kore";
 
 // Chirp 3 HD voices — Google's highest quality neural voices (2025)
-// Do not support SSML prosody; style is conveyed via natural language in the text.
 const AVAILABLE_VOICES: Record<string, { languageCode: string; name: string; note: string }> = {
   "Kore":    { languageCode: "en-US", name: "en-US-Chirp3-HD-Kore",    note: "Female · American · Natural" },
   "Puck":    { languageCode: "en-US", name: "en-US-Chirp3-HD-Puck",    note: "Male · American · Upbeat" },
@@ -134,8 +132,7 @@ function semitoneToPercent(pitchStr: string): string {
 }
 
 function buildSSML(cleanText: string, style: VoiceStyle, voiceName?: string): string {
-  // Journey and Chirp3 voices do not support SSML prosody (pitch/rate) — they use neural
-  // conversational models that reject those tags with "invalid argument".
+  // The limited-voice path uses plain text rather than this SSML helper.
   const isUnsupportedSSML = voiceName?.includes("Journey") || voiceName?.includes("Chirp3");
   if (isUnsupportedSSML) return `<speak>${escapeXml(cleanText)}</speak>`;
 
@@ -219,7 +216,7 @@ export async function generateSingleSpeakerAudio(
       // Style was parsed once by the caller and arrives in `speech`;
       // it is NOT re-parsed here. cleanText is already tag-free.
 
-      // Chirp3-HD and Journey voices: plain text only — no SSML, no effectsProfileId
+      // Chirp3-HD and Journey voices use plain text and no effectsProfileId.
       const isLimitedVoice = voiceConfig.name.includes("Chirp3") || voiceConfig.name.includes("Journey");
 
       console.log(`[TTS] Generating audio — voice: ${voiceConfig.name}, style: ${style}`);
@@ -232,6 +229,9 @@ export async function generateSingleSpeakerAudio(
         },
         audioConfig: {
           audioEncoding: "MP3",
+          ...(voiceConfig.name.includes("Chirp3") ? {
+            speakingRate: Number((VOICE_STYLE_MAPPING[style] ?? VOICE_STYLE_MAPPING[VoiceStyle.Neutral]).google.rate ?? "1.0"),
+          } : {}),
           ...(isLimitedVoice ? {} : { effectsProfileId: ["headphone-class-device"] }),
         }
       };

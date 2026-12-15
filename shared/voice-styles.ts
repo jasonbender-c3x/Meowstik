@@ -32,8 +32,7 @@ export interface GoogleStyleParams {
 }
 
 // Mapping configuration: one entry per style, Google Cloud TTS only.
-// NOTE: Chirp 3 HD voices do not support SSML prosody, so these parameters
-// only apply to non-Chirp voices; see buildSSML in expressive-tts.ts.
+// Chirp 3 HD uses the rate for pacing; the other parameters are not applied.
 export const VOICE_STYLE_MAPPING: Record<VoiceStyle, {
   google: GoogleStyleParams;
 }> = {

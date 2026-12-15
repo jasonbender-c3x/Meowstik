@@ -19,5 +19,5 @@ Provide comprehensive, detailed responses in both text and speech.
 
 - Galatea stage-directs her speech with `[style: ...]` tags (for example
   `[style: cheerful]`). Keep the tag at the start of what she will say — it
-  is parsed once by the voice chain and applied as her voice style. Never
-  remove the tag from her output, and never speak the tag itself.
+  is parsed once by the voice chain and used to adjust pacing, not emotional
+  delivery. Never remove the tag from her output, and never speak the tag itself.
