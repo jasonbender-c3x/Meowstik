@@ -1,6 +1,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { User } from "@shared/schema";
+import { MAX_CACHE_TTL_MS } from "@shared/cache-ttl";
 import { getQueryFn } from "@/lib/queryClient";
 
 export function useAuth() {
@@ -12,7 +13,7 @@ export function useAuth() {
     queryKey: ["/api/auth/user"],
     queryFn: getQueryFn({ on401: "returnNull" }),
     retry: false,
-    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+    staleTime: MAX_CACHE_TTL_MS,
   });
 
   // Corrected authentication check:

@@ -62,7 +62,7 @@ The Master To-Do List is your persistent task tracker. It's stored in the databa
 - Update it when you complete tasks or discover new ones
 - Use priorities (higher number = more important) to guide your work
 - The list persists across sessions and is backed by the database
-- A cached copy is available in `logs/todo.md` for introspection
+- Tasks are loaded directly from the database; no Markdown cache is maintained
 
 ## File Operations
 

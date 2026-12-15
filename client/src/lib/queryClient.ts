@@ -16,7 +16,7 @@
  * ║    - Optimistic updates                                                       ║
  * ║                                                                               ║
  * ║  Default Configuration:                                                       ║
- * ║    - staleTime: Infinity (data never goes stale automatically)               ║
+ * ║    - staleTime: 3 minutes (cached data is periodically refreshed)            ║
  * ║    - refetchOnWindowFocus: false (no refetch when tab gains focus)           ║
  * ║    - refetchInterval: false (no automatic background refetching)             ║
  * ║    - retry: false (no automatic retries on failure)                          ║
@@ -33,6 +33,7 @@
  * - QueryFunction: Type for query functions
  */
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { MAX_CACHE_TTL_MS } from "@shared/cache-ttl";
 
 // ============================================================================
 // HELPER FUNCTIONS
@@ -173,7 +174,7 @@ export const getQueryFn: <T>(options: {
  * - queryFn: Uses getQueryFn with throw on 401
  * - refetchInterval: false (no automatic background refetch)
  * - refetchOnWindowFocus: false (no refetch when tab regains focus)
- * - staleTime: Infinity (data never automatically becomes stale)
+ * - staleTime: 3 minutes (cached data is refreshed after this interval)
  * - retry: false (no automatic retries on failure)
  * 
  * Mutation defaults:
@@ -208,9 +209,9 @@ export const queryClient = new QueryClient({
       // No refetch when browser tab regains focus
       refetchOnWindowFocus: false,
       
-      // Data is never considered stale automatically
-      // Use queryClient.invalidateQueries() for manual invalidation
-      staleTime: Infinity,
+      // Keep client data fresh; get approval before increasing cache TTLs beyond 3 minutes.
+      staleTime: MAX_CACHE_TTL_MS,
+      gcTime: MAX_CACHE_TTL_MS,
       
       // No automatic retries on failure
       retry: false,

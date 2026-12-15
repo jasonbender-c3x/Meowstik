@@ -482,6 +482,23 @@ export class DatabaseStorage {
     }
   }
 
+  async getTodoItems(userId: string, includeCompleted = false): Promise<TodoItem[]> {
+    const conditions = [eq(todoItems.userId, userId)];
+    if (!includeCompleted) {
+      conditions.push(ne(todoItems.status, "completed"));
+    }
+
+    return db.select().from(todoItems)
+      .where(and(...conditions))
+      .orderBy(desc(todoItems.priority), desc(todoItems.createdAt));
+  }
+
+  async getTodoItem(id: string, userId: string): Promise<TodoItem | undefined> {
+    const [item] = await db.select().from(todoItems)
+      .where(and(eq(todoItems.id, id), eq(todoItems.userId, userId)));
+    return item;
+  }
+
   // LLM Usage Tracking
   async logLlmUsage(usage: InsertLlmUsage): Promise<LlmUsage> {
     const [saved] = await db.insert(llmUsage).values(usage).returning();
@@ -855,23 +872,34 @@ export class DatabaseStorage {
     return saved;
   }
 
-  async updateTodoItem(id: string, update: Partial<InsertTodoItem>): Promise<TodoItem | undefined> {
+  async updateTodoItem(
+    id: string,
+    userId: string,
+    update: Partial<Omit<InsertTodoItem, "userId">>,
+  ): Promise<TodoItem | undefined> {
+    const completedAt = update.status === "completed"
+      ? new Date()
+      : update.status
+        ? null
+        : undefined;
     const [updated] = await db.update(todoItems)
-      .set({ ...update, updatedAt: new Date() })
-      .where(eq(todoItems.id, id))
+      .set({ ...update, ...(completedAt !== undefined ? { completedAt } : {}), updatedAt: new Date() })
+      .where(and(eq(todoItems.id, id), eq(todoItems.userId, userId)))
       .returning();
     return updated;
   }
 
-  async deleteTodoItem(id: string): Promise<boolean> {
-    const result = await db.delete(todoItems).where(eq(todoItems.id, id)).returning();
+  async deleteTodoItem(id: string, userId: string): Promise<boolean> {
+    const result = await db.delete(todoItems)
+      .where(and(eq(todoItems.id, id), eq(todoItems.userId, userId)))
+      .returning();
     return result.length > 0;
   }
 
-  async completeTodoItem(id: string): Promise<TodoItem | undefined> {
+  async completeTodoItem(id: string, userId: string): Promise<TodoItem | undefined> {
     const [updated] = await db.update(todoItems)
       .set({ status: 'completed', completedAt: new Date(), updatedAt: new Date() })
-      .where(eq(todoItems.id, id))
+      .where(and(eq(todoItems.id, id), eq(todoItems.userId, userId)))
       .returning();
     return updated;
   }
@@ -885,12 +913,11 @@ export class DatabaseStorage {
     };
   }
 
-  async reorderTodoItems(userId: string, itemIds: string[]): Promise<void> {
-    // Basic implementation: set priority based on index in reverse
-    for (let i = 0; i < itemIds.length; i++) {
+  async reorderTodoItems(userId: string, items: Array<{ id: string; priority: number }>): Promise<void> {
+    for (const item of items) {
       await db.update(todoItems)
-        .set({ priority: itemIds.length - i })
-        .where(and(eq(todoItems.id, itemIds[i]), eq(todoItems.userId, userId)));
+        .set({ priority: item.priority, updatedAt: new Date() })
+        .where(and(eq(todoItems.id, item.id), eq(todoItems.userId, userId)));
     }
   }
 
