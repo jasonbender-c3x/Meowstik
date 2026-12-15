@@ -3,6 +3,7 @@ import { Router } from "express";
 import * as fs from "fs";
 import * as path from "path";
 import { isHomeDevMode } from "../homeDevAuth";
+import { MAX_CACHE_TTL_MS } from "@shared/cache-ttl";
 
 const router = Router();
 
@@ -10,7 +11,8 @@ let uiRevision = 0;
 const BUILD_REVISION = process.env.REPL_SLUG ? Date.now().toString(36).slice(-4) : "dev";
 
 const connectorCache = new Map<string, { result: { connected: boolean; error?: string }; timestamp: number }>();
-const CONNECTOR_CACHE_TTL = 5 * 60 * 1000;
+// Keep connector health results fresh; get approval before increasing cache TTLs beyond 3 minutes.
+const CONNECTOR_CACHE_TTL = MAX_CACHE_TTL_MS;
 
 async function checkConnectorHealth(connectorName: string): Promise<{
   connected: boolean;

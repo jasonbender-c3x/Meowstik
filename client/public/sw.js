@@ -5,11 +5,41 @@ const STATIC_ASSETS = [
   '/favicon.png',
   '/manifest.json'
 ];
+// Expire cached responses after 3 minutes; get approval before increasing this TTL.
+const CACHE_TTL_MS = 3 * 60 * 1000;
+const CACHED_AT_HEADER = 'X-Meowstik-Cached-At';
+
+async function pruneExpiredEntries(cache) {
+  const requests = await cache.keys();
+  await Promise.all(requests.map(async (request) => {
+    const response = await cache.match(request);
+    if (!response) return;
+    const cachedAt = Number(response.headers.get(CACHED_AT_HEADER));
+    if (!Number.isFinite(cachedAt) || Date.now() - cachedAt >= CACHE_TTL_MS) {
+      await cache.delete(request);
+    }
+  }));
+}
+
+function withCacheTimestamp(response) {
+  const headers = new Headers(response.headers);
+  headers.set(CACHED_AT_HEADER, String(Date.now()));
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(STATIC_ASSETS);
+      const requests = await cache.keys();
+      await Promise.all(requests.map(async (request) => {
+        const response = await cache.match(request);
+        await cache.put(request, withCacheTimestamp(response));
+      }));
     })
   );
   self.skipWaiting();
@@ -32,19 +62,23 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response.status === 200) {
+    (async () => {
+      let cache;
+      try {
+        cache = await caches.open(CACHE_NAME);
+        await pruneExpiredEntries(cache);
+      } catch {}
+      try {
+        const response = await fetch(event.request);
+        if (response.status === 200 && cache) {
           const responseClone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
-          });
+          await cache.put(event.request, withCacheTimestamp(responseClone)).catch(() => {});
         }
         return response;
-      })
-      .catch(() => {
-        return caches.match(event.request);
-      })
+      } catch {
+        return (await cache?.match(event.request).catch(() => null)) || Response.error();
+      }
+    })()
   );
 });
 
