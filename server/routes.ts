@@ -91,7 +91,7 @@ import { promptComposer } from "./services/prompt-composer";
 import { toolDispatcher } from "./services/tool-dispatcher";
 import { type ToolCall } from "@shared/schema";
 import { recognizeFamilyMember } from "./services/family-recognition";
-import { stripAllVoiceTags } from "./services/style-parser";
+import { parseVoiceStyle, stripAllVoiceTags } from "./services/style-parser";
 import { sanitizeTextForTTS, splitTextForTTS, type VerbosityMode } from "@shared/tts";
 
 import { createApiRouter } from "./routes/index";
@@ -682,13 +682,18 @@ export async function registerRoutes(
       // - Tools from prompts/tools.md
       // - RAG context from relevant document chunks
       // - Contextual instructions based on attachments
-      // Get verbosity mode from client (mute, low, normal, experimental)
+      // Get verbosity mode from client (mute, low, normal, experimental).
+      // The matching per-mode instruction file (prompts/verbosity/<mode>.md)
+      // is loaded by the PromptComposer and inserted into the system prompt
+      // (see server/services/prompt-composer.ts). There is no inline
+      // verbosity text here anymore; the files are the single source of truth
+      // for what each mode means for speech and chat.
       const verbosityMode: VerbosityMode = ["mute", "low", "normal", "experimental"].includes(req.body.verbosityMode)
         ? req.body.verbosityMode : "normal";
       const useVoice = verbosityMode !== "mute";
       let speechDelivered = false;
       const spokenUtterances: string[] = [];
-      
+
       const composedPrompt = await promptComposer.compose({
         textContent: req.body.content || "",
         voiceTranscript: "",
@@ -696,8 +701,9 @@ export async function registerRoutes(
         history: chatMessages,
         chatId: req.params.id,
         userId,
+        verbosityMode,
       });
-      
+
       const modifiedPrompt = composedPrompt;
 
       console.log(
@@ -950,9 +956,6 @@ export async function registerRoutes(
       let shouldEndTurn = false;
       let agenticHistory = [...history, { role: "user", parts: userParts }];
       
-      // Set SSE response for real-time tool call events
-      toolDispatcher.setSseResponse(res);
-      
       // Helper function to execute tools and return results
       const executeToolsAndGetResults = async (
         toolCalls: ToolCall[],
@@ -964,6 +967,7 @@ export async function registerRoutes(
         
         for (const toolCall of toolCalls) {
           console.log(`[Routes] Executing tool call: ${toolCall.type} (${toolCall.id})`);
+          res.write(`data: ${JSON.stringify({ toolStart: { id: toolCall.id, type: toolCall.type } })}\n\n`);
           try {
             // Pass chatId for tool call logging
             const toolResult = await toolDispatcher.executeToolCall(toolCall, messageId, req.params.id);
@@ -1018,7 +1022,12 @@ export async function registerRoutes(
             // Special handling for say tool — generate TTS audio and display text in chat
             if (toolCall.type === "say" && toolResult.success) {
               const { utterance, voice } = toolCall.parameters as { utterance: string; voice?: string };
+              // Display text: strip ALL voice-style tags, as today.
               const cleanUtterance = stripAllVoiceTags(utterance || "");
+              // Voice chain: parse the [style: ...] tag EXACTLY ONCE, here.
+              // The style and the clean text travel together as one ParsedSpeech
+              // from this point on — no downstream stage re-parses the tag.
+              const speech = parseVoiceStyle(utterance || "");
 
               if (cleanUtterance.trim()) {
                 // Always write spoken text to the chat window
@@ -1027,22 +1036,23 @@ export async function registerRoutes(
 `);
                 sendChatContent += cleanUtterance + "\n\n";
 
-                // Generate and stream TTS audio
-                const ttsText = sanitizeTextForTTS(cleanUtterance, verbosityMode);
+                // Generate and stream TTS audio (Google Chirp 3 HD only).
+                // The sanitizer only ever touches the already-parsed clean
+                // text — the style is carried separately and is never lost.
+                // Chunked streaming and the speechDelivered / spokenUtterances
+                // tracking come from #181; the style was parsed once above
+                // into `speech` and is carried as ParsedSpeech, never
+                // re-extracted per chunk.
+                const ttsText = sanitizeTextForTTS(speech.cleanText, verbosityMode);
                 if (ttsText && (verbosityMode !== "low" || !speechDelivered)) {
                   try {
-                    const provider = process.env.TTS_PROVIDER || "google";
-                    let ttsResult;
+                    const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
                     let utteranceDelivered = true;
-                    const style = utterance.match(/^\[style:\s*[a-zA-Z]+\]\s*/i)?.[0] || "";
                     for (const chunk of splitTextForTTS(ttsText)) {
-                      if (provider === "elevenlabs" || provider === "11labs") {
-                        const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
-                        ttsResult = await generateSingleSpeakerAudio(style + chunk, voice || DEFAULT_ELEVENLABS_VOICE);
-                      } else {
-                        const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
-                        ttsResult = await generateSingleSpeakerAudio(style + chunk, voice || DEFAULT_TTS_VOICE);
-                      }
+                      const ttsResult = await generateSingleSpeakerAudio(
+                        { style: speech.style, cleanText: chunk },
+                        voice || DEFAULT_TTS_VOICE,
+                      );
                       if (ttsResult.audioBase64) {
                         speechDelivered = true;
                         console.log(`[Routes][SAY] ✓ Audio generated, length: ${ttsResult.audioBase64.length}`);
@@ -1325,7 +1335,9 @@ export async function registerRoutes(
 
       // Clean up the accumulated prose-only content
       // Remove any residual tool_code blocks, empty code blocks, and cleanup
-      // Strip voice style tags (e.g. [style: cheerful]) — for TTS only, not display
+      // Strip voice style tags for display/storage. This stripped copy is
+      // NEVER a TTS input: the TTS paths parse the tag from the raw text
+      // separately (see the fallback TTS below), so the style survives.
       let finalContent = stripAllVoiceTags(cleanContentForStorage)
         // Remove code blocks containing tool call arrays (identified by known tool types)
 
@@ -1470,19 +1482,31 @@ export async function registerRoutes(
       if (useVoice && (verbosityMode !== "low" || !speechDelivered) && ttsText) {
         console.log(`[Routes][TTS-Fallback] No streaming TTS or say tool, generating single fallback`);
         try {
-          const provider = process.env.TTS_PROVIDER || "google";
-          let ttsResult;
-          for (const chunk of splitTextForTTS(ttsText)) {
-            if (provider === "elevenlabs" || provider === "11labs") {
-              const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
-              ttsResult = await generateSingleSpeakerAudio(chunk, DEFAULT_ELEVENLABS_VOICE);
-            } else {
-              const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
-              ttsResult = await generateSingleSpeakerAudio(chunk, DEFAULT_TTS_VOICE);
-            }
+          // Parse the [style: ...] tag EXACTLY ONCE, from the raw accumulated
+          // text. finalContent already had the tags stripped for display, so
+          // parsing it would always yield Neutral. <thinking> blocks are
+          // removed first (the sanitizer would remove them anyway) so a tag
+          // after a thinking block is still found. The style then travels
+          // with the speech; the sanitizer only ever touches the clean text.
+          // Chunked like #181's streaming fallback; the style is parsed once
+          // above and carried as ParsedSpeech, never re-extracted per chunk.
+          const fallbackSpeech = parseVoiceStyle(
+            cleanContentForStorage.replace(/<thinking\b[^>]*>[\s\S]*?(?:<\/thinking\s*>|$)/gi, " ").trim(),
+          );
+          const sanitizedFallback = sanitizeTextForTTS(fallbackSpeech.cleanText, verbosityMode);
+          const fallbackText = sanitizedFallback.length > 500
+            ? sanitizedFallback.substring(0, 500) + "..."
+            : sanitizedFallback;
+
+          const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
+          for (const chunk of splitTextForTTS(fallbackText)) {
+            const ttsResult = await generateSingleSpeakerAudio(
+              { style: fallbackSpeech.style, cleanText: chunk },
+              DEFAULT_TTS_VOICE,
+            );
 
             if (ttsResult.audioBase64) {
-              console.log(`[Routes][TTS-Fallback] ✓ Generated fallback audio via ${provider}, length: ${ttsResult.audioBase64.length}`);
+              console.log(`[Routes][TTS-Fallback] ✓ Generated fallback audio via Google Chirp 3 HD, length: ${ttsResult.audioBase64.length}`);
               res.write(
                 `data: ${JSON.stringify({
                   speech: {
