@@ -1,5 +1,9 @@
 # Evolution Engine
 
+> **Archived / not implemented:** This document describes a proposed feedback
+> automation workflow. The current server has no Evolution Engine module or
+> feedback-to-PR route. See the [current architecture](../../ARCHITECTURE.md).
+
 The Evolution Engine closes the self-improvement loop: it collects user feedback, extracts patterns (aided by the Summarization Engine), generates concrete improvement suggestions using Gemini, and opens a GitHub PR for human review.
 
 **Location:** `server/services/evolution-engine.ts`

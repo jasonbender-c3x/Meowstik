@@ -12,7 +12,7 @@ graph TD
     Client <-->|"REST + SSE"| Server[Meowstik Server\nExpress + Node.js]
 
     subgraph "Server Core"
-        Server --> Gemini[Google Gemini AI\ngemini-2.0-flash / 2.5-pro]
+        Server --> Gemini[Google Gemini AI]
         Server --> TTS[Google Cloud TTS\nChirp3-HD]
         Server --> DB[(SQLite Database\nbetter-sqlite3 + Drizzle ORM)]
         Server --> Memory[logs/Short_Term_Memory.md\nFile-based session memory]
@@ -23,9 +23,11 @@ graph TD
     end
 
     subgraph "Agents"
-        Server <-->|"WebSocket"| Desktop[Desktop App\ndesktop-app/]
+        Server <-->|"WebSocket endpoints"| Desktop[Desktop Collaboration Client]
         Server <-->|"WebSocket"| Extension[Browser Extension\nbrowser-extension/]
     end
+
+    DesktopApp[Electron launcher\ndesktop-app/] --> Server
 
     subgraph "External"
         Server <-->|"SMS/Voice"| Twilio[Twilio]
@@ -196,7 +198,9 @@ compressed tool manifest filtered to those categories. The API is exposed by
 `POST /api/jit/predict`, `POST /api/jit/context`, and `GET /api/jit/examples`.
 Prediction first checks query keywords; if none match, it can ask Gemini when
 `GEMINI_API_KEY` is configured. The JIT endpoints are available to callers but
-are not wired into the standard chat request lifecycle above.
+are not wired into the standard chat request lifecycle above. If prediction
+falls back to the `general` category, the context builder returns the full
+manifest rather than a reduced general-only tool list.
 
 ## Prompt Assembly
 

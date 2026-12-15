@@ -1,5 +1,9 @@
 # Meowstik Cognitive Architecture & Memory Loops
 
+> **Archived / conceptual:** The mechanisms described here are design proposals,
+> not a specification of current runtime behavior. See the
+> [current architecture](../../ARCHITECTURE.md).
+
 ## Overview
 This document outlines the "Cognitive Loops" required to repair and maintain Meowstik's memory and learning functions. The goal is to ensure the model has persistent context, execution logs, and protection against error loops.
 

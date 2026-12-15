@@ -59,7 +59,7 @@ EXA_API_KEY=your_exa_key
 GOOGLE_SEARCH_API_KEY=your_key
 GOOGLE_SEARCH_ENGINE_ID=your_engine_id
 
-# GitHub (for Evolution Engine PRs)
+# GitHub (optional, for repository tools)
 # Configured via OAuth in the UI, or:
 GITHUB_TOKEN=ghp_your_token
 ```
@@ -98,24 +98,6 @@ To hear TTS responses:
 3. The AI will speak its responses aloud
 
 For the best experience, set up a Google Cloud service account with the Text-to-Speech API enabled and provide `GOOGLE_SERVICE_ACCOUNT_JSON`.
-
----
-
-## Replit Deployment
-
-> **[ARCHIVED / LEGACY REPLIT ERA]** The following deployment notes are
-> historical and are not the current local-first setup.
-
-If you're on Replit, all dependencies auto-install. Add your secrets via **Tools → Secrets**:
-
-```
-GEMINI_API_KEY       → your key
-GOOGLE_CLIENT_ID     → your OAuth client ID
-GOOGLE_CLIENT_SECRET → your OAuth client secret
-GOOGLE_REDIRECT_URI  → https://your-repl-name.your-username.repl.co/api/auth/google/callback
-```
-
-Then click **Run**.
 
 ---
 

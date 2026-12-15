@@ -23,8 +23,9 @@ see the code-linked references below rather than treating proposals as shipped b
 | [Copilot instructions](./copilot/index.md) | Repository-specific coding guidance |
 
 Start with the quick start for setup. Older proposals, implementation notes, and
-superseded setup guides are retained under [archive/](./archive/) and
-[historical/](./historical/); they are not descriptions of the current runtime.
+superseded setup guides are retained under [archive/](./archive/),
+[archive/legacy/](./archive/legacy/), and [historical/](./historical/); they are
+not descriptions of the current runtime.
 
 ## Current system at a glance
 
