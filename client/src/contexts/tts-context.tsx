@@ -13,14 +13,20 @@
 import { sanitizeForSpeech } from "@/features/chat/streamingSpeech";
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { sanitizeTextForTTS, type VerbosityMode } from "@shared/tts";
-export type { VerbosityMode } from "@shared/tts";
+// Re-exported so existing imports from this module keep working.
+// VerbosityMode is defined once, in shared/tts.ts.
+export type { VerbosityMode };
 
 /**
  * Verbosity Modes:
- * - mute: No speech
- * - low: Brief spoken summary
- * - normal: All non-code prose (default)
- * - experimental: All non-code prose
+ * - mute: Silent - no speech or chat output except critical alerts
+ * - low: Concise responses - both text and speech kept brief, only essential information
+ * - normal: Verbose responses - comprehensive text and speech, detailed explanations (default)
+ * - experimental: Dual-voice discussion - model generates two-voice dialogue until user interrupts
+ *
+ * The behavior of each mode is defined by prompts/verbosity/<mode>.md and
+ * loaded into the system prompt by the PromptComposer. This context only
+ * tracks the user's current setting and applies it to browser speech.
  */
 
 interface TTSContextValue {
@@ -350,7 +356,12 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     }
     
     stopSpeaking();
-    
+
+    // Browser speech speaks the already-clean display text. Use the shared
+    // sanitizer (same one the server uses) so formatting, code and leftover
+    // tags never reach the voice. Style tags are irrelevant here:
+    // speechSynthesis has no style parameter, and the server-side chain
+    // already parsed and applied the style before this text was produced.
     const cleanText = sanitizeTextForTTS(text, verbosityMode);
     
     if (!cleanText) {
