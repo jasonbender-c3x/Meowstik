@@ -1,6 +1,9 @@
 # Summarization Engine
 
-The Summarization Engine compresses raw conversations and feedback into structured, reusable summaries. It's the data pipeline that powers the Evolution Engine's self-improvement loop.
+The summarization module provides callable Gemini utilities for conversation and
+feedback text. These functions are not currently invoked automatically by the
+chat or feedback routes, and their output does not drive an automatic
+self-improvement workflow.
 
 **Location:** `server/services/summarization-engine.ts`
 
@@ -8,15 +11,15 @@ The Summarization Engine compresses raw conversations and feedback into structur
 
 ## Purpose
 
-Without summarization, the Evolution Engine would have to send full conversation transcripts and raw feedback dumps to Gemini for analysis — expensive and slow. The Summarization Engine pre-processes this data using **Gemini 2.0 Flash** (cheap, fast) so that pattern analysis can work on distilled signal rather than raw noise.
+Conversation summaries can be persisted for later use. Feedback batch summaries
+are returned to the caller but are not persisted by this module.
 
 ```mermaid
 graph LR
     Convos[Raw Conversations\nin DB] -->|summarizeConversation| SE
-    Feedback[User Feedback\n100 recent entries] -->|summarizeFeedbackBatch| SE
-    SE[Summarization Engine\nGemini 2.0 Flash] --> DB[(conversation_summaries\ntable)]
-    DB --> EE[Evolution Engine\nPattern Analysis]
-    EE --> PR[GitHub PR\nwith suggestions]
+    Feedback[Feedback records] -->|summarizeFeedbackBatch\nwhen explicitly called| SE
+    SE[Summarization utilities\nGemini 2.0 Flash] --> DB[(conversation_summaries\ntable)]
+    SE --> Result[Feedback summary result\nreturned to caller]
 ```
 
 ---
@@ -48,7 +51,8 @@ const summary = await summarizeConversation("chat_abc123");
 
 ### `summarizeFeedbackBatch(feedbackItems: Feedback[]): Promise<FeedbackSummary>`
 
-Analyzes up to 50 feedback entries and extracts high-level patterns. Used directly by the Evolution Engine before pattern analysis.
+Analyzes up to 50 feedback entries and returns high-level patterns. The current
+repository has no caller that runs this as part of the feedback or chat flow.
 
 ```typescript
 const fbSummary = await summarizeFeedbackBatch(feedbackItems);
@@ -119,7 +123,7 @@ Uses **`gemini-2.0-flash`** — chosen because:
 - Very cheap per token
 - Fast response time
 - Sufficient quality for summarization tasks
-- Leaves expensive model budget for complex reasoning (Evolution Engine suggestions, main chat)
+- Uses the model specified by the module's `MODEL` constant
 
 The model constant is defined at the top of `summarization-engine.ts`:
 ```typescript
@@ -128,34 +132,15 @@ const MODEL = "gemini-2.0-flash";
 
 ---
 
-## Integration with Evolution Engine
+## Current integration status
 
-The Evolution Engine's `analyzeFeedbackPatterns()` function calls `summarizeFeedbackBatch()` as its first step:
-
-```typescript
-// In evolution-engine.ts
-export async function analyzeFeedbackPatterns(): Promise<FeedbackPattern[]> {
-  const feedbackEntries = await storage.getFeedback(100);
-  if (feedbackEntries.length === 0) return [];
-
-  // Step 1: AI-extracted patterns via Summarization Engine
-  const feedbackSummary = await summarizeFeedbackBatch(feedbackEntries);
-
-  // Step 2: Structural analysis (low scores, disliked aspects)
-  // ... manual pattern extraction ...
-
-  // Step 3: Append AI patterns
-  for (const issue of feedbackSummary.commonIssues) {
-    patterns.push({ category: "ai_summarized", issue, ... });
-  }
-
-  return patterns.sort(bySeverity);
-}
-```
-
-This means every evolution cycle benefits from both:
-- **Structural analysis** — objective metrics (score thresholds, disliked aspect counts)
-- **Semantic analysis** — AI-interpreted patterns the structural approach might miss
+The functions are exported for explicit callers, but there are no current
+imports of this module outside itself. `summarizeConversation` persists records
+to `conversation_summaries`; `summarizeFeedbackBatch` only returns a
+`FeedbackSummary`. Neither function is automatically triggered by chat,
+feedback submission, or a GitHub PR workflow. See
+[Architecture](./ARCHITECTURE.md#feedback-and-summarization) for the surrounding
+implemented data flow.
 
 ---
 

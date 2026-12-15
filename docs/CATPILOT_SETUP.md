@@ -40,9 +40,8 @@ curl -X PUT http://localhost:5000/api/branding \
 - Personality adapts to Catpilot identity
 
 ### In GitHub
-- Commits signed with: "🐱 Automated by Catpilot"
-- PRs include Catpilot attribution
-- Evolution engine uses Catpilot signature
+- The configured GitHub signature is stored with the branding data.
+- The current server does not run an Evolution Engine feedback-to-PR workflow.
 
 ### In Emails (when implemented)
 - Signature includes "Catpilot" branding
@@ -56,7 +55,6 @@ curl -X PUT http://localhost:5000/api/branding \
 - `server/routes/branding.ts` - New API endpoints
 - `server/routes/index.ts` - Registered branding routes
 - `server/services/prompt-composer.ts` - Inject branding into prompts
-- `server/services/evolution-engine.ts` - Use custom GitHub signatures
 
 ### Frontend
 - `client/src/pages/settings.tsx` - Added Branding UI section
@@ -92,7 +90,7 @@ curl -X PUT http://localhost:5000/api/branding \
 ┌─────────────────────────────┐
 │  System Integration         │
 │  • Prompt Composer          │
-│  • Evolution Engine         │
+│  • Agent identity in prompts │
 │  • Email Service (future)   │
 └─────────────────────────────┘
 ```
@@ -117,7 +115,7 @@ This reverts to:
 1. **Save your branding** in Settings
 2. **Start a new chat** and ask: "What is your name?"
 3. **Check the response** - should say "Catpilot" or your custom name
-4. **Create a test PR** via Evolution Engine - verify signature
+4. **Start a new chat** and verify the configured name is used
 
 ## Domain Setup (Optional)
 

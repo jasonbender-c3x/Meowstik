@@ -2,7 +2,7 @@
 
 > **[ARCHIVED / LEGACY REPLIT ERA]** This historical migration guide describes
 > a PostgreSQL-based deployment and commands that may no longer be available.
-> The current server uses SQLite; see [Architecture](./ARCHITECTURE.md).
+> The current server uses SQLite; see [Architecture](../../ARCHITECTURE.md).
 
 A practical, step-by-step guide to implementing database migration for Meowstik.
 

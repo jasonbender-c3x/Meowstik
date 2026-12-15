@@ -1,5 +1,9 @@
 # AutoDoc Workflow Operational Instructions
 
+> **Archived / not current:** This document describes a proposed/obsolete
+> automation workflow and should not be used as repository operating guidance.
+> See the current [Copilot instructions](../../../copilot/index.md).
+
 **Status:** Active  
 **Purpose:** Clear operational guide for the GitHub Copilot-based AutoDoc workflow  
 **Last Updated:** January 16, 2026
