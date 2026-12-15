@@ -16,11 +16,13 @@ class BackgroundService {
       const { wsUrl } = await chrome.storage.local.get('wsUrl');
       if (wsUrl) {
         this.wsUrl = this.normalizeUrl(wsUrl);
-        this.connect();
       }
     } catch (error) {
       // Use the default URL when saved settings cannot be loaded.
     }
+    // Always connect: a fresh install or an unreadable/invalid saved URL
+    // should still fall back to the default ws://localhost:5000 URL.
+    this.connect();
   }
 
   normalizeUrl(value) {
