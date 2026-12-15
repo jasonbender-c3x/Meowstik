@@ -105,7 +105,6 @@ export class PromptComposer {
   private tools: string = "";
   private shortTermMemory: string = "";
   private cache: string = "";
-  private todoList: string = "";
   private executionLog: string = "";
   private promptsLoaded: boolean = false;
   // Per-mode verbosity instructions, cached by mode after first read.
@@ -178,17 +177,6 @@ export class PromptComposer {
     } catch (error) {
       console.warn("Could not load logs/cache.md. This is expected for the first turn.");
       this.cache = "";
-    }
-
-    // Load todo.md (to-do list)
-    try {
-      this.todoList = fs.readFileSync(
-        path.join(logsDir, "todo.md"),
-        "utf-8"
-      );
-    } catch (error) {
-      console.warn("Could not load logs/todo.md. This is expected if no to-dos exist yet.");
-      this.todoList = "";
     }
 
     // Load execution_log.md (tail last 20 lines)

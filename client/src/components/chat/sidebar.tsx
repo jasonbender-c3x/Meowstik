@@ -96,7 +96,8 @@ import {
   User,
   Info,
   Search,
-  Phone
+  Phone,
+  ListTodo
 } from "lucide-react";
 
 import { useAppSession } from "@/hooks/use-app-session";
@@ -742,6 +743,23 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   >
                     <Brain className="h-4 w-4" />
                     {!effectiveCollapsed && "Prompt Composer"}
+                  </Button>
+                </Link>
+
+                {/* Tasks Button */}
+                <Link href="/todos">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/todos" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Tasks" : undefined}
+                    data-testid="button-todos"
+                  >
+                    <ListTodo className="h-4 w-4" />
+                    {!effectiveCollapsed && "Tasks"}
                   </Button>
                 </Link>
 
