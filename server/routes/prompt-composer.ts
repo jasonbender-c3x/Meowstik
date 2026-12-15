@@ -34,6 +34,12 @@ const FILE_PATHS: Record<string, string> = {
   personality:       path.resolve(process.cwd(), "prompts", "personality.md"),
   "short-term-memory": path.resolve(process.cwd(), "logs", "Short_Term_Memory.md"),
   cache:             path.resolve(process.cwd(), "logs", "cache.md"),
+  // Per-verbosity-mode instruction files (prompts/verbosity/<mode>.md).
+  // These are the single source of truth for what each mode means.
+  "verbosity-mute":         path.resolve(process.cwd(), "prompts", "verbosity", "mute.md"),
+  "verbosity-low":          path.resolve(process.cwd(), "prompts", "verbosity", "low.md"),
+  "verbosity-normal":       path.resolve(process.cwd(), "prompts", "verbosity", "normal.md"),
+  "verbosity-experimental": path.resolve(process.cwd(), "prompts", "verbosity", "experimental.md"),
 } as const;
 
 /** Validate that `name` is exactly one of the known keys. */
@@ -64,13 +70,17 @@ const writeLimiter = rateLimit({
 /**
  * GET /api/prompt-composer/components
  * Returns a size-annotated breakdown of every assembled prompt section.
+ * Optional query param: ?verbosity=<mute|low|normal|experimental> (default: normal)
  */
 router.get("/components", readLimiter, (_req: Request, res: Response) => {
   try {
     const composer = new PromptComposer();
+    const verbosityMode =
+      typeof _req.query.verbosity === "string" ? _req.query.verbosity : "normal";
     const breakdown = composer.getSystemPromptBreakdown(
       DEFAULT_AGENT_NAME,
-      DEFAULT_DISPLAY_NAME
+      DEFAULT_DISPLAY_NAME,
+      verbosityMode
     );
     res.json({ ok: true, ...breakdown });
   } catch (error: any) {
@@ -84,14 +94,17 @@ router.get("/components", readLimiter, (_req: Request, res: Response) => {
 /**
  * GET /api/prompt-composer/preview
  * Returns the fully assembled system prompt string.
+ * Optional query param: ?verbosity=<mute|low|normal|experimental> (default: normal)
  */
 router.get("/preview", readLimiter, async (_req: Request, res: Response) => {
   try {
     const composer = new PromptComposer();
+    const verbosityMode =
+      typeof _req.query.verbosity === "string" ? _req.query.verbosity : "normal";
     const prompt = await composer.getSystemPrompt(
       DEFAULT_AGENT_NAME,
       DEFAULT_DISPLAY_NAME,
-      { forceReload: true }
+      { forceReload: true, verbosityMode }
     );
     res.json({ ok: true, prompt });
   } catch (error: any) {
@@ -106,6 +119,8 @@ router.get("/preview", readLimiter, async (_req: Request, res: Response) => {
  * GET /api/prompt-composer/file/:name
  * Read the raw content of an editable prompt file.
  * Supported names: prime-directive | personality | short-term-memory | cache
+ *                  verbosity-mute | verbosity-low | verbosity-normal |
+ *                  verbosity-experimental
  *                  environment-metadata (read-only, computed)
  */
 router.get("/file/:name", readLimiter, (req: Request, res: Response) => {
