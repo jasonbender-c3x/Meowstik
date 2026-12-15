@@ -18,6 +18,7 @@ import { getDb } from "../db";
 import { agentWorkers, agentJobs, type AgentWorker, type AgentJob } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 import type { JobPayload } from "./job-queue";
+import { orchestrationLogger } from "./orchestration-logger";
 
 export interface WorkerConfig {
   name: string;
@@ -71,6 +72,10 @@ class AgentWorkerService {
     this.isRunning = true;
     this.startHeartbeat();
 
+    orchestrationLogger.info("agent", "Worker initialized", {
+      agentId: this.workerId,
+      data: { workerName: this.config.name },
+    });
     console.log(`[AgentWorker] Initialized worker ${this.workerId} (${this.config.name})`);
     return this.workerId!;
   }
@@ -84,6 +89,10 @@ class AgentWorkerService {
     }
 
     if (this.workerId) {
+      orchestrationLogger.info("agent", "Worker shut down", {
+        agentId: this.workerId,
+        data: { workerName: this.config.name },
+      });
       await getDb().update(agentWorkers)
         .set({ status: "offline" })
         .where(eq(agentWorkers.id, this.workerId));
@@ -123,6 +132,16 @@ class AgentWorkerService {
       .set({ workerId: this.workerId })
       .where(eq(agentJobs.id, job.id));
 
+    const logContext = {
+      agentId: this.workerId,
+      taskId: job.id,
+      data: {
+        workerName: this.config.name,
+        jobType: job.type,
+      },
+    };
+    orchestrationLogger.info("agent", "Worker started job", logContext);
+
     try {
       const payload = job.payload as JobPayload;
       let result: JobExecutionResult;
@@ -152,6 +171,11 @@ class AgentWorkerService {
         })
         .where(eq(agentWorkers.id, this.workerId));
 
+      if (result.error) {
+        orchestrationLogger.warn("agent", "Worker failed job", logContext);
+      } else {
+        orchestrationLogger.info("agent", "Worker completed job", logContext);
+      }
       return result;
 
     } catch (error) {
@@ -166,6 +190,7 @@ class AgentWorkerService {
         })
         .where(eq(agentWorkers.id, this.workerId));
 
+      orchestrationLogger.warn("agent", "Worker job errored", logContext);
       return { output: null, error: errorMessage };
     }
   }
