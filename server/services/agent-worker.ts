@@ -68,16 +68,17 @@ class AgentWorkerService {
       activeJobs: 0,
     }).returning();
 
-    this.workerId = worker.id;
+    const workerId = worker.id;
+    this.workerId = workerId;
     this.isRunning = true;
     this.startHeartbeat();
 
     orchestrationLogger.info("agent", "Worker initialized", {
-      agentId: this.workerId,
+      agentId: workerId,
       data: { workerName: this.config.name },
     });
-    console.log(`[AgentWorker] Initialized worker ${this.workerId} (${this.config.name})`);
-    return this.workerId!;
+    console.log(`[AgentWorker] Initialized worker ${workerId} (${this.config.name})`);
+    return workerId;
   }
 
   async shutdown(): Promise<void> {

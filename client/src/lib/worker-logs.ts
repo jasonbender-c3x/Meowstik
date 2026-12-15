@@ -16,8 +16,11 @@ export function formatWorkerLogLine(entry: WorkerLogEntry): string {
 }
 
 export function sanitizeTerminalText(value: string): string {
-  return value.replace(/[\u0000-\u001f\u007f-\u009f]/g, (character) => {
+  return Array.from(value, (character) => {
     const code = character.charCodeAt(0);
-    return `\\x${code.toString(16).padStart(2, "0").toUpperCase()}`;
-  });
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
+      return `\\x${code.toString(16).padStart(2, "0").toUpperCase()}`;
+    }
+    return character;
+  }).join("");
 }
