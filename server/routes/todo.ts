@@ -25,8 +25,6 @@ import { Router, Request, Response } from "express";
 import { storage } from "../storage";
 import { insertTodoItemSchema } from "@shared/schema";
 import { z } from "zod";
-import * as fs from "fs";
-import * as path from "path";
 
 const router = Router();
 
@@ -35,98 +33,6 @@ const router = Router();
  */
 function getUserId(req: Request): string {
   return (req as any).authStatus?.userId || "guest";
-}
-
-/**
- * Helper to write to-do list to logs/todo.md for introspection
- */
-async function writeTodoCache(userId: string): Promise<void> {
-  try {
-    const todos = await storage.getPendingTodoItems(userId);
-    const logsDir = path.join(process.cwd(), "logs");
-    
-    // Ensure logs directory exists
-    if (!fs.existsSync(logsDir)) {
-      fs.mkdirSync(logsDir, { recursive: true });
-    }
-    
-    // Format as markdown
-    const content = formatTodoListAsMarkdown(todos);
-    
-    // Write to logs/todo.md
-    fs.writeFileSync(path.join(logsDir, "todo.md"), content, "utf-8");
-  } catch (error) {
-    console.error("[TODO] Error writing cache:", error);
-  }
-}
-
-/**
- * Format to-do list as markdown
- */
-function formatTodoListAsMarkdown(todos: any[]): string {
-  if (todos.length === 0) {
-    return "# To-Do List\n\n*(No items)*\n";
-  }
-  
-  let content = "# To-Do List\n\n";
-  content += `*Last updated: ${new Date().toISOString()}*\n\n`;
-  
-  // Group by status
-  const pending = todos.filter(t => t.status === 'pending');
-  const inProgress = todos.filter(t => t.status === 'in_progress');
-  const blocked = todos.filter(t => t.status === 'blocked');
-  
-  if (inProgress.length > 0) {
-    content += "## 🚧 In Progress\n\n";
-    for (const todo of inProgress) {
-      content += formatTodoItem(todo);
-    }
-    content += "\n";
-  }
-  
-  if (pending.length > 0) {
-    content += "## 📋 Pending\n\n";
-    for (const todo of pending) {
-      content += formatTodoItem(todo);
-    }
-    content += "\n";
-  }
-  
-  if (blocked.length > 0) {
-    content += "## 🚫 Blocked\n\n";
-    for (const todo of blocked) {
-      content += formatTodoItem(todo);
-    }
-  }
-  
-  return content;
-}
-
-/**
- * Format a single to-do item
- */
-function formatTodoItem(todo: any): string {
-  let line = `- [ ] **${todo.title}**`;
-  
-  if (todo.priority > 0) {
-    line += ` *(Priority: ${todo.priority})*`;
-  }
-  
-  if (todo.category) {
-    line += ` [${todo.category}]`;
-  }
-  
-  line += "\n";
-  
-  if (todo.description) {
-    line += `  > ${todo.description}\n`;
-  }
-  
-  if (todo.tags && todo.tags.length > 0) {
-    line += `  Tags: ${todo.tags.join(", ")}\n`;
-  }
-  
-  return line + "\n";
 }
 
 // =============================================================================
@@ -142,7 +48,7 @@ router.get("/", async (req: Request, res: Response) => {
     const userId = getUserId(req);
     const includeCompleted = req.query.includeCompleted === "true";
     
-    const todos = await (storage as any).getTodoItems(userId, includeCompleted);
+    const todos = await storage.getTodoItems(userId, includeCompleted);
     
     res.json({
       success: true,
@@ -196,9 +102,6 @@ router.post("/", async (req: Request, res: Response) => {
     
     const todo = await storage.createTodoItem(todoData);
     
-    // Update cache file
-    await writeTodoCache(userId);
-    
     res.status(201).json({
       success: true,
       data: todo,
@@ -227,7 +130,7 @@ router.post("/", async (req: Request, res: Response) => {
  */
 router.get("/:id", async (req: Request, res: Response) => {
   try {
-    const todo = await (storage as any).getTodoItem(req.params.id);
+    const todo = await storage.getTodoItem(req.params.id, getUserId(req));
     
     if (!todo) {
       return res.status(404).json({
@@ -258,9 +161,9 @@ router.patch("/:id", async (req: Request, res: Response) => {
     const userId = getUserId(req);
     
     // Validate partial update data
-    const updates = insertTodoItemSchema.partial().parse(req.body);
+    const updates = insertTodoItemSchema.partial().omit({ userId: true }).parse(req.body);
     
-    const todo = await storage.updateTodoItem(req.params.id, updates);
+    const todo = await storage.updateTodoItem(req.params.id, userId, updates);
     
     if (!todo) {
       return res.status(404).json({
@@ -268,9 +171,6 @@ router.patch("/:id", async (req: Request, res: Response) => {
         error: "To-do item not found",
       });
     }
-    
-    // Update cache file
-    await writeTodoCache(userId);
     
     res.json({
       success: true,
@@ -301,7 +201,7 @@ router.patch("/:id", async (req: Request, res: Response) => {
 router.delete("/:id", async (req: Request, res: Response) => {
   try {
     const userId = getUserId(req);
-    const deleted = await storage.deleteTodoItem(req.params.id);
+    const deleted = await storage.deleteTodoItem(req.params.id, userId);
     
     if (!deleted) {
       return res.status(404).json({
@@ -309,9 +209,6 @@ router.delete("/:id", async (req: Request, res: Response) => {
         error: "To-do item not found",
       });
     }
-    
-    // Update cache file
-    await writeTodoCache(userId);
     
     res.json({
       success: true,
@@ -335,19 +232,20 @@ router.delete("/:id", async (req: Request, res: Response) => {
 router.post("/reorder", async (req: Request, res: Response) => {
   try {
     const userId = getUserId(req);
-    const { items } = req.body;
-    
-    if (!Array.isArray(items)) {
+    const parsedItems = z.array(z.object({
+      id: z.string().min(1),
+      priority: z.number().int(),
+    })).safeParse(req.body?.items);
+
+    if (!parsedItems.success) {
       return res.status(400).json({
         success: false,
-        error: "Invalid request: items must be an array",
+        error: "Invalid request: items must contain task IDs and integer priorities",
       });
     }
     
-    await (storage as any).reorderTodoItems(userId, items);
-    
-    // Update cache file
-    await writeTodoCache(userId);
+    const items = parsedItems.data;
+    await storage.reorderTodoItems(userId, items);
     
     res.json({
       success: true,
@@ -370,7 +268,7 @@ router.post("/reorder", async (req: Request, res: Response) => {
 router.post("/:id/complete", async (req: Request, res: Response) => {
   try {
     const userId = getUserId(req);
-    const todo = await storage.completeTodoItem(req.params.id);
+    const todo = await storage.completeTodoItem(req.params.id, userId);
     
     if (!todo) {
       return res.status(404).json({
@@ -378,9 +276,6 @@ router.post("/:id/complete", async (req: Request, res: Response) => {
         error: "To-do item not found",
       });
     }
-    
-    // Update cache file
-    await writeTodoCache(userId);
     
     res.json({
       success: true,
