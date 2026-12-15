@@ -214,6 +214,64 @@ Gemini-powered vision automation that analyzes screenshots to control the deskto
 
 ---
 
+## ◐ Machine Vision Polling — Evaluation
+
+**Status: Proposed; no camera polling or emotional-state pipeline is implemented.**
+
+On-demand object and environment checks could help users verify specific visible
+conditions, such as whether objects remain on a table. They are feasible with
+image-capable models, but a picture cannot establish that an entire room is clean:
+occlusion, lighting, viewpoint, and subjective criteria require an **unknown**
+result and human confirmation. Facial movements can be described, but expressions
+do not reliably establish someone's internal emotional state. Do not treat them
+as a diagnosis, fact, or basis for consequential decisions; ask the person instead.
+
+Existing building blocks are narrower than this proposal:
+
+- [`camera-service.ts`](../server/services/camera-service.ts) can fetch a snapshot
+  from a hard-coded IP camera; the `camera` tool's snapshot action currently returns
+  a URL, not an analyzed image.
+- [`computer-use.ts`](../server/services/computer-use.ts) sends supplied desktop
+  screenshots to Gemini for UI analysis. Its desktop-specific prompt, PNG handling,
+  and response format are not a general camera analysis pipeline.
+- [`desktop-relay-service.ts`](../server/services/desktop-relay-service.ts) retains
+  desktop frames, but its `sendToVision` method currently only logs; it does not
+  analyze them.
+
+**Options:** Reusing Gemini's existing image API is the shortest prototype path,
+but sends images to a third party and incurs network latency, usage costs, and
+provider retention considerations. Local object-detection models can avoid image
+egress and work offline, but require model distribution, hardware resources, and
+validation for each environment. Neither option guarantees accurate results.
+Start with a user-triggered, single-image object/environment check; compare
+accuracy, latency, cost, and privacy before selecting a backend or adding polling.
+
+**Implementation steps:**
+
+1. Define observable, user-supplied criteria (for example, “no dishes on the
+   table”), a source, and a response containing capture time, observations,
+   uncertainty, and pass/fail/unknown. Never equate missing or stale frames,
+   provider errors, or unparseable responses with a pass.
+2. Add explicitly configured and authorized image sources and a provider interface.
+   Adapt image MIME handling and validate bounded image sizes and structured
+   responses; do not reuse the desktop prompt unchanged. Cloud processing must
+   require explicit opt-in and disclose the provider and data handling.
+3. If repeated checks are later requested, make them opt-in, bounded in frequency
+   and duration, non-overlapping, and cancellable. Stop on revocation, disconnect,
+   or expiry; report stale frames and failures instead of silently retrying forever.
+4. Require authorization and informed consent for people and spaces captured,
+   including bystanders. Show an active-capture indicator and stop control; avoid
+   retaining images, results, face identifiers, or logs by default. Define deletion
+   and access controls before enabling any storage. Restrict network sources to
+   approved devices and prevent arbitrary URL fetching and credential leakage.
+5. Test with consented images across lighting, viewpoints, and occlusion, including
+   no-frame, stale-frame, timeout, malformed-output, authorization, cancellation,
+   and provider-failure cases. Measure false passes and false alarms against
+   human-labeled criteria. Keep facial-expression tracking separately opt-in and
+   experimental; do not infer or persist emotional states from facial images.
+
+---
+
 ## ✅ Live Mode (Gemini Live API)
 
 **Status: Active**
