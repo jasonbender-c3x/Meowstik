@@ -69,30 +69,18 @@ Persistent memory stored in `logs/Short_Term_Memory.md` and managed by `server/s
 
 ---
 
-## ✅ Summarization Engine
+## ◐ Summarization utilities
 
-**Status: Active** — See [SUMMARIZATION_ENGINE.md](./SUMMARIZATION_ENGINE.md)
+**Status: Implemented functions; not automatically invoked** — See
+[SUMMARIZATION_ENGINE.md](./SUMMARIZATION_ENGINE.md).
 
-Compresses conversations and feedback batches into structured summaries using Gemini 2.0 Flash. These summaries feed the Evolution Engine's pattern analysis.
+`server/services/summarization-engine.ts` provides:
+- `summarizeConversation(chatId)` — generates and stores a conversation summary
+- `summarizeFeedbackBatch(items)` — returns extracted patterns without storing them
+- `getOrCreateSummary(chatId)` — returns a stored summary or generates one
 
-- `summarizeConversation(chatId)` — 2-3 sentence summary + key topics + sentiment
-- `summarizeFeedbackBatch(items)` — patterns, common issues, improvement areas
-- `getOrCreateSummary(chatId)` — cached, checks DB before generating
-- Results stored in `conversation_summaries` table
-
----
-
-## ✅ Evolution Engine
-
-**Status: Active** — See [EVOLUTION_ENGINE.md](./EVOLUTION_ENGINE.md)
-
-Closes the feedback loop:
-1. Collects user feedback from database
-2. Runs `summarizeFeedbackBatch` for AI-extracted patterns
-3. Combines with structural analysis (low-rated categories, disliked aspects)
-4. Sends patterns to Gemini for improvement suggestions
-5. Creates a GitHub PR with analysis report and suggestions
-6. Tags `@copilot` to trigger automated implementation review
+There are no current callers in the chat or feedback request paths. In particular,
+feedback summaries are not automatically analyzed or converted into code changes.
 
 ---
 
@@ -157,12 +145,12 @@ Full read/write access to Google services via OAuth:
 
 **Status: Active**
 
-Full GitHub API access for the Evolution Engine and for user-initiated operations:
+GitHub API tools for repository operations:
 - Create/update files, branches, commits
-- Create pull requests with agent attribution
-- Add PR comments, tag `@copilot`
+- Create pull requests and add comments
 - List repos, issues, PRs
-- Used by the Evolution Engine to propose improvements
+
+The current server has no automatic feedback-to-pull-request workflow.
 
 ---
 
@@ -268,7 +256,6 @@ The AI can inspect and query its own database:
 - Google OAuth 2.0 login
 - Per-user branding: custom display name, avatar, GitHub signature
 - Stored in `user_branding` table
-- Evolution Engine uses the user's GitHub signature for attributed PRs
 
 ---
 
@@ -283,14 +270,15 @@ Make arbitrary HTTP requests from within a conversation:
 
 ---
 
-## ✅ JIT Tool Loading
+## ◐ JIT tool-context API
 
-**Status: Active**
+**Status: Implemented as separate API; not wired into chat**
 
-Just-in-time tool selection (`server/services/jit-tool-protocol.ts`):
-- Predicts which tools are likely needed for each message
-- Loads only that subset into the Gemini context window
-- Keeps prompts lean and fast, especially for non-tool conversations
+`server/services/jit-tool-protocol.ts` predicts tool categories from keywords,
+falling back to Gemini prediction when no keyword matches and a Gemini API key is
+available. `/api/jit/predict` returns predictions and `/api/jit/context` returns
+a compressed category-filtered manifest. The ordinary chat path instead uses
+the declarations in `server/gemini-tools.ts` and the tool dispatcher.
 
 ---
 
