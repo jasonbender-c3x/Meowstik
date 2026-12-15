@@ -142,7 +142,7 @@ router.get("/sessions/:sessionId/logs", async (req: Request, res: Response) => {
  * Get recent worker activity for the terminal dashboard
  * GET /api/orchestrator/logs?limit=100
  */
-router.get("/logs", isAuthenticated, workerLogLimiter, (req: Request, res: Response) => {
+router.get("/logs", workerLogLimiter, isAuthenticated, (req: Request, res: Response) => {
   const requestedLimit = typeof req.query.limit === "string" ? Number(req.query.limit) : 100;
   const limit = Number.isInteger(requestedLimit) && requestedLimit > 0
     ? Math.min(requestedLimit, 200)
