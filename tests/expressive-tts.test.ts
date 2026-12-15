@@ -62,7 +62,11 @@ describe("expressive-tts OAuth refresh", () => {
     });
 
     const { generateSingleSpeakerAudio } = await import("../server/integrations/expressive-tts.ts");
-    const result = await generateSingleSpeakerAudio("Hello from Meowstik");
+    const { VoiceStyle } = await import("../shared/voice-styles.ts");
+    const result = await generateSingleSpeakerAudio({
+      style: VoiceStyle.Neutral,
+      cleanText: "Hello from Meowstik",
+    });
 
     expect(forceRefreshTokensMock).toHaveBeenCalledTimes(1);
     expect(forceRefreshTokensMock.mock.invocationCallOrder[0]).toBeLessThan(
@@ -92,7 +96,12 @@ describe("expressive-tts OAuth refresh", () => {
       });
 
     const { generateSingleSpeakerAudio } = await import("../server/integrations/expressive-tts.ts");
-    const result = await generateSingleSpeakerAudio("Retry after refresh", undefined, 1);
+    const { VoiceStyle } = await import("../shared/voice-styles.ts");
+    const result = await generateSingleSpeakerAudio(
+      { style: VoiceStyle.Neutral, cleanText: "Retry after refresh" },
+      undefined,
+      1
+    );
 
     expect(forceRefreshTokensMock).toHaveBeenCalledTimes(1);
     expect(synthesizeMock).toHaveBeenCalledTimes(2);
