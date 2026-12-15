@@ -108,6 +108,8 @@ import VisionPage from "@/pages/vision";
 import DocsPage from "@/pages/docs";
 import AgentSettingsPage from "@/pages/agent-settings";
 import LandingPage from "@/pages/landing";
+import PublicLandingPage from "@/pages/public-pages";
+import WorkerDashboardPage from "@/pages/worker-dashboard";
 import InstallPage from "@/pages/install";
 
 import LoginPage from "@/pages/login";
@@ -162,6 +164,9 @@ function Router() {
       <Route path="/login" component={LoginPage} />
       <Route path="/landing" component={LandingPage} />
       <Route path="/install" component={InstallPage} />
+      <Route path="/website">{() => <PublicLandingPage page="website" />}</Route>
+      <Route path="/wiki">{() => <PublicLandingPage page="wiki" />}</Route>
+      <Route path="/projects">{() => <PublicLandingPage page="projects" />}</Route>
       
       {/* Protected Routes - Authentication required */}
       <Route path="/">
@@ -208,6 +213,10 @@ function Router() {
       
       <Route path="/terminal">
         {() => <ProtectedRoute><TerminalPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/worker-dashboard">
+        {() => <ProtectedRoute><WorkerDashboardPage /></ProtectedRoute>}
       </Route>
       
       <Route path="/debug">

@@ -13,10 +13,20 @@
  */
 
 import { Router, Request, Response } from "express";
+import rateLimit from "express-rate-limit";
+import { isAuthenticated } from "../googleAuth";
 import { orchestrator } from "../services/orchestrator";
+import { orchestrationLogger } from "../services/orchestration-logger";
 import { z } from "zod";
 
 const router = Router();
+const workerLogLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests" },
+});
 
 // =============================================================================
 // VALIDATION SCHEMAS
@@ -126,6 +136,28 @@ router.get("/sessions/:sessionId/logs", async (req: Request, res: Response) => {
     console.error("[Orchestrator API] Get logs error:", error);
     res.status(500).json({ error: "Failed to get session logs" });
   }
+});
+
+/**
+ * Get recent worker activity for the terminal dashboard
+ * GET /api/orchestrator/logs?limit=100
+ */
+router.get("/logs", workerLogLimiter, isAuthenticated, (req: Request, res: Response) => {
+  const requestedLimit = typeof req.query.limit === "string" ? Number(req.query.limit) : 100;
+  const limit = Number.isInteger(requestedLimit) && requestedLimit > 0
+    ? Math.min(requestedLimit, 200)
+    : 100;
+  const logs = orchestrationLogger.query({ source: "agent" }).slice(-limit);
+  res.json({
+    logs: logs.map(({ id, timestamp, level, agentId, taskId, message }) => ({
+      id,
+      timestamp,
+      level,
+      agentId,
+      taskId,
+      message,
+    })),
+  });
 });
 
 /**

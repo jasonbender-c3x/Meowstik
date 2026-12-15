@@ -334,8 +334,9 @@ twilioRouter.post("/sms", async (req, res) => {
         ownerPhone !== "" && normalizePhone(From) === normalizePhone(ownerPhone);
 
       // Save inbound SMS
+      const inboundMessageSid = MessageSid || `inbound-${Date.now()}`;
       await db.insert(smsMessages).values({
-        messageSid: MessageSid || `inbound-${Date.now()}`,
+        messageSid: inboundMessageSid,
         accountSid,
         from: From,
         to: twilioNumber,
