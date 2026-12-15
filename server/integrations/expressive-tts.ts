@@ -1,16 +1,23 @@
 
 /**
  * =============================================================================
- * GOOGLE CLOUD TEXT-TO-SPEECH INTEGRATION
+ * GOOGLE CLOUD TEXT-TO-SPEECH INTEGRATION — CHIRP 3 HD
  * =============================================================================
- * 
- * High-quality TTS using Google Cloud Text-to-Speech API.
+ *
+ * High-quality TTS using Google Cloud Text-to-Speech API, Chirp 3 HD voices.
+ * This is the ONLY voice path. ElevenLabs was removed wholesale.
  * Free tier: 1M characters/month (vs Gemini TTS's 100/day limit)
- * 
+ *
+ * STYLE FLOW — the [style: ...] tag is parsed EXACTLY ONCE, upstream, by
+ * parseVoiceStyle() (server/services/style-parser.ts). Callers pass the
+ * resulting ParsedSpeech { style, cleanText } in; this file NEVER re-parses
+ * the tag out of the text. Chirp 3 HD applies the style's speaking rate;
+ * this adjusts pacing, not the voice's emotional delivery.
+ *
  * Supports two authentication methods:
  * 1. Service Account (preferred): Set GOOGLE_APPLICATION_CREDENTIALS env var
  * 2. OAuth2: Falls back to user OAuth tokens if no service account
- * 
+ *
  * @see https://cloud.google.com/text-to-speech/docs
  */
 
@@ -19,6 +26,7 @@ import { TOKEN_REFRESH_BUFFER_MS, forceRefreshTokens, getAuthenticatedClient, ge
 import * as fs from "fs";
 import * as path from "path";
 import { VoiceStyle, VOICE_STYLE_MAPPING } from "../../shared/voice-styles.js";
+import type { ParsedSpeech } from "../services/style-parser.js";
 import { parseVoiceStyle } from "../services/style-parser.js";
 
 export interface TTSResponse {
@@ -36,7 +44,6 @@ export interface TTSResponse {
 export const DEFAULT_TTS_VOICE = "Kore";
 
 // Chirp 3 HD voices — Google's highest quality neural voices (2025)
-// Do not support SSML prosody; style is conveyed via natural language in the text.
 const AVAILABLE_VOICES: Record<string, { languageCode: string; name: string; note: string }> = {
   "Kore":    { languageCode: "en-US", name: "en-US-Chirp3-HD-Kore",    note: "Female · American · Natural" },
   "Puck":    { languageCode: "en-US", name: "en-US-Chirp3-HD-Puck",    note: "Male · American · Upbeat" },
@@ -125,8 +132,7 @@ function semitoneToPercent(pitchStr: string): string {
 }
 
 function buildSSML(cleanText: string, style: VoiceStyle, voiceName?: string): string {
-  // Journey and Chirp3 voices do not support SSML prosody (pitch/rate) — they use neural
-  // conversational models that reject those tags with "invalid argument".
+  // The limited-voice path uses plain text rather than this SSML helper.
   const isUnsupportedSSML = voiceName?.includes("Journey") || voiceName?.includes("Chirp3");
   if (isUnsupportedSSML) return `<speak>${escapeXml(cleanText)}</speak>`;
 
@@ -164,11 +170,21 @@ async function ensureFreshOAuthToken(): Promise<void> {
   }
 }
 
+/**
+ * Generate speech audio using Google Chirp 3 HD TTS.
+ *
+ * @param speech - ParsedSpeech { style, cleanText } from parseVoiceStyle(),
+ *   parsed exactly once by the caller. The style is carried here as a value;
+ *   this function does not re-parse any tag out of the text.
+ * @param voice - Chirp 3 HD voice name (default: Kore).
+ * @param maxRetries - Retry attempts on transient failures (default: 2).
+ */
 export async function generateSingleSpeakerAudio(
-  text: string, 
+  speech: ParsedSpeech,
   voice: string = DEFAULT_TTS_VOICE,
   maxRetries: number = 2
 ): Promise<TTSResponse> {
+  const { style, cleanText } = speech;
   const serviceAuth = getServiceAccountAuth();
   const hasOAuth = await isAuthenticated();
   
@@ -196,10 +212,11 @@ export async function generateSingleSpeakerAudio(
 
       const auth = serviceAuth || await getAuthenticatedClient();
       const tts = google.texttospeech({ version: "v1beta1", auth: auth as any });
-      
-      const { style, cleanText } = parseVoiceStyle(text);
 
-      // Chirp3-HD and Journey voices: plain text only — no SSML, no effectsProfileId
+      // Style was parsed once by the caller and arrives in `speech`;
+      // it is NOT re-parsed here. cleanText is already tag-free.
+
+      // Chirp3-HD and Journey voices use plain text and no effectsProfileId.
       const isLimitedVoice = voiceConfig.name.includes("Chirp3") || voiceConfig.name.includes("Journey");
 
       console.log(`[TTS] Generating audio — voice: ${voiceConfig.name}, style: ${style}`);
@@ -212,6 +229,9 @@ export async function generateSingleSpeakerAudio(
         },
         audioConfig: {
           audioEncoding: "MP3",
+          ...(voiceConfig.name.includes("Chirp3") ? {
+            speakingRate: Number((VOICE_STYLE_MAPPING[style] ?? VOICE_STYLE_MAPPING[VoiceStyle.Neutral]).google.rate ?? "1.0"),
+          } : {}),
           ...(isLimitedVoice ? {} : { effectsProfileId: ["headphone-class-device"] }),
         }
       };
@@ -228,7 +248,7 @@ export async function generateSingleSpeakerAudio(
           success: true,
           audioBase64: typeof audioContent === 'string' ? audioContent : Buffer.from(audioContent).toString('base64'),
           mimeType: "audio/mpeg",
-          duration: Math.ceil(text.length / 15)
+          duration: Math.ceil(cleanText.length / 15)
         };
       }
 
@@ -257,7 +277,7 @@ export async function generateSingleSpeakerAudio(
         
         const { logLLMError } = await import("../services/llm-error-buffer");
         logLLMError("tts", "generateSingleSpeakerAudio", error, {
-          textLength: text.length,
+          textLength: cleanText.length,
           voice: voiceConfig.name,
           attempt,
           scopeIssue: true,
@@ -285,7 +305,7 @@ export async function generateSingleSpeakerAudio(
         
         const { logLLMError } = await import("../services/llm-error-buffer");
         logLLMError("tts", "generateSingleSpeakerAudio", error, {
-          textLength: text.length,
+          textLength: cleanText.length,
           voice: voiceConfig.name,
           attempt
         }, {
@@ -310,6 +330,7 @@ export async function generateSingleSpeakerAudio(
 
 export async function generateMultiSpeakerAudio(request: { text: string; speakers: Array<{ voice?: string }>; model?: string }): Promise<TTSResponse> {
   const voice = request.speakers[0]?.voice || DEFAULT_TTS_VOICE;
-  return generateSingleSpeakerAudio(request.text, voice);
+  // Parse the style tag exactly once, here, and carry it with the text.
+  return generateSingleSpeakerAudio(parseVoiceStyle(request.text), voice);
 }
 

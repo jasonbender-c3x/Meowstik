@@ -18,6 +18,9 @@
  * - prompts/core-directives.md - Fundamental behavior rules
  * - prompts/personality.md - Character and communication style
  * - prompts/tools.md - Tool definitions and implementation
+ * - prompts/verbosity/<mode>.md - Instructions for the user's current
+ *   verbosity mode (mute | low | normal | experimental); the file matching
+ *   the user's setting is inserted by getSystemPrompt()
  * - logs/Short_Term_Memory.md - Persistent user-defined memory
  * - logs/cache.md - Thoughts forward from last turn (auto-loaded)
  * - logs/STM_APPEND.md - Append content (auto-processed and deleted)
@@ -105,6 +108,8 @@ export class PromptComposer {
   private todoList: string = "";
   private executionLog: string = "";
   private promptsLoaded: boolean = false;
+  // Per-mode verbosity instructions, cached by mode after first read.
+  private verbosityInstructionsCache: Map<string, string> = new Map();
 
   constructor() {
     this.loadPrompts();
@@ -321,6 +326,52 @@ export class PromptComposer {
     }
   }
   
+  /**
+   * Load the instruction file for one verbosity mode.
+   * The file lives at prompts/verbosity/<mode>.md and is the single source
+   * of truth for what that mode means for speech and chat. Only the four
+   * known modes are accepted; anything else falls back to "normal".
+   */
+  private loadVerbosityInstructions(mode: string): string {
+    const validModes = ["mute", "low", "normal", "experimental"];
+    const safeMode = validModes.includes(mode) ? mode : "normal";
+
+    const cached = this.verbosityInstructionsCache.get(safeMode);
+    if (cached !== undefined) return cached;
+
+    let content: string;
+    try {
+      content = fs.readFileSync(
+        path.join(process.cwd(), "prompts", "verbosity", `${safeMode}.md`),
+        "utf-8"
+      );
+    } catch (error) {
+      console.warn(`Could not load prompts/verbosity/${safeMode}.md, using fallback`);
+      content = this.getFallbackVerbosity(safeMode);
+    }
+
+    this.verbosityInstructionsCache.set(safeMode, content);
+    return content;
+  }
+
+  /**
+   * Fallback verbosity instructions if the per-mode file is not found.
+   * Kept short on purpose — the files under prompts/verbosity/ are canonical.
+   */
+  private getFallbackVerbosity(mode: string): string {
+    switch (mode) {
+      case "mute":
+        return `# Verbosity Mode: Mute (Alerts Only)\n\nMinimize all output. Only respond to critical alerts or explicit user queries, in 1 sentence or less. No voice output whatsoever.`;
+      case "low":
+        return `# Verbosity Mode: Low (Concise Text & Speech)\n\nKeep both text and speech concise: 1-3 sentences maximum, essential information only. Use the \`say\` tool for brief spoken summaries.`;
+      case "experimental":
+        return `# Verbosity Mode: Experimental (Dual-Voice Discussion)\n\nStructure your response as a dialogue between two AI personas discussing the topic, presented with the \`say\` tool, until the user interrupts.`;
+      case "normal":
+      default:
+        return `# Verbosity Mode: Normal (Verbose Text & Speech)\n\nProvide comprehensive, detailed responses in both text and speech. Use the \`say\` tool to speak your complete responses.`;
+    }
+  }
+
   private getFinalInstructions(): string {
     return `
 # FINAL INSTRUCTIONS (NON-NEGOTIABLE)
@@ -377,6 +428,9 @@ These steps are mandatory before sending your final response.
    * @param options.includeTodos - Include to-do list (default: true)
    * @param options.memoryMaxLines - Maximum lines from memory to include (default: 100)
    * @param options.forceReload - Force reload of memory files from disk (default: false)
+   * @param options.verbosityMode - User's verbosity setting (mute | low |
+   *   normal | experimental, default: "normal"). The matching file from
+   *   prompts/verbosity/ is inserted into the prompt.
    */
   public async getSystemPrompt(
     agentName: string = DEFAULT_AGENT_NAME, 
@@ -388,6 +442,7 @@ These steps are mandatory before sending your final response.
       includeTodos?: boolean;
       memoryMaxLines?: number;
       forceReload?: boolean;
+      verbosityMode?: string;
     }
   ): Promise<string> {
     // Default options
@@ -397,6 +452,7 @@ These steps are mandatory before sending your final response.
     const includeTodos = options?.includeTodos !== false; // Default true
     const memoryMaxLines = options?.memoryMaxLines || 100; // Default 100 lines
     const forceReload = options?.forceReload || false;
+    const verbosityMode = options?.verbosityMode || "normal";
 
     // Only reload prompts if forced or not loaded yet
     // This prevents disk I/O on every request
@@ -415,6 +471,10 @@ These steps are mandatory before sending your final response.
       brandedCoreDirectives,
       brandedPersonality,
       this.tools,
+      // Instructions for the user's current verbosity mode, from
+      // prompts/verbosity/<mode>.md — the single source for what the mode
+      // means for speech and chat.
+      this.loadVerbosityInstructions(verbosityMode),
     ];
 
     if (userId) {
@@ -490,6 +550,7 @@ These steps are mandatory before sending your final response.
     includeMemory?: boolean;
     includeCache?: boolean;
     includeTodos?: boolean;
+    verbosityMode?: string;
   }): Promise<string> {
     return this.getSystemPrompt(DEFAULT_AGENT_NAME, DEFAULT_DISPLAY_NAME, options);
   }
@@ -499,11 +560,13 @@ These steps are mandatory before sending your final response.
    * Useful for debugging and token analysis
    * @param agentName - Custom agent name
    * @param displayName - Custom display name
+   * @param verbosityMode - Verbosity mode to preview (default: "normal")
    * @returns Object with each component and its size
    */
   public getSystemPromptBreakdown(
     agentName: string = DEFAULT_AGENT_NAME,
-    displayName: string = DEFAULT_DISPLAY_NAME
+    displayName: string = DEFAULT_DISPLAY_NAME,
+    verbosityMode: string = "normal"
   ): {
     components: Array<{ name: string; content: string; charCount: number; lineCount: number }>;
     totalChars: number;
@@ -527,6 +590,7 @@ These steps are mandatory before sending your final response.
       { name: "Core Directives", content: brandedCoreDirectives },
       { name: "Personality", content: brandedPersonality },
       { name: "Tools", content: this.tools },
+      { name: "Verbosity", content: this.loadVerbosityInstructions(verbosityMode) },
       { name: "Short-Term Memory", content: this.shortTermMemory || "(empty)" },
       { name: "Cache (Last Turn)", content: this.cache || "(empty)" },
       { name: "Final Instructions", content: finalInstructions },
@@ -630,6 +694,7 @@ You can analyze data, read and write files, search the web, and interact with Go
     history?: Message[];
     chatId: string;
     userId?: string;
+    verbosityMode?: string;
   }): Promise<ComposedPrompt> {
     // Fetch user branding if userId is provided
     let agentName = DEFAULT_AGENT_NAME;
@@ -645,8 +710,13 @@ You can analyze data, read and write files, search the web, and interact with Go
       }
     }
 
-    // Build base system prompt from modular files with custom branding
-    let systemPrompt = await this.getSystemPrompt(agentName, displayName, { userId: options.userId });
+    // Build base system prompt from modular files with custom branding.
+    // The user's verbosity setting selects the per-mode instruction file
+    // (prompts/verbosity/<mode>.md) inserted into the prompt.
+    let systemPrompt = await this.getSystemPrompt(agentName, displayName, {
+      userId: options.userId,
+      verbosityMode: options.verbosityMode,
+    });
 
     // Process attachments into composed format
     const composedAttachments: ComposedAttachment[] = [];
