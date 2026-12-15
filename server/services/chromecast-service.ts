@@ -8,6 +8,7 @@
 
 import { exec } from "child_process";
 import { promisify } from "util";
+import { MAX_CACHE_TTL_MS } from "@shared/cache-ttl";
 
 const execAsync = promisify(exec);
 
@@ -26,7 +27,8 @@ interface DeviceInfo {
 
 let deviceCache: DeviceInfo[] = [];
 let deviceCacheTime = 0;
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+// Device discovery is transient; get approval before increasing cache TTLs beyond 3 minutes.
+const CACHE_TTL_MS = MAX_CACHE_TTL_MS;
 
 function parseScanOutput(output: string): DeviceInfo[] {
   return output
