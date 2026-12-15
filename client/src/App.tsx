@@ -95,6 +95,7 @@ import WebSearchPage from "@/pages/web-search";
 import MarkdownPlaygroundPage from "@/pages/markdown-playground";
 import EvolutionPage from "@/pages/evolution";
 import TaskQueuePage from "@/pages/task-queue";
+import TodosPage from "@/pages/todos";
 import SchedulesPage from "@/pages/schedules";
 import BrowserPage from "@/pages/browser";
 import DatabaseExplorerPage from "@/pages/database-explorer";
@@ -253,6 +254,10 @@ function Router() {
       
       <Route path="/queue">
         {() => <ProtectedRoute><TaskQueuePage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/todos">
+        {() => <ProtectedRoute><TodosPage /></ProtectedRoute>}
       </Route>
       
       <Route path="/schedules">
