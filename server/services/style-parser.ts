@@ -2,12 +2,26 @@
 import { VoiceStyle } from "../../shared/voice-styles.js";
 
 /**
+ * The result of parsing a voice-style tag exactly once.
+ *
+ * The style and the text travel together through the whole TTS chain as one
+ * value. Downstream stages MUST NOT re-parse the tag out of the text: the
+ * style lives here, in `style`, and the text in `cleanText` no longer
+ * carries a live tag. Display code strips tags separately with
+ * stripAllVoiceTags; that is display-only and never feeds the voice chain.
+ */
+export interface ParsedSpeech {
+  style: VoiceStyle;
+  cleanText: string;
+}
+
+/**
  * Extracts voice style tags from LLM response text.
  * Tags are in the format [style: <style_name>]
  * 
  * Example: "[style: cheerful] Hello world!" -> { style: VoiceStyle.Cheerful, text: "Hello world!" }
  */
-export function parseVoiceStyle(text: string): { style: VoiceStyle; cleanText: string } {
+export function parseVoiceStyle(text: string): ParsedSpeech {
   // Regex to match [style: name] at the start of the string (case insensitive)
   const bracketRegex = /^\[style:\s*([a-zA-Z]+)\]\s*/i;
   // Regex to match "emotion:" prefix (e.g. "cheerfully: Hello")
