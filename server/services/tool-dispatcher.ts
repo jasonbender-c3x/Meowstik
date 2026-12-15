@@ -27,27 +27,6 @@ import * as fs from "fs/promises";
 const execAsync = promisify(exec);
 
 export class ToolDispatcher {
-  private sseResponse?: any;
-
-  setSseResponse(res: any) {
-    this.sseResponse = res;
-  }
-  
-  private emitToolCallEvent(event: {
-    type: 'tool_call_start' | 'tool_call_success' | 'tool_call_failure';
-    toolCallId: string;
-    toolType: string;
-    data?: any;
-  }) {
-    if (this.sseResponse) {
-      try {
-        this.sseResponse.write(`data: ${JSON.stringify(event)}\n\n`);
-      } catch (error) {
-        console.error('[ToolDispatcher] Failed to emit SSE event:', error);
-      }
-    }
-  }
-
   async dispatch(response: unknown, messageId: string): Promise<DispatchResult> {
     const startTime = Date.now();
     const errors: string[] = [];
@@ -127,13 +106,6 @@ export class ToolDispatcher {
           request: toolCall.parameters,
         });
         toolCallLogId = toolCallLog.id;
-        
-        this.emitToolCallEvent({
-          type: 'tool_call_start',
-          toolCallId: toolCall.id,
-          toolType: toolCall.type,
-          data: { id: toolCallLogId, request: toolCall.parameters },
-        });
       }
 
       let result: unknown;
@@ -170,12 +142,6 @@ export class ToolDispatcher {
           completedAt: new Date(),
           duration,
         });
-        this.emitToolCallEvent({
-          type: 'tool_call_success',
-          toolCallId: toolCall.id,
-          toolType: toolCall.type,
-          data: { id: toolCallLogId, duration },
-        });
       }
 
       return {
@@ -194,12 +160,6 @@ export class ToolDispatcher {
           errorMessage: error.message,
           completedAt: new Date(),
           duration,
-        });
-        this.emitToolCallEvent({
-          type: 'tool_call_failure',
-          toolCallId: toolCall.id,
-          toolType: toolCall.type,
-          data: { id: toolCallLogId, error: error.message, duration },
         });
       }
       return {

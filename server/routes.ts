@@ -950,9 +950,6 @@ export async function registerRoutes(
       let shouldEndTurn = false;
       let agenticHistory = [...history, { role: "user", parts: userParts }];
       
-      // Set SSE response for real-time tool call events
-      toolDispatcher.setSseResponse(res);
-      
       // Helper function to execute tools and return results
       const executeToolsAndGetResults = async (
         toolCalls: ToolCall[],
@@ -964,6 +961,7 @@ export async function registerRoutes(
         
         for (const toolCall of toolCalls) {
           console.log(`[Routes] Executing tool call: ${toolCall.type} (${toolCall.id})`);
+          res.write(`data: ${JSON.stringify({ toolStart: { id: toolCall.id, type: toolCall.type } })}\n\n`);
           try {
             // Pass chatId for tool call logging
             const toolResult = await toolDispatcher.executeToolCall(toolCall, messageId, req.params.id);

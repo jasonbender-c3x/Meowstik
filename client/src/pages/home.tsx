@@ -45,6 +45,7 @@ import { useState, useRef, useEffect } from "react";
 import { Sidebar } from "@/components/chat/sidebar";
 import { ChatMessage } from "@/components/chat/message";
 import { ChatInputArea } from "@/components/chat/input-area";
+import { ToolActivityIndicator, updateToolActivity, type ToolActivity } from "@/components/chat/tool-activity";
 
 /**
  * UI Components from shadcn/ui
@@ -171,6 +172,11 @@ export default function Home() {
    * Used to disable input during the full AI response cycle
    */
   const [isLoading, setIsLoading] = useState(false);
+  const [toolActivity, setToolActivity] = useState<{
+    chatId: string;
+    requestId: string;
+    activities: ToolActivity[];
+  } | null>(null);
 
   /**
    * Thinking state - true from message send until the first SSE event arrives
@@ -477,6 +483,9 @@ export default function Home() {
    * // AI response streams in token by token
    */
   const handleSendMessage = async (content: string, attachments: Attachment[] = []) => {
+    let requestId: string | undefined;
+    let sseTimeoutId: ReturnType<typeof setTimeout> | null = null;
+    const runningTools = new Set<string>();
     
     // Unlock audio on user gesture (required for browser autoplay policy)
     try {
@@ -509,6 +518,8 @@ export default function Home() {
         metadata: null,
       } as unknown as Message;
       setMessages((prev) => [...prev, tempUserMessage]);
+      requestId = tempUserMessage.id;
+      setToolActivity({ chatId, requestId: tempUserMessage.id, activities: [] });
       setIsLoading(true);
       setIsThinking(true);
       // Get model preference from localStorage settings
@@ -604,13 +615,15 @@ export default function Home() {
 
       // Read the stream until done
       // Safety: if the server drops the connection without sending "done",
-      // reset the loading state after 30 s of inactivity so the UI doesn't
-      // hang forever.
+      // reset the loading state after 30 s of inactivity when no tool is running.
       const SSE_INACTIVITY_TIMEOUT_MS = 30_000;
-      let sseTimeoutId: ReturnType<typeof setTimeout> | null = null;
       const resetSseTimeout = () => {
         if (sseTimeoutId !== null) clearTimeout(sseTimeoutId);
         sseTimeoutId = setTimeout(() => {
+          if (runningTools.size > 0) {
+            resetSseTimeout();
+            return;
+          }
           console.warn('[SSE] Inactivity timeout — forcing stream completion');
           setIsLoading(false);
         }, SSE_INACTIVITY_TIMEOUT_MS);
@@ -634,6 +647,15 @@ export default function Home() {
           if (line.startsWith('data: ')) {
             try {
               const data = JSON.parse(line.slice(6)); // Remove "data: " prefix
+
+              const activityEvent = data.toolStart ?? data.toolResult;
+              if (activityEvent && typeof activityEvent.id === "string" && typeof activityEvent.type === "string") {
+                if (data.toolStart) runningTools.add(activityEvent.id);
+                else runningTools.delete(activityEvent.id);
+                setToolActivity((current) => current?.requestId === tempUserMessage.id
+                  ? { ...current, activities: updateToolActivity(current.activities, activityEvent) }
+                  : current);
+              }
               
               // Handle AI error response (markdown error instead of JSON)
               if (data.error && data.errorType === 'ai_error_response') {
@@ -813,6 +835,10 @@ export default function Home() {
               if (data.done) {
                 if (sseTimeoutId !== null) { clearTimeout(sseTimeoutId); sseTimeoutId = null; }
                 setIsLoading(false);
+                setToolActivity((current) => current?.requestId === tempUserMessage.id
+                  ? { ...current, activities: current.activities.map((activity) =>
+                      activity.status === "running" ? { ...activity, status: "interrupted" } : activity) }
+                  : current);
                 
                 // Only use browser TTS if NO speech events arrived (no HD audio or streaming TTS)
                 const textToSpeak = cleanContentForTTS || aiMessageContent;
@@ -885,6 +911,11 @@ export default function Home() {
       setIsLoading(false);
       abortControllerRef.current = null;
     } finally {
+      if (sseTimeoutId !== null) clearTimeout(sseTimeoutId);
+      setToolActivity((current) => current && current.requestId === requestId
+        ? { ...current, activities: current.activities.map((activity) =>
+            activity.status === "running" ? { ...activity, status: "interrupted" } : activity) }
+        : current);
       // Ensure loading state is always cleared after a reasonable timeout
       // This prevents the UI from getting stuck if something goes wrong
       setTimeout(() => {
@@ -908,6 +939,11 @@ export default function Home() {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
       setIsLoading(false);
+      setToolActivity((current) => current && {
+        ...current,
+        activities: current.activities.map((activity) =>
+          activity.status === "running" ? { ...activity, status: "interrupted" } : activity),
+      });
     }
   };
 
@@ -1256,6 +1292,10 @@ export default function Home() {
                   </div>
                 );
               })}
+
+              {toolActivity?.chatId === currentChatId && (
+                <ToolActivityIndicator activities={toolActivity.activities} />
+              )}
               
               {/* 
                * AI Thinking Indicator
