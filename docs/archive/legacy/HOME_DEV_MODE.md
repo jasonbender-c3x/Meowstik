@@ -2,7 +2,7 @@
 
 > **[ARCHIVED / LEGACY REPLIT ERA]** This guide describes the former Replit
 > authentication flow and may not reflect the current implementation.
-> See [Quick Start](./QUICK_START.md).
+> See [Quick Start](../../QUICK_START.md).
 
 ## Overview
 

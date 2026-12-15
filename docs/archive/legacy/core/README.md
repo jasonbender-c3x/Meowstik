@@ -2,9 +2,9 @@
 
 > **[ARCHIVED / LEGACY REPLIT ERA]** This old index and its guides are
 > historical and contain obsolete links and architecture details. Use the
-> [current documentation index](../README.md) instead.
+> [current documentation index](../../../README.md) instead.
 
-For other historical documentation, see [`../historical/`](../historical/).
+For other historical documentation, see [`../../../historical/`](../../../historical/).
 
 ---
 

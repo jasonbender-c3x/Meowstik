@@ -1,7 +1,7 @@
 # 🚀 VS Code & GitHub.dev → Replit via SSH
 
 > **[ARCHIVED / LEGACY REPLIT ERA]** This guide describes a historical Replit
-> workflow. See [Quick Start](../QUICK_START.md) for local setup.
+> workflow. See [Quick Start](../../../QUICK_START.md) for local setup.
 
 ## Quick Answer
 

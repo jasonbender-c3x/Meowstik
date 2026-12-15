@@ -1,6 +1,11 @@
 # Meowstik Documentation
 
 > **The AI Personal Assistant & Meta-Agent Platform**
+>
+> **Archive:** This document and the material in this directory are retained
+> for history. Do not use them as a description of current runtime behavior;
+> see the [current documentation index](../README.md). Previously current
+> guides are grouped in [`legacy/`](./legacy/).
 
 Meowstik is a comprehensive AI assistant built on Google Gemini. It's not just a chat app — it's a meta-agent platform that gives the AI real agency over your digital world: browsing the web, writing code, managing files, sending emails, controlling your desktop, and more.
 

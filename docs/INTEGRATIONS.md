@@ -65,7 +65,7 @@ GEMINI_API_KEY=your_key_from_aistudio
 | Main chat | `gemini-2.5-pro` (or `gemini-2.0-flash` for lighter queries) |
 | Evolution suggestions | `gemini-3-flash-preview` |
 | Summarization Engine | `gemini-2.0-flash` |
-| JIT tool prediction | `gemini-2.0-flash` |
+| JIT tool prediction fallback | `gemini-3-flash-preview-lite` |
 
 **Library:** `@google/genai` v1.x
 
@@ -99,7 +99,8 @@ TWILIO_PHONE_NUMBER=+15551234567
 
 ## GitHub
 
-**For Evolution Engine PRs and git operations.**
+**For GitHub repository operations.** The current server has no automatic
+feedback-to-PR workflow.
 
 Set up via OAuth in the UI (sign in with GitHub), or provide a PAT:
 ```env
@@ -109,7 +110,7 @@ GITHUB_TOKEN=ghp_your_personal_access_token
 **Library:** `@octokit/rest` v22
 
 **Operations:**
-- Create/update files with agent attribution
+- Create/update files
 - Create branches
 - Open pull requests
 - Add PR comments (tagging `@copilot`)
