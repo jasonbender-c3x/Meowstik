@@ -615,18 +615,20 @@ export default function Home() {
 
       // Read the stream until done
       // Safety: if the server drops the connection without sending "done",
-      // reset the loading state after 30 s of inactivity when no tool is running.
+      // Allow long-running tools more time before aborting a stalled stream.
       const SSE_INACTIVITY_TIMEOUT_MS = 30_000;
+      const TOOL_INACTIVITY_TIMEOUT_MS = 10 * 60_000;
       const resetSseTimeout = () => {
         if (sseTimeoutId !== null) clearTimeout(sseTimeoutId);
         sseTimeoutId = setTimeout(() => {
           if (runningTools.size > 0) {
-            resetSseTimeout();
+            console.warn('[SSE] Tool inactivity timeout — aborting stream');
+            abortController.abort();
             return;
           }
           console.warn('[SSE] Inactivity timeout — forcing stream completion');
           setIsLoading(false);
-        }, SSE_INACTIVITY_TIMEOUT_MS);
+        }, runningTools.size > 0 ? TOOL_INACTIVITY_TIMEOUT_MS : SSE_INACTIVITY_TIMEOUT_MS);
       };
       resetSseTimeout();
 
@@ -652,6 +654,7 @@ export default function Home() {
               if (activityEvent && typeof activityEvent.id === "string" && typeof activityEvent.type === "string") {
                 if (data.toolStart) runningTools.add(activityEvent.id);
                 else runningTools.delete(activityEvent.id);
+                resetSseTimeout();
                 setToolActivity((current) => current?.requestId === tempUserMessage.id
                   ? { ...current, activities: updateToolActivity(current.activities, activityEvent) }
                   : current);
