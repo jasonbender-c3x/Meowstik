@@ -26,6 +26,8 @@ describe("Read to Me extraction helpers", () => {
     expect(article.text).not.toContain("Navigation links");
     expect(article.text).not.toContain("tracker");
     expect(article.text).not.toContain("Advertisement");
+    const encodedMarkup = extractArticleHtml("<article><p>&amp;lt;tag&amp;gt;</p></article>");
+    expect(encodedMarkup.text).toBe("&lt;tag&gt;");
   });
 
   it("reads player caption tracks and decodes transcript text", () => {
@@ -45,6 +47,7 @@ describe("Read to Me extraction helpers", () => {
     expect(isPublicReadAddress("127.0.0.1", 4)).toBe(false);
     expect(isPublicReadAddress("::1", 6)).toBe(false);
     expect(isPublicReadAddress("::ffff:7f00:1", 6)).toBe(false);
+    expect(isPublicReadAddress("2002:7f00:1::1", 6)).toBe(false);
   });
 });
 

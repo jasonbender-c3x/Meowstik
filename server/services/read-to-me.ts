@@ -39,10 +39,14 @@ export function isPublicReadAddress(address: string, family: number): boolean {
   }
 
   const normalized = address.toLowerCase();
-  const firstGroup = Number.parseInt(normalized.split(":")[0] || "0", 16);
+  const [first, second] = normalized.split(":");
+  const firstGroup = Number.parseInt(first || "0", 16);
+  const secondGroup = Number.parseInt(second || "0", 16);
   return (
     !normalized.startsWith("::ffff:") &&
     (firstGroup & 0xe000) === 0x2000 &&
+    firstGroup !== 0x2002 &&
+    !(firstGroup === 0x2001 && (secondGroup === 0 || secondGroup === 2)) &&
     !normalized.startsWith("2001:db8:")
   );
 }
@@ -70,14 +74,15 @@ export function validateReadUrl(value: string): URL {
 }
 
 async function resolvePublicAddress(hostname: string): Promise<PublicAddress> {
-  if (hostname.toLowerCase() === "localhost" || hostname.endsWith(".localhost")) {
+  const normalizedHostname = hostname.replace(/^\[|\]$/g, "");
+  if (normalizedHostname.toLowerCase() === "localhost" || normalizedHostname.endsWith(".localhost")) {
     throw new Error("Links to private or local network addresses are not supported.");
   }
 
-  const literalFamily = isIP(hostname);
+  const literalFamily = isIP(normalizedHostname);
   const addresses = literalFamily
-    ? [{ address: hostname, family: literalFamily }]
-    : await lookup(hostname, { all: true, verbatim: true });
+    ? [{ address: normalizedHostname, family: literalFamily }]
+    : await lookup(normalizedHostname, { all: true, verbatim: true });
 
   if (
     addresses.length === 0 ||
@@ -93,7 +98,20 @@ async function requestPublicUrl(url: URL, redirects = 0): Promise<{
   contentType: string;
 }> {
   const address = await resolvePublicAddress(url.hostname);
-  const request = url.protocol === "https:" ? httpsRequest : httpRequest;
+  const hostname = url.hostname.replace(/^\[|\]$/g, "");
+  const requestOptions: import("node:https").RequestOptions = {
+    protocol: url.protocol,
+    hostname: address.address,
+    port: url.port ? Number(url.port) : undefined,
+    path: `${url.pathname}${url.search}`,
+    method: "GET",
+    headers: {
+      Host: url.host,
+      "User-Agent": "Meowstik Read-to-Me/1.0",
+      Accept: "text/html,application/pdf,application/xml,text/xml;q=0.9,*/*;q=0.1",
+    },
+    servername: isIP(hostname) ? undefined : hostname,
+  };
 
   const response = await new Promise<{
     statusCode: number;
@@ -114,46 +132,37 @@ async function requestPublicUrl(url: URL, redirects = 0): Promise<{
       else resolve(result!);
     };
 
-    const req = request(
-      url,
-      {
-        headers: {
-          "User-Agent": "Meowstik Read-to-Me/1.0",
-          Accept: "text/html,application/pdf,application/xml,text/xml;q=0.9,*/*;q=0.1",
-        },
-        lookup: (_hostname, _options, callback) => {
-          callback(null, address.address, address.family);
-        },
-      },
-      (res) => {
-        const statusCode = res.statusCode ?? 0;
-        const contentLength = Number(res.headers["content-length"]);
-        if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
+    const handleResponse = (res: import("node:http").IncomingMessage) => {
+      const statusCode = res.statusCode ?? 0;
+      const contentLength = Number(res.headers["content-length"]);
+      if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
+        res.destroy();
+        finish(new Error("This article is too large to read."));
+        return;
+      }
+
+      res.on("data", (chunk: Buffer | string) => {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += buffer.length;
+        if (size > MAX_RESPONSE_BYTES) {
           res.destroy();
           finish(new Error("This article is too large to read."));
           return;
         }
-
-        res.on("data", (chunk: Buffer | string) => {
-          const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-          size += buffer.length;
-          if (size > MAX_RESPONSE_BYTES) {
-            res.destroy();
-            finish(new Error("This article is too large to read."));
-            return;
-          }
-          chunks.push(buffer);
+        chunks.push(buffer);
+      });
+      res.on("end", () => {
+        finish(undefined, {
+          statusCode,
+          headers: res.headers,
+          body: Buffer.concat(chunks),
         });
-        res.on("end", () => {
-          finish(undefined, {
-            statusCode,
-            headers: res.headers,
-            body: Buffer.concat(chunks),
-          });
-        });
-        res.on("error", (error) => finish(error));
-      },
-    );
+      });
+      res.on("error", (error) => finish(error));
+    };
+    const req = url.protocol === "https:"
+      ? httpsRequest(requestOptions, handleResponse)
+      : httpRequest(requestOptions, handleResponse);
 
     req.setTimeout(REQUEST_TIMEOUT_MS, () => {
       req.destroy(new Error("The article site took too long to respond."));
@@ -180,15 +189,30 @@ async function requestPublicUrl(url: URL, redirects = 0): Promise<{
 }
 
 function decodeEntities(value: string): string {
-  return value
-    .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&#(\d+);/g, (_match, number: string) => String.fromCodePoint(Number(number)))
-    .replace(/&#x([0-9a-f]+);/gi, (_match, number: string) => String.fromCodePoint(parseInt(number, 16)));
+  return value.replace(
+    /&(?:nbsp|#160|amp|quot|#39|apos|lt|gt|#\d+|#x[0-9a-f]+);/gi,
+    (entity) => {
+      const namedEntities: Record<string, string> = {
+        "&nbsp;": " ",
+        "&#160;": " ",
+        "&amp;": "&",
+        "&quot;": '"',
+        "&#39;": "'",
+        "&apos;": "'",
+        "&lt;": "<",
+        "&gt;": ">",
+      };
+      const named = namedEntities[entity.toLowerCase()];
+      if (named !== undefined) return named;
+      const numeric = entity.match(/^&#(x[0-9a-f]+|\d+);$/i)?.[1];
+      const codePoint = numeric?.[0].toLowerCase() === "x"
+        ? Number.parseInt(numeric.slice(1), 16)
+        : Number(numeric);
+      return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+        ? String.fromCodePoint(codePoint)
+        : " ";
+    },
+  );
 }
 
 export function extractArticleHtml(html: string): { title: string; text: string } {
