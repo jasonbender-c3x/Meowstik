@@ -265,11 +265,17 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
           const result = await response.json();
           if (result.error) throw new Error(result.error);
           if (typeof result.transcript !== 'string') throw new Error('Invalid transcription response.');
-          const speakerSegments = Array.isArray(result.speakerSegments) ? result.speakerSegments : [];
-          const speakers = new Set(speakerSegments.map(segment => segment?.speakerId).filter(Boolean));
+          const rawSpeakerSegments: unknown[] = Array.isArray(result.speakerSegments) ? result.speakerSegments : [];
+          const speakerSegments = rawSpeakerSegments.flatMap((segment): { speakerId: string; text: string }[] => {
+            if (!segment || typeof segment !== 'object') return [];
+            const { speakerId, text } = segment as Record<string, unknown>;
+            return typeof speakerId === 'string' && speakerId.trim() && typeof text === 'string' && text.trim()
+              ? [{ speakerId: speakerId.trim(), text: text.trim() }]
+              : [];
+          });
+          const speakers = new Set(speakerSegments.map(segment => segment.speakerId));
           const transcription = speakers.size > 1
             ? speakerSegments
-                .filter(segment => typeof segment?.speakerId === 'string' && typeof segment?.text === 'string')
                 .map(segment => `${segment.speakerId}: ${segment.text}`)
                 .join('\n')
             : result.transcript;

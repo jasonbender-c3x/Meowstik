@@ -176,9 +176,12 @@ export class SpeechService {
       const speakerSegments = parsed.segments.flatMap((segment): SpeakerSegment[] => {
         if (!segment || typeof segment !== "object") return [];
         const { speakerId, text } = segment as Record<string, unknown>;
-        if (typeof speakerId !== "string" || typeof text !== "string" || !text.trim()) return [];
-        if (!speakerIds.has(speakerId)) speakerIds.set(speakerId, `Speaker ${speakerIds.size + 1}`);
-        return [{ speakerId: speakerIds.get(speakerId)!, text: text.trim() }];
+        if (typeof speakerId !== "string" || !speakerId.trim() || typeof text !== "string" || !text.trim()) return [];
+        const normalizedSpeakerId = speakerId.trim();
+        if (!speakerIds.has(normalizedSpeakerId)) {
+          speakerIds.set(normalizedSpeakerId, `Speaker ${speakerIds.size + 1}`);
+        }
+        return [{ speakerId: speakerIds.get(normalizedSpeakerId)!, text: text.trim() }];
       });
 
       return {
