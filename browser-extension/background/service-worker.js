@@ -7,6 +7,7 @@ class BackgroundService {
     this.wsUrl = 'ws://localhost:5000/api/extension/connect';
     this.socket = null;
     this.connected = false;
+    this.voiceRequests = new Map();
     this.ready = this.loadConnection();
     this.init();
   }
@@ -115,6 +116,46 @@ class BackgroundService {
             sendResponse({ error: 'Unable to save server URL. Enter a valid WebSocket URL.' });
           }
         });
+        return true;
+      }
+      if (message.type === 'gemini_voice_synthesize' || message.type === 'gemini_voice_command') {
+        if (!sender.url?.startsWith('https://gemini.google.com/')) {
+          sendResponse({ error: 'Voice orchestration is only available on Gemini.' });
+          return;
+        }
+        const endpoint = message.type === 'gemini_voice_synthesize'
+          ? '/api/voice/synthesize'
+          : '/api/voice/command';
+        const controller = message.type === 'gemini_voice_synthesize'
+          ? new AbortController()
+          : null;
+        if (controller) this.voiceRequests.set(message.requestId, controller);
+        fetch(`http://127.0.0.1:5055${endpoint}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: message.text }),
+          signal: controller?.signal,
+        })
+          .then(async (response) => {
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Voice service request failed');
+            sendResponse(result);
+          })
+          .catch(() => sendResponse({ error: 'Start the local Galatea voice service and try again.' }))
+          .finally(() => {
+            if (controller && this.voiceRequests.get(message.requestId) === controller) {
+              this.voiceRequests.delete(message.requestId);
+            }
+          });
+        return true;
+      }
+      if (message.type === 'gemini_voice_cancel') {
+        if (!sender.url?.startsWith('https://gemini.google.com/')) {
+          sendResponse({ error: 'Voice orchestration is only available on Gemini.' });
+          return;
+        }
+        this.voiceRequests.get(message.requestId)?.abort();
+        sendResponse({ cancelled: true });
         return true;
       }
     });
