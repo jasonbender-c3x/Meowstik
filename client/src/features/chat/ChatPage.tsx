@@ -18,6 +18,13 @@ import { useChat } from "./useChat";
 import { ChatSession } from "./ChatSession";
 import { ChatMessageList } from "./ChatMessageList";
 import { ChatWelcomeScreen } from "./ChatWelcomeScreen";
+import {
+  ReadToMePanel,
+  dispatchReadingControl,
+  dispatchReadingText,
+  dispatchReadingUrl,
+} from "./ReadToMePanel";
+import { extractUrls, parseReadingControl } from "./readToMe";
 
 export default function ChatPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -64,6 +71,48 @@ export default function ChatPage() {
     setIsWorkbenchOpen,
     setWorkbenchTab,
   });
+
+  const sendChatMessage = async (
+    content: string,
+    attachments: Parameters<typeof handleSendMessage>[1] = [],
+  ) => {
+    const control = parseReadingControl(content);
+    if (control) {
+      dispatchReadingControl(control);
+      return;
+    }
+
+    const urls = extractUrls(content);
+    if (
+      urls.length === 0 &&
+      /^\s*(?:please\s+)?read\s+(?:this\s+)?(?:to me|aloud)\b/i.test(content)
+    ) {
+      const pastedText = content.replace(
+        /^\s*(?:please\s+)?read\s+(?:this\s+)?(?:to me|aloud)\b\s*[:,.-]?\s*/i,
+        "",
+      ).trim();
+      if (pastedText) {
+        dispatchReadingText(pastedText);
+        return;
+      }
+    }
+
+    const asksForExplanation = /what does that mean|what did that mean|explain that/i.test(content);
+    if (asksForExplanation) dispatchReadingControl("pause");
+    try {
+      await handleSendMessage(content, attachments);
+    } finally {
+      if (urls.length) urls.forEach(dispatchReadingUrl);
+      if (asksForExplanation) dispatchReadingControl("resume");
+    }
+  };
+
+  const requestArticleSummary = (title: string, text: string) => {
+    return handleSendMessage(
+      `Summarize this article and give me its key takeaways. Title: ${title}\n\nArticle text:\n${text}`,
+      [],
+    );
+  };
 
   // Close sidebar on mobile after creating a new chat
   const wrappedNewChat = async () => {
@@ -274,7 +323,7 @@ export default function ChatPage() {
                 {messages.length === 0 ? (
                   <ChatWelcomeScreen
                     displayName={displayName}
-                    onSendMessage={handleSendMessage}
+                    onSendMessage={sendChatMessage}
                   />
                 ) : (
                   <ChatMessageList
@@ -289,8 +338,9 @@ export default function ChatPage() {
               </div>
 
               <div className="w-full bg-gradient-to-t from-background via-background to-transparent pt-4 pb-2 px-4 z-20">
+                <ReadToMePanel onSummarize={requestArticleSummary} />
                 <ChatInputArea
-                  onSend={handleSendMessage}
+                  onSend={sendChatMessage}
                   isLoading={isLoading}
                   promptHistory={messages
                     .filter((m) => m.role === "user")
