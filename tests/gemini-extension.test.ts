@@ -120,6 +120,7 @@ describe("Gemini hands-free extension", () => {
     p.input.textContent = "";
     p.start.click();
     p.start.click();
+    expect(p.doc.querySelector('[role="status"]')?.textContent).toContain("Stop Gemini’s microphone");
     p.input.textContent = "Cancelled";
     vi.advanceTimersByTime(2000);
     expect(p.submitted).not.toHaveBeenCalled();

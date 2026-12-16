@@ -73,7 +73,7 @@
   button.addEventListener('click', (event) => {
     if (!event.isTrusted) return;
     if (timer) {
-      finish('Cancelled.');
+      finish('Automation cancelled. Stop Gemini’s microphone if it is still recording.');
       return;
     }
     if (speaking) {
@@ -107,7 +107,7 @@
     microphone.click();
     timer = setInterval(() => {
       if (Date.now() - started > 180000) {
-        finish('Timed out; no further action was taken.');
+        finish('Timed out; no further action was taken. Stop Gemini’s microphone if it is still recording.');
         return;
       }
       const queries = count(selectors.query);

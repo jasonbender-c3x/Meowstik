@@ -48,7 +48,8 @@ and finish dictation using Gemini's microphone control. The extension sends the
 dictated request once and reads the completed response using Meowstik's speech
 service. Select **@desktop commander** before starting only when the request
 needs local computer interaction. Cancel stops the pending automation; it cannot
-undo a submission already made.
+undo a submission already made or stop Gemini's microphone. Stop the microphone
+in Gemini if it is still recording after cancellation or timeout.
 
 The extension does not send extra prompts or bypass Gemini authentication,
 provider limits, or safeguards. Gemini Canvas uploads and iterative edits remain
