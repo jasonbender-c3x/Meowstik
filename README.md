@@ -108,7 +108,7 @@ Since there are many moving parts, the standard dev loop focuses on the Core:
     *   *Desktop Agent*: `cd desktop-agent && npm start`
     *   *Extension*: Load `browser-extension/` directory as an unpacked extension in Chrome.
 
-Chat voice input records audio until the microphone button is pressed again, then sends it to the server for Gemini transcription. Set `GEMINI_API_KEY` on the server and allow microphone access in a browser that supports `MediaRecorder`. Audio is sent to Google for processing; transcription errors are shown in the chat interface.
+Chat voice input records audio until the microphone button is pressed again, then sends it to the server for Gemini transcription with speaker diarization. Multi-speaker recordings are inserted with anonymous, consistent labels such as `Speaker 1` and `Speaker 2`; the service does not identify real people. Set `GEMINI_API_KEY` on the server and allow microphone access in a browser that supports `MediaRecorder`. Audio is sent to Google for processing; transcription errors are shown in the chat interface.
 
 ---
 

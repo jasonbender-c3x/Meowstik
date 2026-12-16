@@ -54,7 +54,14 @@ describe("chat voice input", () => {
   });
 
   it("records and inserts the cloud transcript after stopping", async () => {
-    apiRequest.mockResolvedValue({ json: async () => ({ transcript: "Hello world.", source: "gemini" }) });
+    apiRequest.mockResolvedValue({ json: async () => ({
+      transcript: "Hello there. Hi!",
+      speakerSegments: [
+        { speakerId: "Speaker 1", text: "Hello there." },
+        { speakerId: "Speaker 2", text: "Hi!" },
+      ],
+      source: "gemini",
+    }) });
     await act(async () => { voice.startListening(); });
     expect(voice.isListening).toBe(true);
     await act(async () => {
@@ -64,7 +71,7 @@ describe("chat voice input", () => {
     expect(apiRequest).toHaveBeenCalledWith("POST", "/api/speech/transcribe", {
       audioBase64: "YXVkaW8=", mimeType: "audio/webm", language: "en-US",
     });
-    expect(voice.transcript).toBe("Hello world.");
+    expect(voice.transcript).toBe("Speaker 1: Hello there.\nSpeaker 2: Hi!");
     expect(voice.isListening).toBe(false);
     expect(stopTrack).toHaveBeenCalled();
   });

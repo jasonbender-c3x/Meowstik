@@ -18,22 +18,55 @@ describe("cloud speech transcription", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it("sends recorded audio and language to Gemini", async () => {
-    generateContent.mockResolvedValue({ text: "  Hello world.  " });
+    generateContent.mockResolvedValue({
+      text: JSON.stringify({ segments: [{ speakerId: "Speaker A", text: " Hello world. " }] }),
+    });
     const result = await new SpeechService().transcribe({
       audioBase64: "YXVkaW8=",
       mimeType: "audio/mp4",
       language: "en-US",
     });
 
-    expect(result).toEqual({ transcript: "Hello world.", source: "gemini" });
+    expect(result).toEqual({
+      transcript: "Hello world.",
+      speakerSegments: [{ speakerId: "Speaker 1", text: "Hello world." }],
+      source: "gemini",
+    });
     expect(generateContent).toHaveBeenCalledWith(expect.objectContaining({
+      config: { responseMimeType: "application/json" },
       contents: [expect.objectContaining({
         parts: [
-          expect.objectContaining({ text: expect.stringContaining("en-US") }),
+          expect.objectContaining({
+            text: expect.stringContaining("diarize every speaker turn"),
+          }),
           { inlineData: { mimeType: "audio/mp4", data: "YXVkaW8=" } },
         ],
       })],
     }));
+  });
+
+  it("preserves turn order and consistently normalizes speaker labels", async () => {
+    generateContent.mockResolvedValue({
+      text: JSON.stringify({
+        segments: [
+          { speakerId: "voice-a", text: "Hi." },
+          { speakerId: "voice-b", text: "Hello." },
+          { speakerId: "voice-a", text: "How are you?" },
+          { speakerId: "", text: "invalid" },
+        ],
+      }),
+    });
+    const result = await new SpeechService().transcribe({
+      audioBase64: "YXVkaW8=",
+      mimeType: "audio/webm",
+    });
+
+    expect(result.transcript).toBe("Hi. Hello. How are you?");
+    expect(result.speakerSegments).toEqual([
+      { speakerId: "Speaker 1", text: "Hi." },
+      { speakerId: "Speaker 2", text: "Hello." },
+      { speakerId: "Speaker 1", text: "How are you?" },
+    ]);
   });
 
   it("rejects unsupported and oversized audio without calling Gemini", async () => {

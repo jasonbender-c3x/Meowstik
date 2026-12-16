@@ -47,11 +47,17 @@ export interface TranscriptionRequest {
   language?: string;
 }
 
+export interface SpeakerSegment {
+  speakerId: string;
+  text: string;
+}
+
 /**
  * Speech transcription response
  */
 export interface TranscriptionResponse {
   transcript: string;
+  speakerSegments?: SpeakerSegment[];
   confidence?: number;
   source: "gemini" | "fallback";
   error?: string;
@@ -138,9 +144,9 @@ export class SpeechService {
     }
 
     try {
-      const prompt = request.language 
-        ? `Transcribe this audio exactly as spoken. The language is ${request.language}. Output only the transcribed text, nothing else.`
-        : `Transcribe this audio exactly as spoken. Output only the transcribed text, nothing else.`;
+      const prompt = `Transcribe this audio exactly as spoken and diarize every speaker turn. Assign consistent anonymous labels ("Speaker 1", "Speaker 2", etc.) based only on distinct voices; do not guess names or other identities. Keep consecutive turns separate when the speaker changes, and do not invent speech. ${
+        request.language ? `The language is ${request.language}. ` : ""
+      }Return only valid JSON in this format: {"segments":[{"speakerId":"Speaker 1","text":"spoken words"}]}.`;
 
       const response = await this.genAI.models.generateContent({
         model: "gemini-3-flash-preview",
@@ -155,13 +161,29 @@ export class SpeechService {
               }
             }
           ]
-        }]
+        }],
+        config: {
+          responseMimeType: "application/json",
+        }
       });
 
-      const text = response.text || "";
-      
+      const parsed = JSON.parse(response.text || "{}") as { segments?: unknown };
+      if (!Array.isArray(parsed.segments)) {
+        throw new Error("Invalid speaker segment response");
+      }
+
+      const speakerIds = new Map<string, string>();
+      const speakerSegments = parsed.segments.flatMap((segment): SpeakerSegment[] => {
+        if (!segment || typeof segment !== "object") return [];
+        const { speakerId, text } = segment as Record<string, unknown>;
+        if (typeof speakerId !== "string" || typeof text !== "string" || !text.trim()) return [];
+        if (!speakerIds.has(speakerId)) speakerIds.set(speakerId, `Speaker ${speakerIds.size + 1}`);
+        return [{ speakerId: speakerIds.get(speakerId)!, text: text.trim() }];
+      });
+
       return {
-        transcript: text.trim(),
+        transcript: speakerSegments.map(segment => segment.text).join(" "),
+        speakerSegments,
         source: "gemini"
       };
     } catch (error: any) {

@@ -265,7 +265,15 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
           const result = await response.json();
           if (result.error) throw new Error(result.error);
           if (typeof result.transcript !== 'string') throw new Error('Invalid transcription response.');
-          if (mountedRef.current) setTranscript(prev => prev + result.transcript);
+          const speakerSegments = Array.isArray(result.speakerSegments) ? result.speakerSegments : [];
+          const speakers = new Set(speakerSegments.map(segment => segment?.speakerId).filter(Boolean));
+          const transcription = speakers.size > 1
+            ? speakerSegments
+                .filter(segment => typeof segment?.speakerId === 'string' && typeof segment?.text === 'string')
+                .map(segment => `${segment.speakerId}: ${segment.text}`)
+                .join('\n')
+            : result.transcript;
+          if (mountedRef.current) setTranscript(prev => prev + transcription);
         } catch (e) {
           if (mountedRef.current) setError(e instanceof Error ? e.message : 'Transcription failed.');
         } finally {
