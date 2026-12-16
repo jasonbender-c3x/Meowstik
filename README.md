@@ -113,12 +113,13 @@ Since there are many moving parts, the standard dev loop focuses on the Core:
 ## 📚 Documentation Index
 
 *   **Documentation Index**: [docs/README.md](docs/README.md)
-*   **Architecture**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-*   **Desktop Hardware**: [docs/hp_mood_lighting.md](docs/hp_mood_lighting.md)
-*   **Desktop App & Computer Use**: [docs/DESKTOP_APP.md](docs/DESKTOP_APP.md)
-*   **GitHub Copilot MCP Setup**: [docs/copilot/GITHUB_MCP_SETUP.md](docs/copilot/GITHUB_MCP_SETUP.md)
-*   **Search Architecture**: [docs/SEARCH_API.md](docs/SEARCH_API.md) (Gemini Grounding)
-*   **VS Code Integration**: [docs/VSCODE_INTEGRATION.md](docs/VSCODE_INTEGRATION.md)
+*   **Quick Start**: [docs/00-QUICK-START.md](docs/00-QUICK-START.md)
+*   **Architecture**: [docs/01-ARCHITECTURE.md](docs/01-ARCHITECTURE.md)
+*   **Tools and MCP**: [docs/02-MCP-AND-TOOL-PROTOCOL.md](docs/02-MCP-AND-TOOL-PROTOCOL.md)
+*   **Client and Browser Extension**: [docs/03-CLIENT-AND-EXTENSION.md](docs/03-CLIENT-AND-EXTENSION.md)
+*   **Setup and Operations**: [docs/04-SETUP-AND-OPERATIONS.md](docs/04-SETUP-AND-OPERATIONS.md)
+*   **Security and Auth**: [docs/05-SECURITY-AND-AUTH.md](docs/05-SECURITY-AND-AUTH.md)
+*   **Legacy docs (archived)**: [docs/archive/docs-legacy-archive-2026-12-15.zip](docs/archive/docs-legacy-archive-2026-12-15.zip)
 
 ---
 
@@ -126,7 +127,7 @@ Since there are many moving parts, the standard dev loop focuses on the Core:
 
 Meowstik includes a powerful pipeline to "read itself" and generate a complete knowledge base for AI training. This allows you to create a "Baby Meowstik" instance in Google NotebookLM that understands the entire project history, code, and documentation.
 
-See the historical [NotebookLM Ingestion Guide](docs/historical/NOTEBOOKLM_INGESTION.md) for background.
+The NotebookLM ingestion notes are in the legacy archive (`docs/archive/docs-legacy-archive-2026-12-15.zip`).
 
 ```bash
 # Generate comprehensive context files for LLM ingestion

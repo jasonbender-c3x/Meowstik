@@ -1,59 +1,51 @@
 # Meowstik Documentation
 
-> **Current implementation guide — verified against the repository on 2026-12-15.**
+This is the current documentation suite for Meowstik. It was written from the
+source tree (`server/`, `client/`, `shared/`, `browser-extension/`, `prompts/`,
+`migrations/`, and `meow.sh`) and describes what the code does today. Where a
+feature is partial, stubbed, or not wired, the page says so.
 
-Meowstik is a Node.js/TypeScript assistant application. Its Express server serves the
-React client, calls Gemini for chat and function calling, dispatches tools, and stores
-application data in SQLite. Capabilities and integrations vary by implementation;
-see the code-linked references below rather than treating proposals as shipped behavior.
-
-## Documentation Index
+## Documentation index
 
 | Document | What it covers |
-|----------|---------------|
-| [QUICK_START.md](./QUICK_START.md) | Local setup |
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | Implemented request flow, JIT endpoints, and feedback handling |
-| [FEATURES.md](./FEATURES.md) | Feature inventory and implementation status |
-| [TOOLS.md](./TOOLS.md) | Gemini tool declarations and usage |
-| [SUMMARIZATION_ENGINE.md](./SUMMARIZATION_ENGINE.md) | Available conversation and feedback summarization functions |
-| [AGENTS.md](./AGENTS.md) | Desktop collaboration and browser extension notes |
-| [INTEGRATIONS.md](./INTEGRATIONS.md) | External service integrations |
-| [TTS.md](./TTS.md) | Text-to-speech notes |
-| [Personality curation](../prompts/README.md#curating-a-personality-pack-from-social-media) | Consent-based personality reference preparation |
-| [Copilot instructions](./copilot/index.md) | Repository-specific coding guidance |
+|----------|----------------|
+| [00-QUICK-START.md](./00-QUICK-START.md) | Run Meowstik locally in about five minutes |
+| [01-ARCHITECTURE.md](./01-ARCHITECTURE.md) | Server startup, HTTP route groups, SQLite/Drizzle data layer, WebSocket channels, chat, Gemini Live, and TTS pipelines |
+| [02-MCP-AND-TOOL-PROTOCOL.md](./02-MCP-AND-TOOL-PROTOCOL.md) | Gemini function declarations, tool dispatch, JIT tool endpoints, the stdio MCP client, and the extension request protocol |
+| [03-CLIENT-AND-EXTENSION.md](./03-CLIENT-AND-EXTENSION.md) | React routes and pages, voice and barge-in behaviour, the worker dashboard, and the Chrome browser extension |
+| [04-SETUP-AND-OPERATIONS.md](./04-SETUP-AND-OPERATIONS.md) | Environment variables, `meow.sh` and Chrome remote debugging on port 9222, npm scripts, tests, and deployment status |
+| [05-SECURITY-AND-AUTH.md](./05-SECURITY-AND-AUTH.md) | Google OAuth, sessions, the development auth bypass, socket and webhook authentication, command boundaries, and secret hygiene |
 
-Start with the quick start for setup. Older proposals, implementation notes, and
-superseded setup guides are retained under [archive/](./archive/),
-[archive/legacy/](./archive/legacy/), and [historical/](./historical/); they are
-not descriptions of the current runtime.
+## Archive
 
-## Current system at a glance
+Documentation written before 2026-12-15 has been removed from this directory and
+packaged as a single archive:
 
-```text
-React client ── REST / SSE ──> Express server ──> Gemini
-                                    │                │
-                                    │                └─ function calls
-                                    ├─ tool dispatcher
-                                    ├─ SQLite (better-sqlite3 + Drizzle)
-                                    ├─ feedback API
-                                    └─ separate JIT tool-context API
-```
+- [archive/docs-legacy-archive-2026-12-15.zip](./archive/docs-legacy-archive-2026-12-15.zip)
 
-The chat path uses Gemini function declarations from `server/gemini-tools.ts`
-and executes calls through `server/services/tool-dispatcher.ts`. The JIT protocol
-is exposed through `/api/jit/*`; it currently does not select tools in the normal
-chat request path. Feedback is accepted and stored through `/api/feedback`.
-There is no active automatic feedback-to-GitHub-PR or source self-modification
-pipeline in the current server.
+Extract it with `unzip docs/archive/docs-legacy-archive-2026-12-15.zip -d /tmp/meow-docs`
+to read the legacy pages. They include proposals, historical summaries, and setup
+notes for earlier versions. They do not describe the current runtime.
 
-## Runtime stack
+## Repository map
 
-| Layer | Implementation |
-|-------|----------------|
-| Backend | Node.js (>=20), Express 4, TypeScript |
-| AI | Google Gemini through `@google/genai` |
-| Database | SQLite through `better-sqlite3` and Drizzle ORM |
-| Frontend | React 19, Vite, Tailwind CSS |
-| Chat streaming | Server-Sent Events (SSE) |
+| Path | Purpose |
+|------|---------|
+| `server/` | Express server, WebSocket servers, tool dispatcher, integrations (Gemini, Google, Twilio, TTS) |
+| `client/` | React 19 + Vite single-page application served by the Express server |
+| `shared/` | Drizzle schema shared by server code |
+| `migrations/` | SQL migration output generated by drizzle-kit |
+| `browser-extension/` | Chrome Manifest V3 extension that bridges tabs to the server |
+| `prompts/` | System prompt sources (core directives, tool list, personality, verbosity) |
+| `servers/puppeteer-mcp/` | Stdio MCP server used by the server-side MCP client |
+| `desktop-app/`, `vscode-extension/` | Separate Electron and VS Code projects |
+| `scripts/` | Maintenance and data utilities run with `tsx` or `bash` |
+| `meow.sh`, `start.sh`, `meow-test.sh` | Local launch scripts (Linux-oriented) |
+| `tests/` | Vitest suite (the only directory Vitest includes) |
 
-For code-level detail and the verified data flow, see [Architecture](./ARCHITECTURE.md).
+## Conventions
+
+- Paths in these documents are relative to the repository root unless they start with `/`, which denotes an HTTP route.
+- File references use `path:line` where a specific line matters.
+- Environment variable names are listed in [04-SETUP-AND-OPERATIONS.md](./04-SETUP-AND-OPERATIONS.md). Secret values never belong in documentation.
+- Local links in this index and in the root `README.md` are checked by `tests/repository-index.test.ts`. Run `npm test` after editing them.
