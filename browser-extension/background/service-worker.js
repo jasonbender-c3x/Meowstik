@@ -117,7 +117,53 @@ class BackgroundService {
         });
         return true;
       }
+      if (message.type === 'gemini_speech') {
+        if (sender.frameId !== 0 || !sender.url || new URL(sender.url).origin !== 'https://gemini.google.com') {
+          sendResponse({ error: 'Invalid Gemini tab.' });
+          return;
+        }
+        this.ready.then(() => this.generateGeminiSpeech(message.text))
+          .then(sendResponse)
+          .catch(() => sendResponse({ error: 'Meowstik speech generation failed. Check your server and sign-in.' }));
+        return true;
+      }
     });
+  }
+
+  async generateGeminiSpeech(text) {
+    if (typeof text !== 'string' || !text.trim() || text.length > 20000) {
+      throw new Error('Invalid speech text');
+    }
+    const url = new URL(this.wsUrl);
+    url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
+    url.pathname = '/api/tts/generate';
+    url.search = '';
+    const chunks = [];
+    let chunk = '';
+    for (const word of text.match(/\S+\s*/gu) || []) {
+      if (new TextEncoder().encode(word).length > 3000) throw new Error('Speech word too long');
+      if (new TextEncoder().encode(chunk + word).length > 3000) {
+        chunks.push(chunk);
+        chunk = '';
+      }
+      chunk += word;
+    }
+    if (chunk) chunks.push(chunk);
+    const audio = [];
+    for (const part of chunks) {
+      const response = await fetch(url.toString(), {
+        method: 'POST',
+        credentials: 'include',
+        redirect: 'error',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: part })
+      });
+      if (!response.ok) throw new Error('Speech request failed');
+      const result = await response.json();
+      if (!result.audioBase64 || result.mimeType !== 'audio/mpeg') throw new Error('Invalid speech response');
+      audio.push(result.audioBase64);
+    }
+    return { audio };
   }
 
   setupCommandListeners() {
