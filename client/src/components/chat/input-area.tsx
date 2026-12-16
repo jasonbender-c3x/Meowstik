@@ -278,6 +278,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    */
   const { 
     isListening, 
+    isTranscribing,
     transcript, 
     interimTranscript,
     isSupported: isVoiceSupported, 
@@ -285,7 +286,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
     stopListening,
     resetTranscript,
     error: voiceError 
-  } = useVoice({ continuous: true, interimResults: true });
+  } = useVoice();
 
   /**
    * Toast notifications
@@ -768,9 +769,6 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
     
     if (isListening) {
       stopListening();
-      cursorPositionRef.current = null;
-      // Reset transcript tracker for next session
-      lastTranscriptLengthRef.current = 0;
     } else {
       // Clear any stale transcript from previous session
       resetTranscript();
@@ -990,6 +988,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
                 variant={isListening ? "secondary" : "ghost"}
                 size="icon"
                 onClick={handleMicClick}
+                disabled={isTranscribing}
                 className={cn(
                   "h-10 w-10 rounded-full transition-all duration-300",
                   isListening 
@@ -997,7 +996,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
                     : "text-muted-foreground hover:text-primary hover:bg-primary/10"
                 )}
                 data-testid="button-voice-input"
-                title={isListening ? "Stop listening" : "Voice input"}
+                title={isTranscribing ? "Transcribing audio" : isListening ? "Stop listening" : "Voice input"}
               >
                 {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
               </Button>

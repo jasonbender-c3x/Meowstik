@@ -1,5 +1,6 @@
 
 import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
 import { asyncHandler, badRequest } from "./middleware";
 
 const router = Router();
@@ -14,11 +15,14 @@ router.get(
 
 router.post(
   "/transcribe",
+  rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false }),
   asyncHandler(async (req, res) => {
     const { speechService } = await import("../services/speech");
     const { audioBase64, mimeType, language } = req.body;
-    if (!audioBase64 || !mimeType) {
-      throw badRequest("audioBase64 and mimeType are required");
+    if (typeof audioBase64 !== "string" || !audioBase64 ||
+        typeof mimeType !== "string" || !mimeType ||
+        (language !== undefined && (typeof language !== "string" || !/^[a-zA-Z0-9-]{1,35}$/.test(language)))) {
+      throw badRequest("Valid audioBase64, mimeType, and optional language are required");
     }
     const result = await speechService.transcribe({
       audioBase64,

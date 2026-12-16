@@ -4,9 +4,7 @@
  * MEOWSTIC CHAT - SPEECH SERVICE
  * =============================================================================
  * 
- * Provides speech-to-text transcription using multiple backends:
- * 1. Primary: Google Gemini audio transcription (backend)
- * 2. Fallback: Browser Web Speech API (frontend, handled by client)
+ * Provides speech-to-text transcription using Google Gemini.
  * 
  * The service accepts audio data (base64 encoded) and returns transcribed text.
  * It uses the Gemini model's audio understanding capabilities for transcription.
@@ -15,10 +13,10 @@
  * ┌─────────────────────────────────────────────────────────────────────────┐
  * │                              CLIENT                                      │
  * │  ┌───────────────────┐    ┌────────────────────────────────────────────┐│
- * │  │ Record Audio      │───►│ Web Speech API (Primary - Real-time)       ││
- * │  └───────────────────┘    └────────────────────────────────────────────┘│
+ * │  │ Record Audio      │                                                   │
+ * │  └───────────────────┘                                                   │
  * │          │                                                               │
- * │          ▼ (if Web Speech fails or for file upload)                     │
+ * │          ▼                                                               │
  * │  ┌───────────────────────────────────────────────────────────────────┐  │
  * │  │ Send audio blob to backend                                        │  │
  * │  └───────────────────────────────────────────────────────────────────┘  │
@@ -49,11 +47,17 @@ export interface TranscriptionRequest {
   language?: string;
 }
 
+export interface SpeakerSegment {
+  speakerId: string;
+  text: string;
+}
+
 /**
  * Speech transcription response
  */
 export interface TranscriptionResponse {
   transcript: string;
+  speakerSegments?: SpeakerSegment[];
   confidence?: number;
   source: "gemini" | "fallback";
   error?: string;
@@ -83,7 +87,7 @@ export class SpeechService {
       this.genAI = new GoogleGenAI({ apiKey });
       this.isAvailable = true;
     } else {
-      console.warn("[SpeechService] GEMINI_API_KEY not found - transcription will rely on frontend");
+      console.warn("[SpeechService] GEMINI_API_KEY not found - transcription unavailable");
     }
   }
 
@@ -107,8 +111,8 @@ export class SpeechService {
       return `Audio file too large: ${(audioSize / 1024 / 1024).toFixed(2)}MB exceeds ${MAX_AUDIO_SIZE_BYTES / 1024 / 1024}MB limit`;
     }
 
-    const supportedMimeTypes = ["audio/webm", "audio/mp3", "audio/wav", "audio/ogg", "audio/mpeg"];
-    if (!supportedMimeTypes.some(t => mimeType.startsWith(t.split("/")[0]))) {
+    const supportedMimeTypes = ["audio/webm", "audio/mp3", "audio/mp4", "audio/wav", "audio/ogg", "audio/mpeg", "audio/aac", "audio/flac"];
+    if (!supportedMimeTypes.includes(mimeType)) {
       return `Unsupported audio format: ${mimeType}`;
     }
 
@@ -126,7 +130,7 @@ export class SpeechService {
       return {
         transcript: "",
         source: "fallback",
-        error: "Backend transcription not available - use browser Web Speech API"
+        error: "Cloud transcription unavailable: GEMINI_API_KEY is not configured"
       };
     }
 
@@ -140,9 +144,9 @@ export class SpeechService {
     }
 
     try {
-      const prompt = request.language 
-        ? `Transcribe this audio exactly as spoken. The language is ${request.language}. Output only the transcribed text, nothing else.`
-        : `Transcribe this audio exactly as spoken. Output only the transcribed text, nothing else.`;
+      const prompt = `Transcribe this audio exactly as spoken and diarize every speaker turn. Assign consistent anonymous labels ("Speaker 1", "Speaker 2", etc.) based only on distinct voices; do not guess names or other identities. Keep consecutive turns separate when the speaker changes, and do not invent speech. ${
+        request.language ? `The language is ${request.language}. ` : ""
+      }Return only valid JSON in this format: {"segments":[{"speakerId":"Speaker 1","text":"spoken words"}]}.`;
 
       const response = await this.genAI.models.generateContent({
         model: "gemini-3-flash-preview",
@@ -157,22 +161,40 @@ export class SpeechService {
               }
             }
           ]
-        }]
+        }],
+        config: {
+          responseMimeType: "application/json",
+        }
       });
 
-      const text = response.text || "";
-      
+      const parsed = JSON.parse(response.text || "{}") as { segments?: unknown };
+      if (!Array.isArray(parsed.segments)) {
+        throw new Error("Invalid speaker segment response");
+      }
+
+      const speakerIds = new Map<string, string>();
+      const speakerSegments = parsed.segments.flatMap((segment): SpeakerSegment[] => {
+        if (!segment || typeof segment !== "object") return [];
+        const { speakerId, text } = segment as Record<string, unknown>;
+        if (typeof speakerId !== "string" || !speakerId.trim() || typeof text !== "string" || !text.trim()) return [];
+        const normalizedSpeakerId = speakerId.trim();
+        if (!speakerIds.has(normalizedSpeakerId)) {
+          speakerIds.set(normalizedSpeakerId, `Speaker ${speakerIds.size + 1}`);
+        }
+        return [{ speakerId: speakerIds.get(normalizedSpeakerId)!, text: text.trim() }];
+      });
+
       return {
-        transcript: text.trim(),
-        source: "gemini",
-        confidence: 0.95
+        transcript: speakerSegments.map(segment => segment.text).join(" "),
+        speakerSegments,
+        source: "gemini"
       };
     } catch (error: any) {
       console.error("[SpeechService] Transcription error:", error.message);
       return {
         transcript: "",
         source: "fallback",
-        error: error.message || "Transcription failed"
+        error: "Cloud transcription failed. Please try again."
       };
     }
   }

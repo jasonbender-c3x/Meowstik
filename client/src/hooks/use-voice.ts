@@ -4,19 +4,16 @@
  * ║                     USE-VOICE.TS - VOICE I/O HOOK                             ║
  * ║                                                                               ║
  * ║  A comprehensive React hook for voice input (speech-to-text) and             ║
- * ║  voice output (text-to-speech) using the Web Speech API.                     ║
+ * ║  voice output (text-to-speech).                                              ║
  * ║                                                                               ║
  * ║  Features:                                                                    ║
  * ║    - Speech Recognition (STT): Convert spoken words to text                  ║
  * ║    - Speech Synthesis (TTS): Convert text to spoken audio                    ║
- * ║    - Real-time interim results during recognition                            ║
+ * ║    - Cloud transcription after recording                                    ║
  * ║    - Configurable voice, rate, pitch, and volume                             ║
  * ║    - Browser compatibility detection                                          ║
  * ║                                                                               ║
- * ║  Browser Support:                                                             ║
- * ║    ✓ Chrome, Edge (best support)                                             ║
- * ║    △ Firefox, Safari (partial support)                                        ║
- * ║    ✗ Some mobile browsers                                                     ║
+ * ║  Browser Support: MediaRecorder and microphone access                       ║
  * ╚══════════════════════════════════════════════════════════════════════════════╝
  */
 
@@ -32,6 +29,7 @@
  * - useEffect: Setup/cleanup speech recognition
  */
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { apiRequest } from '@/lib/queryClient';
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -41,13 +39,9 @@ import { useState, useCallback, useRef, useEffect } from 'react';
  * Configuration options for voice recognition
  * 
  * @property {string} [lang='en-US'] - Recognition language (BCP 47 format)
- * @property {boolean} [continuous=false] - Keep listening after results
- * @property {boolean} [interimResults=true] - Show results before finalized
  */
 interface VoiceOptions {
   lang?: string;
-  continuous?: boolean;
-  interimResults?: boolean;
 }
 
 /**
@@ -57,6 +51,7 @@ interface VoiceOptions {
 interface UseVoiceReturn {
   /** Whether speech recognition is currently active */
   isListening: boolean;
+  isTranscribing: boolean;
   
   /** Final transcribed text (accumulated) */
   transcript: string;
@@ -64,7 +59,7 @@ interface UseVoiceReturn {
   /** Current interim (non-final) transcription */
   interimTranscript: string;
   
-  /** Whether Web Speech API is available */
+  /** Whether audio recording is available */
   isSupported: boolean;
   
   /** Start speech recognition (optionally append to existing transcript) */
@@ -118,9 +113,7 @@ interface SpeakOptions {
  * 
  * Speech Recognition Flow:
  * ┌─────────────────────────────────────────────────────────────────┐
- * │  User speaks → SpeechRecognition API → onresult event          │
- * │                      ↓                                          │
- * │  interimTranscript (real-time) → transcript (final)            │
+ * │  User speaks → recording → cloud transcription → transcript    │
  * └─────────────────────────────────────────────────────────────────┘
  * 
  * Speech Synthesis Flow:
@@ -148,7 +141,7 @@ interface SpeakOptions {
  */
 export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   // Destructure options with defaults
-  const { lang = 'en-US', continuous = false, interimResults = true } = options;
+  const { lang = 'en-US' } = options;
   
   // ===========================================================================
   // STATE
@@ -156,6 +149,7 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   
   /** Whether speech recognition is active */
   const [isListening, setIsListening] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   
   /** Accumulated final transcript */
   const [transcript, setTranscript] = useState('');
@@ -173,8 +167,11 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   // REFS
   // ===========================================================================
   
-  /** Reference to SpeechRecognition instance */
-  const recognitionRef = useRef<any>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const activeRef = useRef(false);
+  const mountedRef = useRef(true);
+  const sessionRef = useRef(0);
   
   /** Reference to SpeechSynthesisUtterance instance */
   const synthesisRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -184,110 +181,26 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   // ===========================================================================
   
   /**
-   * Check if Web Speech API is available
-   * Supports both standard and webkit-prefixed versions
+   * Check if microphone recording is available
    */
-  const isSupported = typeof window !== 'undefined' && 
-    ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+  const isSupported = typeof navigator !== 'undefined' &&
+    !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
 
   // ===========================================================================
   // SPEECH RECOGNITION SETUP
   // ===========================================================================
   
-  /**
-   * Effect: Initialize SpeechRecognition instance
-   * Sets up event handlers and configures recognition settings
-   */
   useEffect(() => {
-    // Skip if not supported
-    if (!isSupported) return;
-
-    // Get the SpeechRecognition constructor (with webkit fallback)
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const recognition = new SpeechRecognition();
-    
-    // Configure recognition settings
-    recognition.lang = lang;                    // Language for recognition
-    recognition.continuous = continuous;        // Keep listening after results
-    recognition.interimResults = interimResults; // Show partial results
-
-    /**
-     * Handle recognition start
-     * Called when the service has started capturing audio
-     */
-    recognition.onstart = () => {
-      setIsListening(true);
-      setError(null);
-    };
-
-    /**
-     * Handle recognition end
-     * Called when the service has disconnected
-     */
-    recognition.onend = () => {
-      setIsListening(false);
-    };
-
-    /**
-     * Handle recognition errors
-     * @param {SpeechRecognitionErrorEvent} event - Error event
-     */
-    recognition.onerror = (event: any) => {
-      const friendlyMessages: Record<string, string> = {
-        'not-allowed': 'Microphone access denied. Please allow microphone access in your browser settings.',
-        'no-speech': 'No speech detected. Please speak into your microphone.',
-        'audio-capture': 'No microphone found. Please connect a microphone.',
-        'network': 'Network error. Please check your connection.',
-        'aborted': 'Speech recognition was aborted.',
-        'service-not-allowed': 'Speech recognition service is not available in this browser.',
-      };
-      // Timeouts surface as 'network'/'no-speech'/'aborted'; shut the mic off quietly
-      if (['network', 'no-speech', 'aborted'].includes(event.error)) {
-        setIsListening(false);
-        return;
-      }
-      setError(friendlyMessages[event.error] || `Speech recognition error: ${event.error}`);
-      setIsListening(false);
-    };
-
-    /**
-     * Handle recognition results
-     * Called when the service returns a result
-     * @param {SpeechRecognitionEvent} event - Result event
-     */
-    recognition.onresult = (event: any) => {
-      let finalTranscript = '';
-      let interim = '';
-
-      // Process all results from the current event
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const result = event.results[i];
-        if (result.isFinal) {
-          // Final result - add to accumulated transcript
-          finalTranscript += result[0].transcript;
-        } else {
-          // Interim result - temporary, may change
-          interim += result[0].transcript;
-        }
-      }
-
-      // Update state with results
-      if (finalTranscript) {
-        setTranscript(prev => prev + finalTranscript);
-      }
-      setInterimTranscript(interim);
-    };
-
-    // Store reference for control functions
-    recognitionRef.current = recognition;
-
-    // Cleanup: Abort recognition on unmount
+    mountedRef.current = true;
+    const session = sessionRef;
     return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.abort();
-      }
+      mountedRef.current = false;
+      activeRef.current = false;
+      session.current++;
+      if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+      streamRef.current?.getTracks().forEach(track => track.stop());
     };
-  }, [lang, continuous, interimResults, isSupported]);
+  }, []);
 
   // ===========================================================================
   // SPEECH RECOGNITION CONTROLS
@@ -298,31 +211,111 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
    * If appendMode is true, keeps existing transcript and appends new speech
    * Otherwise, clears previous transcript and begins fresh
    */
-  const startListening = useCallback((appendMode: boolean = false) => {
-    if (!recognitionRef.current) return;
-    
-    // Reset state - only clear transcript if not in append mode
-    if (!appendMode) {
-      setTranscript('');
-    }
+  const startListening = useCallback(async (appendMode: boolean = false) => {
+    if (!isSupported || activeRef.current) return;
+    activeRef.current = true;
+    const session = ++sessionRef.current;
+    if (!appendMode) setTranscript('');
     setInterimTranscript('');
     setError(null);
-    
-    // Start listening
+    setIsListening(true);
     try {
-      recognitionRef.current.start();
-    } catch (e) {
-      setError('Failed to start speech recognition');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (session !== sessionRef.current || !mountedRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      streamRef.current = stream;
+      const recorder = new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      const chunks: Blob[] = [];
+      let size = 0;
+      let recordingError = '';
+      recorder.ondataavailable = event => {
+        size += event.data.size;
+        if (size > 10 * 1024 * 1024) {
+          recordingError = 'Recording is too large. Please record a shorter message.';
+          if (recorder.state === 'recording') recorder.stop();
+        } else if (event.data.size) {
+          chunks.push(event.data);
+        }
+      };
+      recorder.onerror = () => {
+        recordingError = 'Recording failed. Please try again.';
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+        if (!mountedRef.current) return;
+        setIsTranscribing(true);
+        try {
+          if (recordingError) throw new Error(recordingError);
+          const blob = new Blob(chunks, { type: (recorder.mimeType || chunks[0]?.type || '').split(';')[0] });
+          if (!blob.size || !blob.type) throw new Error('No audio was recorded. Please try again.');
+          const audioBase64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.onerror = () => reject(new Error('Could not read the recording.'));
+            reader.readAsDataURL(blob);
+          });
+          const response = await apiRequest('POST', '/api/speech/transcribe', {
+            audioBase64, mimeType: blob.type, language: lang,
+          });
+          const result = await response.json();
+          if (result.error) throw new Error(result.error);
+          if (typeof result.transcript !== 'string') throw new Error('Invalid transcription response.');
+          const rawSpeakerSegments: unknown[] = Array.isArray(result.speakerSegments) ? result.speakerSegments : [];
+          const speakerSegments = rawSpeakerSegments.flatMap((segment): { speakerId: string; text: string }[] => {
+            if (!segment || typeof segment !== 'object') return [];
+            const { speakerId, text } = segment as Record<string, unknown>;
+            return typeof speakerId === 'string' && speakerId.trim() && typeof text === 'string' && text.trim()
+              ? [{ speakerId: speakerId.trim(), text: text.trim() }]
+              : [];
+          });
+          const speakers = new Set(speakerSegments.map(segment => segment.speakerId));
+          const transcription = speakers.size > 1
+            ? speakerSegments
+                .map(segment => `${segment.speakerId}: ${segment.text}`)
+                .join('\n')
+            : result.transcript;
+          if (mountedRef.current) setTranscript(prev => prev + transcription);
+        } catch (e) {
+          if (mountedRef.current) setError(e instanceof Error ? e.message : 'Transcription failed.');
+        } finally {
+          activeRef.current = false;
+          if (mountedRef.current) {
+            setIsListening(false);
+            setIsTranscribing(false);
+          }
+        }
+      };
+      recorder.start(1000);
+    } catch {
+      if (session !== sessionRef.current) return;
+      streamRef.current?.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+      activeRef.current = false;
+      if (mountedRef.current) {
+        setIsListening(false);
+        setError('Could not start recording. Check microphone permissions and try again.');
+      }
     }
-  }, []);
+  }, [isSupported, lang]);
 
   /**
    * Stop speech recognition
    * Ends the current listening session
    */
   const stopListening = useCallback(() => {
-    if (!recognitionRef.current) return;
-    recognitionRef.current.stop();
+    if (recorderRef.current?.state === 'recording') {
+      setIsTranscribing(true);
+      recorderRef.current.stop();
+    } else if (!recorderRef.current && activeRef.current) {
+      sessionRef.current++;
+      activeRef.current = false;
+      setIsListening(false);
+    }
   }, []);
 
   /**
@@ -399,6 +392,7 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   
   return {
     isListening,
+    isTranscribing,
     transcript,
     interimTranscript,
     isSupported,
