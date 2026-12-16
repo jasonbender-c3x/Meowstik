@@ -41,6 +41,7 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use("/api/speech/transcribe", express.json({ limit: "14mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 

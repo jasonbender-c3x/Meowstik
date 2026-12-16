@@ -89,7 +89,7 @@ function logApiError(
  * Sanitizes request body for logging by redacting sensitive fields.
  */
 function sanitizeBody(body: Record<string, any>): Record<string, any> {
-  const sensitiveFields = ['password', 'token', 'secret', 'apiKey', 'authorization', 'credential'];
+  const sensitiveFields = ['password', 'token', 'secret', 'apiKey', 'authorization', 'credential', 'audioBase64'];
   const sanitized = { ...body };
   
   for (const field of sensitiveFields) {
