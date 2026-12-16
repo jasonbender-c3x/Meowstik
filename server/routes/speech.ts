@@ -1,6 +1,6 @@
 
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { asyncHandler, badRequest } from "./middleware";
 
 const router = Router();
@@ -22,7 +22,7 @@ router.post(
     if (typeof audioBase64 !== "string" || !audioBase64 ||
         typeof mimeType !== "string" || !mimeType ||
         (language !== undefined && (typeof language !== "string" || !/^[a-zA-Z0-9-]{1,35}$/.test(language)))) {
-      throw badRequest("audioBase64 and mimeType are required");
+      throw badRequest("Valid audioBase64, mimeType, and optional language are required");
     }
     const result = await speechService.transcribe({
       audioBase64,

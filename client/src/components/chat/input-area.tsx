@@ -286,7 +286,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
     stopListening,
     resetTranscript,
     error: voiceError 
-  } = useVoice({ continuous: true, interimResults: true });
+  } = useVoice();
 
   /**
    * Toast notifications

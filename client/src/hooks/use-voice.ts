@@ -13,10 +13,7 @@
  * ║    - Configurable voice, rate, pitch, and volume                             ║
  * ║    - Browser compatibility detection                                          ║
  * ║                                                                               ║
- * ║  Browser Support:                                                             ║
- * ║    ✓ Chrome, Edge (best support)                                             ║
- * ║    △ Firefox, Safari (partial support)                                        ║
- * ║    ✗ Some mobile browsers                                                     ║
+ * ║  Browser Support: MediaRecorder and microphone access                       ║
  * ╚══════════════════════════════════════════════════════════════════════════════╝
  */
 
@@ -42,13 +39,9 @@ import { apiRequest } from '@/lib/queryClient';
  * Configuration options for voice recognition
  * 
  * @property {string} [lang='en-US'] - Recognition language (BCP 47 format)
- * @property {boolean} [continuous=false] - Keep listening after results
- * @property {boolean} [interimResults=true] - Show results before finalized
  */
 interface VoiceOptions {
   lang?: string;
-  continuous?: boolean;
-  interimResults?: boolean;
 }
 
 /**
@@ -66,7 +59,7 @@ interface UseVoiceReturn {
   /** Current interim (non-final) transcription */
   interimTranscript: string;
   
-  /** Whether Web Speech API is available */
+  /** Whether audio recording is available */
   isSupported: boolean;
   
   /** Start speech recognition (optionally append to existing transcript) */
@@ -188,8 +181,7 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   // ===========================================================================
   
   /**
-   * Check if Web Speech API is available
-   * Supports both standard and webkit-prefixed versions
+   * Check if microphone recording is available
    */
   const isSupported = typeof navigator !== 'undefined' &&
     !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
