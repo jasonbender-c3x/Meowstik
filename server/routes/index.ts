@@ -7,6 +7,7 @@ import docsRouter from "./docs";
 import sheetsRouter from "./sheets";
 import tasksRouter from "./tasks";
 import speechRouter from "./speech";
+import readToMeRouter from "./read-to-me";
 import authRouter from "./auth";
 import terminalRouter from "./terminal";
 import musicRouter from "./music";
@@ -52,6 +53,7 @@ export function createApiRouter(): Router {
   router.use("/sheets", sheetsRouter);
   router.use("/tasks", tasksRouter);
   router.use("/speech", speechRouter);
+  router.use("/read-to-me", readToMeRouter);
   router.use("/tts", speechRouter); // Alias for compatibility with Voice Lab
   router.use("/terminal", terminalRouter);
   router.use("/music", musicRouter);
