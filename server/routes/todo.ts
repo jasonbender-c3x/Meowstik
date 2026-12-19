@@ -35,6 +35,13 @@ function getUserId(req: Request): string {
   return (req as any).authStatus?.userId || "guest";
 }
 
+router.use((req: Request, res: Response, next) => {
+  if (!(req as any).authStatus?.isAuthenticated) {
+    return res.status(401).json({ success: false, error: "Not authenticated" });
+  }
+  next();
+});
+
 // =============================================================================
 // ROUTES
 // =============================================================================
