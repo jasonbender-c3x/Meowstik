@@ -336,9 +336,9 @@ The Evolution Engine works in tandem with AutoDoc:
 ## Support & References
 
 ### Documentation
-- [Full AutoDoc Proposal](../proposals/PROPOSAL-002-github-autodoc-workflow.md)
+- [Documentation index](../README.md)
 - [Copilot Hub](./index.md)
-- [Evolution Engine Guide](../../server/services/evolution-engine.ts)
+- [Evolution Engine Guide](../EVOLUTION_ENGINE.md)
 
 ### GitHub Actions
 - Workflow file: `.github/workflows/autodoc-full.yml`

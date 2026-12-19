@@ -13,13 +13,20 @@
  */
 
 import { Router } from "express";
-import { GoogleGenAI } from "@google/genai";
 import { storage } from "../storage";
-import { getConnectedExtensions } from "../websocket-extension";
+import { controlGemini, getConnectedExtensions } from "../websocket-extension";
 import { v4 as uuidv4 } from 'uuid';
+import { createGoogleGenAI } from "../services/google-genai";
+import { sanitizeTextForTTS } from "@shared/tts";
 
 const router = Router();
-const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+let _genAI: ReturnType<typeof createGoogleGenAI> | null = null;
+function getGenAI() {
+  if (!_genAI) {
+    _genAI = createGoogleGenAI();
+  }
+  return _genAI;
+}
 
 const extensionTokens = new Map<string, { createdAt: Date; lastUsed: Date; origin?: string }>();
 
@@ -70,11 +77,48 @@ router.post("/register", async (req, res) => {
       lastUsed: new Date(),
       origin: req.get("origin"),
     });
-    
+
     res.json({ token, expiresIn: 3600 });
   } catch (error) {
     console.error("[Extension API] Register error:", error);
     res.status(500).json({ error: "Failed to register extension" });
+  }
+});
+
+router.post("/gemini/control", requireExtensionAuth, async (req, res) => {
+  const action = req.body?.action;
+  if (!["start_listening", "submit", "read_response"].includes(action)) {
+    return res.status(400).json({ error: "Unsupported Gemini control action" });
+  }
+
+  try {
+    const result = await controlGemini(action, {
+      text: typeof req.body?.text === "string" ? req.body.text : undefined,
+      injectDesktopCommander: req.body?.injectDesktopCommander === true,
+      waitForResponse: req.body?.waitForResponse === true,
+    }, typeof req.body?.tabId === "number" ? req.body.tabId : undefined);
+
+    if (action === "submit" && req.body?.speakResponse === true && result?.responseText) {
+      const { generateMultiSpeakerAudio } = await import("../integrations/expressive-tts");
+      const speechText = sanitizeTextForTTS(result.responseText, "normal");
+      if (speechText) {
+        const audio = await generateMultiSpeakerAudio({
+          text: speechText,
+          speakers: [{ voice: req.body?.voice || "Kore" }],
+          model: req.body?.model || "flash",
+        });
+        if (!audio.success) {
+          return res.status(502).json({ error: audio.error || "Gemini response TTS failed" });
+        }
+        return res.json({ ...result, audioBase64: audio.audioBase64, mimeType: audio.mimeType });
+      }
+    }
+
+    return res.json(result);
+  } catch (error) {
+    return res.status(502).json({
+      error: error instanceof Error ? error.message : "Gemini control failed",
+    });
   }
 });
 
@@ -178,7 +222,7 @@ async function analyzeScreenshot(data: { screenshot: string; url: string; title:
 
 Be concise but informative.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -229,7 +273,7 @@ async function analyzeConsoleLogs(data: { logs: any[]; url: string }) {
 
 Be concise and actionable.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -282,7 +326,7 @@ async function analyzeNetworkRequests(data: { requests: any[]; url: string }) {
 
 Be concise and actionable.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -329,7 +373,7 @@ async function analyzePageContent(data: { content: any; url: string; title: stri
 
 Be concise but helpful.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -369,7 +413,7 @@ async function analyzeSelection(data: { text: string; url: string }) {
 
 Be concise but informative.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -400,7 +444,7 @@ async function explainText(data: { text: string; url: string }) {
   // FIX: Separate system instruction from user message
   const systemInstruction = `Explain text in simple terms. Provide a clear, easy-to-understand explanation of concepts and terms.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -456,7 +500,7 @@ async function analyzeHAR(data: { har: any }) {
 3. Optimization suggestions
 4. Notable patterns`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -494,7 +538,7 @@ async function answerDevToolsQuestion(data: { question: string; context: any }) 
   // FIX: Separate system instruction from user message
   const systemInstruction = `You are a developer tools assistant. Answer technical questions based on provided context. Be technical but clear.`;
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     config: {
       systemInstruction,
@@ -564,7 +608,7 @@ Title: ${title}
 Content: ${typeof context === "string" ? context.substring(0, 5000) : context?.text?.substring(0, 5000) || ""}`;
   }
 
-  const result = await genAI.models.generateContent({
+  const result = await getGenAI().models.generateContent({
     model: "gemini-3-flash-preview-exp",
     contents: [
       {

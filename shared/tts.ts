@@ -62,6 +62,9 @@ export function sanitizeTextForTTS(text: string, verbosityMode: VerbosityMode = 
     // Leftover style tags only — the live tag was already parsed out and
     // carried separately by parseVoiceStyle(); see the file header.
     .replace(/\[style:\s*[a-zA-Z]+\]\s*/gi, " ")
+    .replace(/\[(?:style|emotion|tone|voice|speaking\s*style)\s*:[^\]]*\]\s*/gi, " ")
+    .replace(/<\s*(?:style|emotion|tone|voice)(?:\s+[^>]*)?>[\s\S]*?<\s*\/\s*(?:style|emotion|tone|voice)\s*>/gi, " ")
+    .replace(/(?:\*|_){1,2}\s*(?:laughs?|chuckles?|sighs?|gasps?| pauses?|whispers?| sings?)\s*(?:\*|_){1,2}/gi, " ")
     .replace(/!?\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/https?:\/\/\S+|www\.\S+/gi, "")
     .replace(/<[^<>]*>/g, " ")

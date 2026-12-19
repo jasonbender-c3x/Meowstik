@@ -5,6 +5,7 @@ import {
   buildLiveSessionRequestConfig,
   getLiveCloseErrorMessage,
   isRetryableLiveClose,
+  buildFunctionResponseMessage,
 } from "../server/integrations/gemini-live";
 
 describe("buildLiveSessionRequestConfig", () => {
@@ -52,6 +53,18 @@ describe("live close classification", () => {
     expect(getLiveCloseErrorMessage(closeInfo)).toBe(
       "Live session closed: The service is currently unavailable.",
     );
+  });
+
+  it("preserves Gemini function call IDs in tool responses", () => {
+    expect(buildFunctionResponseMessage("computer_click", "call-123", { accepted: true }))
+      .toMatchObject({
+        tool_response: {
+          function_responses: [{
+            id: "call-123",
+            name: "computer_click",
+          }],
+        },
+      });
   });
 
   it("treats clean closes as non-errors", () => {

@@ -24,12 +24,19 @@ import extensionRouter from "./extension";
 import agentRouter from "./agent";
 import agentsRouter from "./agents";
 import liveRouter from "./live";
-import desktopRouter from "./desktop";
 import computerUseRouter from "./computer-use";
 import collabRouter from "./collab";
 import jobsRouter from "./jobs";
-import { twilioRouter } from "./twilio";
 import communicationsRouter from "./communications";
+import readToMeRouter from "./read-to-me";
+import runtimeRouter from "./runtime";
+import environmentRouter from "./environment";
+import logsRouter from "./logs";
+import gitRouter from "./git";
+import publishingRouter from "./publishing";
+import deploymentsRouter from "./deployments";
+import networkingRouter from "./networking";
+import snapshotsRouter from "./snapshots";
 
 import orchestratorRouter from "./orchestrator";
 import databaseAdminRouter from "./database-admin";
@@ -69,12 +76,19 @@ export function createApiRouter(): Router {
   router.use("/agent", agentRouter);
   router.use("/agents", agentsRouter);
   router.use("/live", liveRouter);
-  router.use("/desktop", desktopRouter);
   router.use("/computer-use", computerUseRouter);
   router.use("/collab", collabRouter);
   router.use("/jobs", jobsRouter);
-  router.use("/twilio", twilioRouter);
   router.use("/communications", communicationsRouter);
+  router.use("/read-to-me", readToMeRouter);
+  router.use("/runtime", runtimeRouter);
+  router.use("/environment", environmentRouter);
+  router.use("/logs", logsRouter);
+  router.use("/git", gitRouter);
+  router.use("/publishing", publishingRouter);
+  router.use("/deployments", deploymentsRouter);
+  router.use("/networking", networkingRouter);
+  router.use("/snapshots", snapshotsRouter);
 
   router.use("/orchestrator", orchestratorRouter);
   router.use("/database", databaseAdminRouter);
@@ -91,5 +105,3 @@ export function createApiRouter(): Router {
 }
 
 export { errorHandler };
-
-

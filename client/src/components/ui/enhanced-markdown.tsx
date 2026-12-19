@@ -423,7 +423,7 @@ function parseCustomBlocks(content: string): ParsedBlock[] {
 
 function parseInlineElements(text: string): React.ReactNode[] {
   const elements: React.ReactNode[] = [];
-  let remaining = text;
+  const remaining = text;
   let keyCounter = 0;
 
   // Confidence badge: [confidence:high]

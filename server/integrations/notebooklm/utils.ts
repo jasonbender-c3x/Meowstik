@@ -3,7 +3,7 @@
  * Retry Utilities
  */
 
-import { RetryOptions, NotebookLMError } from './types';
+import { RetryOptions, NotebookLMError } from './types.js';
 
 /**
  * Execute an operation with exponential backoff retry logic
@@ -27,7 +27,7 @@ export async function withRetry<T>(
   for (let attempt = 1; attempt <= config.maxAttempts; attempt++) {
     try {
       return await operation();
-    } catch (error) {
+    } catch (error: unknown) {
       lastError = error as Error;
 
       if (attempt === config.maxAttempts || !config.shouldRetry(error as Error)) {

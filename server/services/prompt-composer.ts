@@ -18,9 +18,6 @@
  * - prompts/core-directives.md - Fundamental behavior rules
  * - prompts/personality.md - Character and communication style
  * - prompts/tools.md - Tool definitions and implementation
- * - prompts/verbosity/<mode>.md - Instructions for the user's current
- *   verbosity mode (mute | low | normal | experimental); the file matching
- *   the user's setting is inserted by getSystemPrompt()
  * - logs/Short_Term_Memory.md - Persistent user-defined memory
  * - logs/cache.md - Thoughts forward from last turn (auto-loaded)
  * - logs/STM_APPEND.md - Append content (auto-processed and deleted)
@@ -42,6 +39,7 @@
 import { storage } from "../storage";
 import type { Draft, Attachment, Message } from "@shared/schema";
 import { DEFAULT_AGENT_NAME, DEFAULT_DISPLAY_NAME } from "@shared/schema";
+import { recallService } from "./recall-service";
 import { tavilySearch } from "../integrations/tavily";
 import { formatEnvironmentMetadata } from "../utils/environment-metadata";
 import { getFamilyContext } from "./family-recognition";
@@ -105,10 +103,10 @@ export class PromptComposer {
   private tools: string = "";
   private shortTermMemory: string = "";
   private cache: string = "";
-  private executionLog: string = "";
+  private todoList: string = "";
+  private executionAttentionRequired = false;
   private promptsLoaded: boolean = false;
-  // Per-mode verbosity instructions, cached by mode after first read.
-  private verbosityInstructionsCache: Map<string, string> = new Map();
+  private verbosityInstructionsCache = new Map<string, string>();
 
   constructor() {
     this.loadPrompts();
@@ -179,23 +177,55 @@ export class PromptComposer {
       this.cache = "";
     }
 
-    // Load execution_log.md (tail last 20 lines)
+    // Load todo.md (to-do list)
     try {
-      const logPath = path.join(logsDir, "execution_log.md");
-      if (fs.existsSync(logPath)) {
-        const content = fs.readFileSync(logPath, "utf-8");
-        const lines = content.split("\n").filter(l => l.trim());
-        const lastLines = lines.slice(-20);
-        this.executionLog = lastLines.join("\n");
-      } else {
-        this.executionLog = "";
-      }
+      this.todoList = fs.readFileSync(
+        path.join(logsDir, "todo.md"),
+        "utf-8"
+      );
     } catch (error) {
-      console.warn("Could not load execution_log.md", error);
-      this.executionLog = "";
+      console.warn("Could not load logs/todo.md. This is expected if no to-dos exist yet.");
+      this.todoList = "";
     }
 
+    this.refreshExecutionAttention(logsDir);
+
     this.promptsLoaded = true;
+  }
+
+  private refreshExecutionAttention(logsDir: string): void {
+    try {
+      const logPath = path.join(logsDir, "execution_log.md");
+      if (!fs.existsSync(logPath)) {
+        this.executionAttentionRequired = false;
+        return;
+      }
+
+      const content = fs.readFileSync(logPath, "utf-8");
+      this.executionAttentionRequired = /\b(error|failed|failure|exception|fatal)\b|✗/i.test(content);
+    } catch (error) {
+      console.warn("Could not inspect execution_log.md", error);
+      this.executionAttentionRequired = false;
+    }
+
+  }
+
+  private loadVerbosityInstructions(mode: string): string {
+    const validModes = ["mute", "low", "normal", "experimental"];
+    const safeMode = validModes.includes(mode) ? mode : "normal";
+    const cached = this.verbosityInstructionsCache.get(safeMode);
+    if (cached !== undefined) return cached;
+    let content: string;
+    try {
+      content = fs.readFileSync(
+        path.join(process.cwd(), "prompts", "verbosity", `${safeMode}.md`),
+        "utf-8",
+      );
+    } catch {
+      content = `# Verbosity Mode: ${safeMode}\n\nAdjust response length and speech to the user's selected mode.`;
+    }
+    this.verbosityInstructionsCache.set(safeMode, content);
+    return content;
   }
 
   /**
@@ -314,52 +344,6 @@ export class PromptComposer {
     }
   }
   
-  /**
-   * Load the instruction file for one verbosity mode.
-   * The file lives at prompts/verbosity/<mode>.md and is the single source
-   * of truth for what that mode means for speech and chat. Only the four
-   * known modes are accepted; anything else falls back to "normal".
-   */
-  private loadVerbosityInstructions(mode: string): string {
-    const validModes = ["mute", "low", "normal", "experimental"];
-    const safeMode = validModes.includes(mode) ? mode : "normal";
-
-    const cached = this.verbosityInstructionsCache.get(safeMode);
-    if (cached !== undefined) return cached;
-
-    let content: string;
-    try {
-      content = fs.readFileSync(
-        path.join(process.cwd(), "prompts", "verbosity", `${safeMode}.md`),
-        "utf-8"
-      );
-    } catch (error) {
-      console.warn(`Could not load prompts/verbosity/${safeMode}.md, using fallback`);
-      content = this.getFallbackVerbosity(safeMode);
-    }
-
-    this.verbosityInstructionsCache.set(safeMode, content);
-    return content;
-  }
-
-  /**
-   * Fallback verbosity instructions if the per-mode file is not found.
-   * Kept short on purpose — the files under prompts/verbosity/ are canonical.
-   */
-  private getFallbackVerbosity(mode: string): string {
-    switch (mode) {
-      case "mute":
-        return `# Verbosity Mode: Mute (Alerts Only)\n\nMinimize all output. Only respond to critical alerts or explicit user queries, in 1 sentence or less. No voice output whatsoever.`;
-      case "low":
-        return `# Verbosity Mode: Low (Concise Text & Speech)\n\nKeep both text and speech concise: 1-3 sentences maximum, essential information only. Use the \`say\` tool for brief spoken summaries.`;
-      case "experimental":
-        return `# Verbosity Mode: Experimental (Dual-Voice Discussion)\n\nStructure your response as a dialogue between two AI personas discussing the topic, presented with the \`say\` tool, until the user interrupts.`;
-      case "normal":
-      default:
-        return `# Verbosity Mode: Normal (Verbose Text & Speech)\n\nProvide comprehensive, detailed responses in both text and speech. Use the \`say\` tool to speak your complete responses.`;
-    }
-  }
-
   private getFinalInstructions(): string {
     return `
 # FINAL INSTRUCTIONS (NON-NEGOTIABLE)
@@ -379,7 +363,7 @@ Before you finish your turn (by replying in plain text/Markdown), you MUST perfo
 
 2.  **Append Execution Log & Personal Log (Optional)**:
     *   **Action**: Use the \`append\` tool with \`name: "personal"\` to log personal reflections or user preferences to your permanent diary.
-    *   **Note**: Your tool executions are now *automatically* logged to \`execution_log.md\`. You do NOT need to manually log tool calls anymore.
+    *   **Note**: Tool executions are logged separately for debugging. Do not copy execution logs into your response or memory files.
 
 3.  **Update Short-Term Memory (Optional)**:
     *   **Action**: Use the \`put\` tool to write \`logs/STM_APPEND.md\` when you need to remember something important across sessions.
@@ -416,15 +400,14 @@ These steps are mandatory before sending your final response.
    * @param options.includeTodos - Include to-do list (default: true)
    * @param options.memoryMaxLines - Maximum lines from memory to include (default: 100)
    * @param options.forceReload - Force reload of memory files from disk (default: false)
-   * @param options.verbosityMode - User's verbosity setting (mute | low |
-   *   normal | experimental, default: "normal"). The matching file from
-   *   prompts/verbosity/ is inserted into the prompt.
+   * @param options.verbosityMode - User's verbosity setting
    */
   public async getSystemPrompt(
     agentName: string = DEFAULT_AGENT_NAME, 
     displayName: string = DEFAULT_DISPLAY_NAME,
     options?: {
       userId?: string;
+      recallSection?: string;
       includeMemory?: boolean;
       includeCache?: boolean;
       includeTodos?: boolean;
@@ -435,6 +418,7 @@ These steps are mandatory before sending your final response.
   ): Promise<string> {
     // Default options
     const userId = options?.userId;
+    const recallSection = options?.recallSection?.trim();
     const includeMemory = options?.includeMemory !== false; // Default true
     const includeCache = options?.includeCache !== false; // Default true
     const includeTodos = options?.includeTodos !== false; // Default true
@@ -448,6 +432,7 @@ These steps are mandatory before sending your final response.
       this.promptsLoaded = false;
       this.loadPrompts();
     }
+    this.refreshExecutionAttention(path.join(process.cwd(), "logs"));
 
     // Inject branding into core directives and personality
     const brandedCoreDirectives = this.applyBrandingToText(this.coreDirectives, agentName);
@@ -459,9 +444,6 @@ These steps are mandatory before sending your final response.
       brandedCoreDirectives,
       brandedPersonality,
       this.tools,
-      // Instructions for the user's current verbosity mode, from
-      // prompts/verbosity/<mode>.md — the single source for what the mode
-      // means for speech and chat.
       this.loadVerbosityInstructions(verbosityMode),
     ];
 
@@ -499,9 +481,10 @@ These steps are mandatory before sending your final response.
       components.push(truncatedMemory);
     }
 
-    // Conditionally include Execution Log (Objective Truth)
-    if (this.executionLog && this.executionLog.trim()) {
-      components.push(`# Recent Execution History (Objective Truth)\n| Timestamp | Tool | Args | Result |\n|---|---|---|---|\n${this.executionLog}`);
+    // Keep execution details out of the system prompt. Surface only a compact
+    // signal when a previous execution needs attention.
+    if (this.executionAttentionRequired) {
+      components.push("# Execution Attention\nError in previous execution logs requires attention. Review the latest tool results and address the failure before continuing.");
     }
 
     // Conditionally include to-do list
@@ -510,6 +493,10 @@ These steps are mandatory before sending your final response.
       if (todoContent.trim()) {
         components.push(todoContent);
       }
+    }
+
+    if (recallSection) {
+      components.push(recallSection);
     }
 
     // Include family member context if recognized
@@ -548,7 +535,6 @@ These steps are mandatory before sending your final response.
    * Useful for debugging and token analysis
    * @param agentName - Custom agent name
    * @param displayName - Custom display name
-   * @param verbosityMode - Verbosity mode to preview (default: "normal")
    * @returns Object with each component and its size
    */
   public getSystemPromptBreakdown(
@@ -575,12 +561,12 @@ These steps are mandatory before sending your final response.
     const components = [
       { name: "Agent Identity", content: identity },
       { name: "Environment Metadata", content: envMetadata },
-      { name: "Core Directives", content: brandedCoreDirectives },
-      { name: "Personality", content: brandedPersonality },
-      { name: "Tools", content: this.tools },
+      { name: "Core Directives", fileName: "prime-directive", content: brandedCoreDirectives },
+      { name: "Personality", fileName: "personality", content: brandedPersonality },
+      { name: "Tools", fileName: "tools", content: this.tools },
       { name: "Verbosity", content: this.loadVerbosityInstructions(verbosityMode) },
-      { name: "Short-Term Memory", content: this.shortTermMemory || "(empty)" },
-      { name: "Cache (Last Turn)", content: this.cache || "(empty)" },
+      { name: "Short-Term Memory", fileName: "short-term-memory", content: this.shortTermMemory || "(empty)" },
+      { name: "Cache (Last Turn)", fileName: "cache", content: this.cache || "(empty)" },
       { name: "Final Instructions", content: finalInstructions },
     ];
 
@@ -698,11 +684,18 @@ You can analyze data, read and write files, search the web, and interact with Go
       }
     }
 
-    // Build base system prompt from modular files with custom branding.
-    // The user's verbosity setting selects the per-mode instruction file
-    // (prompts/verbosity/<mode>.md) inserted into the prompt.
+    // Build base system prompt from modular files with custom branding
+    const recallSection = await recallService.buildRelevantRecallSection({
+      userId: options.userId,
+      chatId: options.chatId,
+      textContent: options.textContent || options.voiceTranscript || "",
+      attachments: options.attachments ?? [],
+    });
+
     let systemPrompt = await this.getSystemPrompt(agentName, displayName, {
       userId: options.userId,
+      recallSection,
+      forceReload: true,
       verbosityMode: options.verbosityMode,
     });
 

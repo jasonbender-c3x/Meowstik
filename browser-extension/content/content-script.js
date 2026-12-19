@@ -29,6 +29,124 @@
     });
   }
 
+  function findVisibleElement(selectors) {
+    for (const selector of selectors) {
+      const elements = document.querySelectorAll(selector);
+      for (const element of elements) {
+        const rect = element.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          return element;
+        }
+      }
+    }
+    return null;
+  }
+
+  function setGeminiInputText(text) {
+    const input = findVisibleElement([
+      '[contenteditable="true"][role="textbox"]',
+      '[contenteditable="true"]',
+      'textarea'
+    ]);
+    if (!input) throw new Error('Gemini text box was not found');
+
+    input.focus();
+    if (input instanceof HTMLTextAreaElement) {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+      setter?.call(input, text);
+    } else {
+      input.textContent = text;
+    }
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    return true;
+  }
+
+  function clickGeminiButton(kind) {
+    const selectors = kind === 'microphone'
+      ? [
+          'button[aria-label*="microphone" i]',
+          'button[aria-label*="mic" i]',
+          '[role="button"][aria-label*="microphone" i]',
+          '[data-tooltip*="microphone" i]'
+        ]
+      : [
+          'button[aria-label*="send" i]',
+          '[role="button"][aria-label*="send" i]',
+          '[data-tooltip*="send" i]'
+        ];
+    const button = findVisibleElement(selectors);
+    if (!button) throw new Error(`Gemini ${kind} button was not found`);
+    button.click();
+    return true;
+  }
+
+  function readGeminiResponse() {
+    const selectors = [
+      '[data-message-author-role="model"]',
+      '[data-testid*="model-response" i]',
+      '.model-response',
+      'message-content'
+    ];
+    const messages = selectors.flatMap((selector) => Array.from(document.querySelectorAll(selector)));
+    const visibleMessages = [...new Set(messages)]
+      .filter((element) => element.getBoundingClientRect().width > 0)
+      .map((element) => element.innerText?.trim())
+      .filter(Boolean);
+    return visibleMessages[visibleMessages.length - 1] || '';
+  }
+
+  async function waitForGeminiResponse(previousText = '', timeoutMs = 25000) {
+    const deadline = Date.now() + timeoutMs;
+    let lastText = '';
+    let stableSince = 0;
+
+    while (Date.now() < deadline) {
+      const text = readGeminiResponse();
+      if (text && text !== previousText) {
+        if (text === lastText) {
+          if (!stableSince) stableSince = Date.now();
+          if (Date.now() - stableSince >= 750) return text;
+        } else {
+          lastText = text;
+          stableSince = Date.now();
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+
+    throw new Error('Timed out waiting for the Gemini response');
+  }
+
+  async function controlGemini(action, params = {}) {
+    if (window.location.hostname !== 'gemini.google.com') {
+      throw new Error('Gemini controls require an active gemini.google.com tab');
+    }
+
+    switch (action) {
+      case 'start_listening':
+        clickGeminiButton('microphone');
+        return { success: true, action };
+      case 'submit':
+        const previousText = params.waitForResponse ? readGeminiResponse() : '';
+        if (typeof params.text === 'string') {
+          const text = params.injectDesktopCommander
+            ? `@desktop commander\n${params.text}`
+            : params.text;
+          setGeminiInputText(text);
+        }
+        clickGeminiButton('send');
+        if (params.waitForResponse) {
+          const responseText = await waitForGeminiResponse(previousText);
+          return { success: true, action, submitted: true, responseText };
+        }
+        return { success: true, action, submitted: true };
+      case 'read_response':
+        return { success: true, action, text: readGeminiResponse() };
+      default:
+        throw new Error(`Unsupported Gemini action: ${action}`);
+    }
+  }
+
   function handleMessage(message, sendResponse) {
     switch (message.type) {
       case 'get_page_content':
@@ -52,6 +170,12 @@
         }).catch(error => {
           sendResponse({ success: false, error: error.message });
         });
+        return;
+
+      case 'gemini_control':
+        controlGemini(message.action, message.params || {})
+          .then(sendResponse)
+          .catch(error => sendResponse({ success: false, error: error.message }));
         return;
 
       case 'highlight_element':

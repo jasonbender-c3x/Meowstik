@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ArrowLeft, Music, Play, Square, Download, Loader2, Volume2, Sparkles } from "lucide-react";
+import { ArrowLeft, Music, Play, Square, Download, Loader2, Volume2, Sparkles, WandSparkles } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +39,7 @@ export default function MusicGenerationPage() {
   const [brightness, setBrightness] = useState([0.5]);
   const [scale, setScale] = useState("C_MAJOR");
   const [mode, setMode] = useState("QUALITY");
+  const [model, setModel] = useState("lyria-3-clip-preview");
   const [generation, setGeneration] = useState<GenerationState>({
     status: "idle",
     progress: 0,
@@ -74,6 +75,7 @@ export default function MusicGenerationPage() {
           brightness: brightness[0],
           scale,
           mode
+          ,model
         })
       });
 
@@ -85,7 +87,8 @@ export default function MusicGenerationPage() {
       const data = await response.json();
       
       if (data.audioBase64) {
-        const audioBlob = base64ToBlob(data.audioBase64, "audio/wav");
+        const mimeType = data.mimeType || "audio/mpeg";
+        const audioBlob = base64ToBlob(data.audioBase64, mimeType);
         const audioUrl = URL.createObjectURL(audioBlob);
         
         setGeneration({
@@ -133,7 +136,7 @@ export default function MusicGenerationPage() {
     
     const link = document.createElement("a");
     link.href = generation.audioUrl;
-    link.download = `lyria-music-${Date.now()}.wav`;
+    link.download = `lyria-music-${Date.now()}.${generation.audioUrl?.includes("audio/wav") ? "wav" : "mp3"}`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -142,7 +145,7 @@ export default function MusicGenerationPage() {
   return (
     <div className="min-h-screen bg-background flex flex-col" data-testid="page-music-generation">
       {/* Header */}
-      <header className="border-b bg-card px-4 py-3 flex-shrink-0">
+      <header className="border-b bg-card/80 backdrop-blur-xl px-4 py-3 flex-shrink-0">
         <div className="flex items-center gap-4">
           <Link href="/">
             <Button variant="ghost" size="icon" data-testid="button-back">
@@ -152,10 +155,10 @@ export default function MusicGenerationPage() {
           <div className="flex-1">
             <h1 className="text-xl font-semibold flex items-center gap-2">
               <Music className="h-5 w-5 text-primary" />
-              Music Generation
+              Music Studio
             </h1>
             <p className="text-sm text-muted-foreground">
-              Generate music using AI • Powered by Google Lyria
+              Compose clips and full songs with Lyria 3.5
             </p>
           </div>
         </div>
@@ -165,6 +168,9 @@ export default function MusicGenerationPage() {
       <div className="flex-1 overflow-hidden flex flex-col">
         <ScrollArea className="flex-1">
           <main className="max-w-4xl mx-auto p-6 w-full">
+            <div className="mb-6 rounded-2xl border bg-gradient-to-r from-primary/10 via-card to-card p-5">
+              <div className="flex items-start gap-3"><WandSparkles className="mt-1 h-5 w-5 text-primary" /><div><h2 className="font-semibold">Turn an idea into a playable track</h2><p className="mt-1 text-sm text-muted-foreground">Use a 30-second clip for fast iteration or Lyria 3.5 for a structured song with verses, choruses, and bridges.</p></div></div>
+            </div>
             <div className="grid gap-6 md:grid-cols-2">
               <div className="border border-border rounded-lg bg-muted/20 p-6 space-y-4">
                 <div>
@@ -185,6 +191,16 @@ export default function MusicGenerationPage() {
                     onChange={(e) => setPrompt(e.target.value)}
                     data-testid="input-prompt"
                   />
+                </div>
+                <div className="space-y-2">
+                  <Label>Generation model</Label>
+                  <Select value={model} onValueChange={setModel}>
+                    <SelectTrigger data-testid="select-model"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="lyria-3-clip-preview">Lyria 3 Clip · 30 seconds</SelectItem>
+                      <SelectItem value="lyria-3.5">Lyria 3.5 · full song</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 
                 <div className="space-y-2">

@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { geminiFunctionDeclarations } from "../server/gemini-tools";
 import { guestToolDeclarations } from "../server/gemini-tools-guest";
+import { jitToolProtocol } from "../server/services/jit-tool-protocol";
 
 describe("implicit turn termination tool declarations", () => {
+  it("does not force Gemini into function-calling mode", () => {
+    const routes = readFileSync(resolve(process.cwd(), "server/routes.ts"), "utf8");
+    expect(routes).not.toContain("FunctionCallingConfigMode.ANY");
+    expect(routes.match(/FunctionCallingConfigMode\.AUTO/g)).toHaveLength(2);
+  });
+
   for (const [label, decls] of [
     ["gemini-tools", geminiFunctionDeclarations],
     ["gemini-tools-guest", guestToolDeclarations],
@@ -20,4 +29,32 @@ describe("implicit turn termination tool declarations", () => {
       }
     });
   }
+
+  it("exposes NotebookLM MCP tools to authenticated chats", () => {
+    const names = geminiFunctionDeclarations.map((d) => d.name);
+    expect(names).toEqual(expect.arrayContaining([
+      "notebooklm_initialize",
+      "notebooklm_auth_status",
+      "notebooklm_manual_login",
+      "notebooklm_open_notebook",
+      "notebooklm_ask",
+      "notebooklm_add_file_source",
+      "notebooklm_close",
+    ]));
+  });
+
+  it("selects only relevant native declarations for an authenticated request", async () => {
+    const result = await jitToolProtocol.selectToolDeclarations(
+      "Open my NotebookLM notebook and ask it a question",
+      geminiFunctionDeclarations,
+    );
+    const names = result.declarations.map((d) => d.name);
+
+    expect(result.prediction.categories).toContain("notebooklm");
+    expect(names).toContain("notebooklm_open_notebook");
+    expect(names).toContain("notebooklm_ask");
+    expect(names).toContain("web_search");
+    expect(names).not.toContain("gmail_send");
+    expect(names.length).toBeLessThan(geminiFunctionDeclarations.length);
+  });
 });

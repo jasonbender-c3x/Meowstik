@@ -36,12 +36,6 @@ export default function HelpPage() {
       category: "Features"
     },
     {
-      question: "How do I use the code editor?",
-      answer: "Navigate to /editor to access the built-in HTML/CSS/JS code editor. You can write code and see live previews of your work. Hunt those bugs like a cat stalking prey!",
-      icon: Keyboard,
-      category: "Features"
-    },
-    {
       question: "Is my conversation history saved?",
       answer: "Yes, all your conversations are automatically saved and organized in the sidebar. You can access past chats at any time by clicking on them. We never forget, just like cats remember where you hide the treats!",
       icon: MessageSquare,

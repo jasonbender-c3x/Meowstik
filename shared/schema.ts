@@ -450,6 +450,67 @@ export const insertAttachmentSchema = createInsertSchema(attachments).omit({
 export type InsertAttachment = z.infer<typeof insertAttachmentSchema>;
 export type Attachment = typeof attachments.$inferSelect;
 
+export const recallDocuments = sqliteTable(
+  "recall_documents",
+  {
+    id: text("id").primaryKey().$defaultFn(() => nanoid()),
+    sourceKey: text("source_key").notNull(),
+    userId: text("user_id").notNull(),
+    chatId: text("chat_id").references(() => chats.id, { onDelete: "cascade" }),
+    sourceType: text("source_type").notNull(),
+    sourceId: text("source_id").notNull(),
+    title: text("title"),
+    role: text("role"),
+    content: text("content").notNull(),
+    metadata: text("metadata", { mode: "json" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).default(sql`(unixepoch() * 1000)`).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).default(sql`(unixepoch() * 1000)`).notNull(),
+  },
+  (table) => ({
+    sourceKeyIdx: index("recall_documents_source_key_idx").on(table.sourceKey),
+    userChatIdx: index("recall_documents_user_chat_idx").on(table.userId, table.chatId),
+    sourceIdx: index("recall_documents_source_idx").on(table.sourceType, table.sourceId),
+  }),
+);
+
+export const insertRecallDocumentSchema = createInsertSchema(recallDocuments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertRecallDocument = z.infer<typeof insertRecallDocumentSchema>;
+export type RecallDocument = typeof recallDocuments.$inferSelect;
+
+export const recallChunks = sqliteTable(
+  "recall_chunks",
+  {
+    id: text("id").primaryKey().$defaultFn(() => nanoid()),
+    documentId: text("document_id")
+      .references(() => recallDocuments.id, { onDelete: "cascade" })
+      .notNull(),
+    sourceKey: text("source_key").notNull(),
+    userId: text("user_id").notNull(),
+    chatId: text("chat_id").references(() => chats.id, { onDelete: "cascade" }),
+    sourceType: text("source_type").notNull(),
+    sourceId: text("source_id").notNull(),
+    chunkIndex: integer("chunk_index").notNull(),
+    content: text("content").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).default(sql`(unixepoch() * 1000)`).notNull(),
+  },
+  (table) => ({
+    documentIdx: index("recall_chunks_document_idx").on(table.documentId),
+    sourceKeyIdx: index("recall_chunks_source_key_idx").on(table.sourceKey),
+    userChatIdx: index("recall_chunks_user_chat_idx").on(table.userId, table.chatId),
+  }),
+);
+
+export const insertRecallChunkSchema = createInsertSchema(recallChunks).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertRecallChunk = z.infer<typeof insertRecallChunkSchema>;
+export type RecallChunk = typeof recallChunks.$inferSelect;
+
 // =============================================================================
 // DRAFT PROMPTS SYSTEM
 // =============================================================================
@@ -851,6 +912,13 @@ export const ToolTypes = {
   CONTACTS_CREATE: "contacts_create",
   CONTACTS_UPDATE: "contacts_update",
   CONTACTS_DELETE: "contacts_delete",
+  IONOS_DOMAIN_AVAILABILITY: "ionos_domain_availability",
+  IONOS_DOMAIN_RECOMMENDATIONS: "ionos_domain_recommendations",
+  IONOS_DNS_LIST_ZONES: "ionos_dns_list_zones",
+  IONOS_DNS_GET_ZONE: "ionos_dns_get_zone",
+  IONOS_DNS_CREATE_RECORDS: "ionos_dns_create_records",
+  IONOS_DNS_UPDATE_RECORD: "ionos_dns_update_record",
+  IONOS_DNS_DELETE_RECORD: "ionos_dns_delete_record",
 } as const;
 
 export type ToolType = typeof ToolTypes[keyof typeof ToolTypes];
@@ -874,6 +942,14 @@ export const toolCallSchema = z.object({
     "say",       // HD voice output (no alias needed)
     "soundboard", // Play a synthesized sound effect by name
     // ssh: persistent 2-way connection
+    // Desktop computer use
+    "computer_screenshot",
+    "computer_click",
+    "computer_type",
+    "computer_key",
+    "computer_scroll",
+    "computer_move",
+    "computer_wait",
     
     // ==========================================================================
     // LEGACY NAMES (maintained for backward compatibility)
@@ -927,6 +1003,10 @@ export const toolCallSchema = z.object({
     "debug_echo",
     // Contacts
     "contacts_list", "contacts_search", "contacts_get", "contacts_create", "contacts_update", "contacts_delete",
+    // IONOS domain and DNS
+    "ionos_domain_availability", "ionos_domain_recommendations",
+    "ionos_dns_list_zones", "ionos_dns_get_zone", "ionos_dns_create_records",
+    "ionos_dns_update_record", "ionos_dns_delete_record",
     "copilot_send_report",
     // Twilio SMS/Voice
     "sms_send", "sms_list", "call_make", "call_list",

@@ -15,6 +15,7 @@
  */
 import type { FunctionDeclaration } from "@google/genai";
 import { geminiFunctionDeclarations } from "./gemini-tools";
+import { jitToolProtocol } from "./services/jit-tool-protocol";
 
 export const guestToolDeclarations: FunctionDeclaration[] = [
   // ═══════════════════════════════════════════════════════════════════════════
@@ -60,20 +61,6 @@ export const guestToolDeclarations: FunctionDeclaration[] = [
       properties: {
         query: { type: "string", description: "Search query" },
         maxResults: { type: "number", description: "Max results to return (default: 10)" }
-      },
-      required: ["query"]
-    }
-  },
-  {
-    name: "exa_search",
-    description: "Search the web using Exa (neural search engine)",
-    parametersJsonSchema: {
-      type: "object",
-      properties: {
-        query: { type: "string", description: "Search query" },
-        maxResults: { type: "number", description: "Max results to return (default: 10)" },
-        useAutoprompt: { type: "boolean", description: "Whether to use autoprompt (default: true)" },
-        type: { type: "string", enum: ["neural", "keyword"], description: "Search type (default: neural)" }
       },
       required: ["query"]
     }
@@ -135,8 +122,8 @@ const REMOVED_TOOLS = new Set([
 /**
  * Get tool declarations based on authentication status
  * 
- * Strategy: Include all tools as native function declarations.
- * Only filter out unused tools (Tavily, Perplexity).
+ * Compatibility helper for callers that still need the complete declaration set.
+ * The chat route uses getJitToolDeclarations() to select a request-scoped subset.
  * 
  * @param isAuthenticated - Whether the user is authenticated
  * @returns The appropriate tool set (full or guest)
@@ -154,6 +141,23 @@ export function getToolDeclarations(isAuthenticated: boolean): FunctionDeclarati
     // Return limited guest tool set
     return guestToolDeclarations;
   }
+}
+
+export async function getJitToolDeclarations(
+  isAuthenticated: boolean,
+  userQuery: string,
+): Promise<{
+  declarations: FunctionDeclaration[];
+  prediction?: { categories: string[]; confidence: number; reasoning: string };
+}> {
+  if (!isAuthenticated) {
+    return { declarations: guestToolDeclarations };
+  }
+
+  const nativeTools = geminiFunctionDeclarations.filter(
+    tool => !REMOVED_TOOLS.has(tool.name ?? "")
+  );
+  return jitToolProtocol.selectToolDeclarations(userQuery, nativeTools);
 }
 
 

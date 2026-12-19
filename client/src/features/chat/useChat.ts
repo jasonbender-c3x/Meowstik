@@ -3,6 +3,7 @@ import type { Chat, Message } from "@shared/schema";
 import { useTTS } from "@/contexts/tts-context";
 import { playSound } from "@/lib/soundboard";
 import { StreamingSentenceSplitter } from "./streamingSpeech";
+import { getRecentClientErrors, reportClientError } from "@/lib/client-error-reporter";
 
 interface Attachment {
   id: string;
@@ -22,6 +23,7 @@ interface UseChatOptions {
   loadChats: (autoSelect?: boolean) => Promise<void>;
   setIsWorkbenchOpen: (open: boolean) => void;
   setWorkbenchTab: (tab: "editor" | "terminal") => void;
+  onExecutionError?: (interactionId?: string, messageId?: string) => void;
 }
 
 function buildTempAIMessage(
@@ -66,6 +68,7 @@ export function useChat({
   loadChats,
   setIsWorkbenchOpen,
   setWorkbenchTab,
+  onExecutionError,
 }: UseChatOptions) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
@@ -241,6 +244,7 @@ export function useChat({
             size: a.size,
             dataUrl: a.dataUrl,
           })),
+          clientErrors: getRecentClientErrors(),
         }),
       });
 
@@ -593,6 +597,12 @@ export function useChat({
                   continue;
                 }
                 console.log("[SSE] Done event received");
+                const failedToolResults = (data.toolResults || []).filter(
+                  (toolResult: { success?: boolean }) => toolResult.success === false,
+                );
+                if (failedToolResults.length > 0) {
+                  onExecutionError?.(data.debugInteractionId, data.debugMessageId);
+                }
                 if (sseTimeoutId !== null) {
                   clearTimeout(sseTimeoutId);
                   sseTimeoutId = null;
@@ -692,6 +702,7 @@ export function useChat({
         console.log("[handleSendMessage] Request aborted by user");
       } else {
         console.error("[handleSendMessage] Failed to send message:", error);
+        reportClientError(error, "chat.send");
       }
       if (
         abortControllerRef.current &&

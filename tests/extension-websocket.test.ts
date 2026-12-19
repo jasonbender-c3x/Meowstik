@@ -6,13 +6,13 @@ import { WebSocket } from "ws";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   dispatchToExtension,
+  controlGemini,
   getConnectedExtensions,
   sendToExtension,
   setupExtensionWebSocket,
 } from "../server/websocket-extension";
 
 vi.mock("../server/services/computer-use", () => ({ computerUseService: {} }));
-vi.mock("../server/services/desktop-relay-service", () => ({ desktopRelayService: {} }));
 vi.mock("../server/storage", () => ({ storage: {} }));
 vi.mock("@google/genai", () => ({ GoogleGenAI: class {} }));
 
@@ -102,6 +102,30 @@ describe("extension WebSocket registry", () => {
     const rejected = expect(pending).rejects.toThrow("Extension disconnected");
     client.close();
     await rejected;
+  });
+
+  it("sends one Gemini control request for one submit action", async () => {
+    const client = await connect(["gemini_control"]);
+    const incoming = once(client, "message");
+    const result = controlGemini("submit", {
+      text: "hello",
+      injectDesktopCommander: true,
+    }, 42);
+    const request = JSON.parse((await incoming)[0].toString());
+
+    expect(request).toMatchObject({
+      type: "gemini_control",
+      action: "submit",
+      params: {
+        text: "hello",
+        injectDesktopCommander: true,
+      },
+      tabId: 42,
+    });
+    expect(request.action).toBe("submit");
+
+    client.send(JSON.stringify({ id: request.id, result: { success: true, submitted: true } }));
+    await expect(result).resolves.toMatchObject({ result: { submitted: true } });
   });
 
   it("keeps replacement requests alive when the previous socket closes", async () => {
