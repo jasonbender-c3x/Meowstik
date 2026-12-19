@@ -36,6 +36,7 @@
  * @see https://github.com/molefrog/wouter
  */
 import { Switch, Route } from "wouter";
+import { useEffect } from "react";
 
 /**
  * TanStack Query (React Query) client instance
@@ -73,24 +74,19 @@ import { TooltipProvider } from "@/components/ui/tooltip";
  * 
  * NotFound: 404 fallback page for unmatched routes
  * Home: Main chat interface with AI conversation
- * EditorPage: HTML/CSS/JS code editor with Monaco
  * PreviewPage: Live preview of editor content
  * GoogleServicesPage: Google Workspace integrations dashboard
  */
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
-import EditorPage from "@/pages/editor";
 import PreviewPage from "@/pages/preview";
 import GoogleServicesPage from "@/pages/google-services";
 import HelpPage from "@/pages/help";
 import MusicGenerationPage from "@/pages/music-generation";
 import ExpressiveSpeechPage from "@/pages/expressive-speech";
 import ImageGenerationPage from "@/pages/image-generation";
-import TerminalPage from "@/pages/terminal";
 import DebugPage from "@/pages/debug";
 import SettingsPage from "@/pages/settings";
-import PythonSandboxPage from "@/pages/python-sandbox";
-import WebSearchPage from "@/pages/web-search";
 
 import MarkdownPlaygroundPage from "@/pages/markdown-playground";
 import EvolutionPage from "@/pages/evolution";
@@ -102,8 +98,6 @@ import DatabaseExplorerPage from "@/pages/database-explorer";
 import LivePage from "@/pages/live";
 import WatchPage from "@/pages/watch";
 import GlassesPage from "@/pages/glasses";
-import CollaboratePage from "@/pages/collaborate";
-import ProposalDesktopCollaborationPage from "@/pages/proposal-desktop-collaboration";
 import WorkspacePage from "@/pages/workspace";
 import VisionPage from "@/pages/vision";
 import DocsPage from "@/pages/docs";
@@ -111,20 +105,28 @@ import AgentSettingsPage from "@/pages/agent-settings";
 import LandingPage from "@/pages/landing";
 import PublicLandingPage from "@/pages/public-pages";
 import WorkerDashboardPage from "@/pages/worker-dashboard";
-import InstallPage from "@/pages/install";
 
 import LoginPage from "@/pages/login";
 import AudioSettingsPage from "@/pages/audio-settings";
-import VoiceLabPage from "@/pages/voice-lab";
+import VoiceLabPage from "@/pages/speech-settings";
 import SoundSettingsPage from "@/pages/sound-settings";
-import CommunicationsPage from "@/pages/communications";
 import PromptComposerPage from "@/pages/prompt-composer";
+import ReadToMePage from "@/pages/read-to-me";
+import RuntimePage from "@/pages/runtime";
+import EnvironmentPage from "@/pages/environment";
+import LogsPage from "@/pages/logs";
+import GitPage from "@/pages/git";
+import PublishingPage from "@/pages/publishing";
+import DeploymentsPage from "@/pages/deployments";
+import NetworkingPage from "@/pages/networking";
+import SnapshotsPage from "@/pages/snapshots";
 import PersonalityPacksPage from "@/pages/personality-packs";
 
 import { TTSProvider } from "@/contexts/tts-context";
 import { LocalDriveProvider } from "@/contexts/LocalDriveContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/protected-route";
+import { installClientErrorReporting } from "@/lib/client-error-reporter";
 
 // ============================================================================
 // ROUTER COMPONENT
@@ -140,7 +142,6 @@ import { ProtectedRoute } from "@/components/protected-route";
  * │  Path          │  Component            │  Description                      │
  * ├────────────────┼───────────────────────┼───────────────────────────────────┤
  * │  /             │  Home                 │  Main AI chat interface           │
- * │  /editor       │  EditorPage           │  Code editor (HTML/CSS/JS)        │
  * │  /preview      │  PreviewPage          │  Live preview of editor code      │
  * │  /google       │  GoogleServicesPage   │  Google Workspace dashboard       │
  * │  *             │  NotFound             │  404 fallback for unmatched URLs  │
@@ -155,7 +156,6 @@ import { ProtectedRoute } from "@/components/protected-route";
  * 
  * @example
  * // URL: "/" renders Home component
- * // URL: "/editor" renders EditorPage component
  * // URL: "/unknown" renders NotFound component
  */
 function Router() {
@@ -164,7 +164,6 @@ function Router() {
       {/* Public Routes - No authentication required */}
       <Route path="/login" component={LoginPage} />
       <Route path="/landing" component={LandingPage} />
-      <Route path="/install" component={InstallPage} />
       <Route path="/website">{() => <PublicLandingPage page="website" />}</Route>
       <Route path="/wiki">{() => <PublicLandingPage page="wiki" />}</Route>
       <Route path="/projects">{() => <PublicLandingPage page="projects" />}</Route>
@@ -172,10 +171,6 @@ function Router() {
       {/* Protected Routes - Authentication required */}
       <Route path="/">
         {() => <ProtectedRoute><Home /></ProtectedRoute>}
-      </Route>
-      
-      <Route path="/editor">
-        {() => <ProtectedRoute><EditorPage /></ProtectedRoute>}
       </Route>
       
       <Route path="/preview">
@@ -204,16 +199,45 @@ function Router() {
         {() => <ProtectedRoute><SoundSettingsPage /></ProtectedRoute>}
       </Route>
       
-      <Route path="/communications">
-        {() => <ProtectedRoute><CommunicationsPage /></ProtectedRoute>}
+
+      <Route path="/read-to-me">
+        {() => <ProtectedRoute><ReadToMePage /></ProtectedRoute>}
       </Route>
       
       <Route path="/image">
         {() => <ProtectedRoute><ImageGenerationPage /></ProtectedRoute>}
       </Route>
       
-      <Route path="/terminal">
-        {() => <ProtectedRoute><TerminalPage /></ProtectedRoute>}
+      <Route path="/runtime">
+        {() => <ProtectedRoute><RuntimePage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/environment">
+        {() => <ProtectedRoute><EnvironmentPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/logs">
+        {() => <ProtectedRoute><LogsPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/git">
+        {() => <ProtectedRoute><GitPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/publishing">
+        {() => <ProtectedRoute><PublishingPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/deployments">
+        {() => <ProtectedRoute><DeploymentsPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/networking">
+        {() => <ProtectedRoute><NetworkingPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/snapshots">
+        {() => <ProtectedRoute><SnapshotsPage /></ProtectedRoute>}
       </Route>
 
       <Route path="/worker-dashboard">
@@ -232,15 +256,6 @@ function Router() {
         {() => <ProtectedRoute><AudioSettingsPage /></ProtectedRoute>}
       </Route>
       
-      <Route path="/python">
-        {() => <ProtectedRoute><PythonSandboxPage /></ProtectedRoute>}
-      </Route>
-      
-      <Route path="/testing">{() => { window.location.href = '/browser'; return null; }}</Route>
-      
-      <Route path="/search">
-        {() => <ProtectedRoute><WebSearchPage /></ProtectedRoute>}
-      </Route>
       
 
 
@@ -284,12 +299,8 @@ function Router() {
         {() => <ProtectedRoute><GlassesPage /></ProtectedRoute>}
       </Route>
       
-      <Route path="/collaborate">
-        {() => <ProtectedRoute><CollaboratePage /></ProtectedRoute>}
-      </Route>
-      
-      <Route path="/proposals/desktop-collaboration">
-        {() => <ProtectedRoute><ProposalDesktopCollaborationPage /></ProtectedRoute>}
+      <Route path="/live-mode">
+        {() => <ProtectedRoute><LivePage /></ProtectedRoute>}
       </Route>
       
       <Route path="/workspace">
@@ -361,6 +372,8 @@ function Router() {
  * createRoot(document.getElementById("root")!).render(<App />);
  */
 function App() {
+  useEffect(() => installClientErrorReporting(), []);
+
   return (
     // QueryClientProvider: Makes React Query available throughout the app
     // The client instance is imported from ./lib/queryClient.ts
@@ -401,5 +414,3 @@ function App() {
  * This is the single entry point for the React application
  */
 export default App;
-
-

@@ -32,10 +32,9 @@ const router = Router();
 const FILE_PATHS: Record<string, string> = {
   "prime-directive": path.resolve(process.cwd(), "prompts", "core-directives.md"),
   personality:       path.resolve(process.cwd(), "prompts", "personality.md"),
+  tools:             path.resolve(process.cwd(), "prompts", "tools.md"),
   "short-term-memory": path.resolve(process.cwd(), "logs", "Short_Term_Memory.md"),
   cache:             path.resolve(process.cwd(), "logs", "cache.md"),
-  // Per-verbosity-mode instruction files (prompts/verbosity/<mode>.md).
-  // These are the single source of truth for what each mode means.
   "verbosity-mute":         path.resolve(process.cwd(), "prompts", "verbosity", "mute.md"),
   "verbosity-low":          path.resolve(process.cwd(), "prompts", "verbosity", "low.md"),
   "verbosity-normal":       path.resolve(process.cwd(), "prompts", "verbosity", "normal.md"),
@@ -70,7 +69,6 @@ const writeLimiter = rateLimit({
 /**
  * GET /api/prompt-composer/components
  * Returns a size-annotated breakdown of every assembled prompt section.
- * Optional query param: ?verbosity=<mute|low|normal|experimental> (default: normal)
  */
 router.get("/components", readLimiter, (_req: Request, res: Response) => {
   try {
@@ -94,7 +92,6 @@ router.get("/components", readLimiter, (_req: Request, res: Response) => {
 /**
  * GET /api/prompt-composer/preview
  * Returns the fully assembled system prompt string.
- * Optional query param: ?verbosity=<mute|low|normal|experimental> (default: normal)
  */
 router.get("/preview", readLimiter, async (_req: Request, res: Response) => {
   try {
@@ -118,9 +115,7 @@ router.get("/preview", readLimiter, async (_req: Request, res: Response) => {
 /**
  * GET /api/prompt-composer/file/:name
  * Read the raw content of an editable prompt file.
- * Supported names: prime-directive | personality | short-term-memory | cache
- *                  verbosity-mute | verbosity-low | verbosity-normal |
- *                  verbosity-experimental
+ * Supported names: prime-directive | personality | tools | short-term-memory | cache
  *                  environment-metadata (read-only, computed)
  */
 router.get("/file/:name", readLimiter, (req: Request, res: Response) => {

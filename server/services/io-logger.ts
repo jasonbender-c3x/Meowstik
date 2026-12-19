@@ -153,6 +153,12 @@ export interface LoggedInput {
   userMessage: string;
   conversationHistory: Array<{ role: string; content: string }>;
   attachments: Array<{ type: string; filename: string; size: number; mimeType?: string }>;
+  availableTools?: Array<{
+    name?: string;
+    description?: string;
+    parametersJsonSchema?: unknown;
+    parameters?: unknown;
+  }>;
   model: string;
   totalInputTokensEstimate: number;
 }
@@ -201,6 +207,9 @@ class IOLogger {
       role: msg.role,
       content: redactCredentials(msg.content)
     }));
+    const redactedTools = (data.availableTools || []).map(tool =>
+      redactObjectCredentials(tool)
+    );
 
     const breakdown = data.systemPromptBreakdown;
     const breakdownSection = breakdown ? `
@@ -238,6 +247,27 @@ ${data.attachments.map((att, idx) => `
 `).join('\n')}
 ` : '';
 
+    const toolsSection = redactedTools.length > 0 ? `
+## Available Tools (${redactedTools.length})
+
+These are the function tools supplied to the model for this request. Tool results and execution details are recorded in the output log.
+
+${redactedTools.map((tool, idx) => `
+### ${idx + 1}. ${tool.name || 'Unnamed tool'}
+${tool.description ? `\n${tool.description}\n` : ''}
+${tool.parametersJsonSchema || tool.parameters ? `
+**Parameters:**
+\`\`\`json
+${JSON.stringify(tool.parametersJsonSchema || tool.parameters, null, 2)}
+\`\`\`
+` : ''}
+`).join('\n')}
+` : `
+## Available Tools
+
+No function tools were supplied for this request.
+`;
+
     // RAG Section removed
 
     const content = `# LLM INPUT LOG
@@ -271,6 +301,7 @@ ${redactedUserMessage}
 
 ${historySection}
 ${attachmentsSection}
+${toolsSection}
 
 ---
 

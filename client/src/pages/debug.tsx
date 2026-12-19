@@ -32,7 +32,8 @@ import { cn } from "@/lib/utils";
 
 interface LLMInteraction {
   id: string;
-  timestamp: string;
+  timestamp?: string;
+  createdAt?: string | number;
   chatId: string;
   messageId: string;
   systemPrompt: string;
@@ -52,6 +53,15 @@ interface LLMInteraction {
     inputTokens: number;
     outputTokens: number;
   };
+}
+
+interface OrchestrationLogEntry {
+  id: string;
+  timestamp?: string;
+  level?: string;
+  stream?: string;
+  text: string;
+  meta?: string;
 }
 
 export default function DebugPage() {
@@ -77,7 +87,10 @@ export default function DebugPage() {
     timing: false
   });
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [dataSource, setDataSource] = useState<"memory" | "persistent">("memory");
+  const [dataSource, setDataSource] = useState<"memory" | "persistent">("persistent");
+  const [orchestrationLogs, setOrchestrationLogs] = useState<OrchestrationLogEntry[]>([]);
+  const [orchestrationLoading, setOrchestrationLoading] = useState(false);
+  const [orchestrationError, setOrchestrationError] = useState<string | null>(null);
 
   const toggleSection = (section: string) => {
     setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
@@ -100,6 +113,15 @@ export default function DebugPage() {
       if (response.ok) {
         const data = await response.json();
         setInteractions(data);
+        const params = new URLSearchParams(window.location.search);
+        const interactionId = params.get("interaction");
+        const messageId = params.get("messageId");
+        if (interactionId || messageId) {
+          setSelectedInteraction(data.find((interaction: LLMInteraction) =>
+            interaction.id === interactionId || interaction.messageId === messageId
+          ) ?? null);
+          setDetailTab("outputs");
+        }
       } else {
         const err = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
         setDbError(err.error || `HTTP ${response.status}`);
@@ -115,6 +137,11 @@ export default function DebugPage() {
   }, [dataSource]);
 
   const clearInteractions = async () => {
+    if (dataSource === "persistent") {
+      setDbError("Persistent conversations are retained in the database. Use retention cleanup from the Logs page.");
+      return;
+    }
+
     try {
       await fetch('/api/debug/llm', { method: 'DELETE' });
       setInteractions([]);
@@ -124,11 +151,41 @@ export default function DebugPage() {
     }
   };
 
+  const loadOrchestrationLogs = useCallback(async () => {
+    setOrchestrationLoading(true);
+    setOrchestrationError(null);
+
+    try {
+      const response = await fetch("/api/logs/overview?sourceId=logs%3Aorchestration&limit=100");
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(data?.error || `HTTP ${response.status}`);
+      }
+
+      setOrchestrationLogs(data?.selectedSource?.entries ?? []);
+    } catch (error) {
+      console.error("Failed to load orchestration logs:", error);
+      setOrchestrationError(error instanceof Error ? error.message : "Network error");
+      setOrchestrationLogs([]);
+    } finally {
+      setOrchestrationLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadInteractions();
     const interval = setInterval(loadInteractions, 5000);
     return () => clearInterval(interval);
   }, [loadInteractions]);
+
+  useEffect(() => {
+    if (!selectedInteraction || detailTab !== "orchestration") return;
+
+    loadOrchestrationLogs();
+    const interval = setInterval(loadOrchestrationLogs, 5000);
+    return () => clearInterval(interval);
+  }, [detailTab, loadOrchestrationLogs, selectedInteraction]);
 
   const filteredInteractions = interactions.filter(interaction => {
     if (!searchQuery.trim()) return true;
@@ -141,8 +198,9 @@ export default function DebugPage() {
     );
   });
 
-  const formatTime = (timestamp: string) => {
-    const date = new Date(timestamp);
+  const formatTime = (timestamp?: string, createdAt?: string | number) => {
+    const date = new Date(timestamp ?? createdAt ?? "");
+    if (Number.isNaN(date.getTime())) return "—";
     return date.toLocaleTimeString('en-US', { hour12: false }) + '.' + date.getMilliseconds().toString().padStart(3, '0');
   };
 
@@ -287,7 +345,7 @@ export default function DebugPage() {
                   >
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-xs opacity-70">
-                        {formatTime(interaction.timestamp)}
+                        {formatTime(interaction.timestamp, interaction.createdAt)}
                       </span>
                       <Badge
                         variant={selectedInteraction?.id === interaction.id ? "secondary" : "outline"}
@@ -358,7 +416,7 @@ export default function DebugPage() {
                     Interaction Details
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    {formatTime(selectedInteraction.timestamp)} • {selectedInteraction.model}
+                    {formatTime(selectedInteraction.timestamp, selectedInteraction.createdAt)} • {selectedInteraction.model}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -749,6 +807,82 @@ export default function DebugPage() {
                   <TabsContent value="orchestration" className="h-full mt-0">
                     <ScrollArea className="h-full">
                       <div className="p-4 space-y-4">
+                        <div className="flex items-start justify-between gap-4 rounded-lg border border-indigo-500/30 bg-indigo-500/10 p-4">
+                          <div>
+                            <h3 className="text-sm font-semibold flex items-center gap-2">
+                              <Network className="h-4 w-4 text-indigo-400" />
+                              Live orchestration stream
+                            </h3>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              These are the latest structured orchestration events. This interaction does not currently carry an orchestration session ID, so entries are not presented as an exact one-to-one trace.
+                            </p>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={loadOrchestrationLogs}
+                            disabled={orchestrationLoading}
+                            data-testid="button-refresh-orchestration"
+                          >
+                            {orchestrationLoading ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <RefreshCw className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
+
+                        {orchestrationError && (
+                          <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm">
+                            <div className="flex items-center gap-2 text-red-400 font-medium">
+                              <AlertCircle className="h-4 w-4" />
+                              Unable to load orchestration logs
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-2">{orchestrationError}</p>
+                          </div>
+                        )}
+
+                        {!orchestrationError && !orchestrationLoading && orchestrationLogs.length === 0 && (
+                          <div className="rounded-lg border border-dashed border-border p-8 text-center">
+                            <Network className="h-10 w-10 mx-auto mb-3 text-muted-foreground opacity-50" />
+                            <p className="text-sm font-medium">No orchestration events yet</p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Events will appear here when an orchestrated task emits structured logs.
+                            </p>
+                          </div>
+                        )}
+
+                        {orchestrationLogs.length > 0 && (
+                          <div className="space-y-2">
+                            {orchestrationLogs.map((entry) => (
+                              <div key={entry.id} className="rounded-lg border border-border bg-card p-3">
+                                <div className="flex items-center justify-between gap-3 mb-2">
+                                  <div className="flex items-center gap-2">
+                                    <Badge
+                                      variant={entry.level === "error" || entry.level === "critical" ? "destructive" : "outline"}
+                                      className="text-[10px] uppercase"
+                                    >
+                                      {entry.level || "log"}
+                                    </Badge>
+                                    {entry.stream && (
+                                      <span className="text-xs text-muted-foreground">{entry.stream}</span>
+                                    )}
+                                  </div>
+                                  <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                                    {entry.timestamp ? new Date(entry.timestamp).toLocaleString() : "—"}
+                                  </span>
+                                </div>
+                                <p className="text-sm whitespace-pre-wrap break-words">{entry.text}</p>
+                                {entry.meta && (
+                                  <pre className="mt-2 max-h-40 overflow-auto rounded bg-muted/50 p-2 text-[11px] text-muted-foreground whitespace-pre-wrap break-words">
+                                    {entry.meta}
+                                  </pre>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
                         {/* Metadata */}
                         <Collapsible open={expandedSections.metadata} onOpenChange={() => toggleSection('metadata')}>
                           <CollapsibleTrigger className="flex items-center justify-between w-full p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/30 hover:bg-indigo-500/15 transition-colors">
@@ -786,7 +920,11 @@ export default function DebugPage() {
                               </div>
                               <div>
                                 <p className="text-xs text-muted-foreground mb-1">Timestamp</p>
-                                <p className="font-mono text-sm">{new Date(selectedInteraction.timestamp).toLocaleString()}</p>
+                                <p className="font-mono text-sm">
+                                  {selectedInteraction.timestamp
+                                    ? new Date(selectedInteraction.timestamp).toLocaleString()
+                                    : "—"}
+                                </p>
                               </div>
                               {selectedInteraction.tokenEstimate && (
                                 <>

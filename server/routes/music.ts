@@ -16,7 +16,7 @@ const router = Router();
  */
 router.post("/generate", async (req, res) => {
   try {
-    const { prompt, negativePrompt, bpm, density, brightness, scale, mode } = req.body;
+    const { prompt, negativePrompt, bpm, density, brightness, scale, mode, model } = req.body;
     
     if (!prompt || typeof prompt !== "string") {
       return res.status(400).json({ error: "Prompt is required" });
@@ -29,7 +29,8 @@ router.post("/generate", async (req, res) => {
       density: density ?? 0.5,
       brightness: brightness ?? 0.5,
       scale: scale ?? "C_MAJOR",
-      mode: mode ?? "QUALITY"
+      mode: mode ?? "QUALITY",
+      model: model === "lyria-3.5" ? "lyria-3.5" : "lyria-3-clip-preview",
     });
 
     if (!result.success) {

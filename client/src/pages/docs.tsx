@@ -32,7 +32,6 @@ const docCategories = [
     icon: "📦",
     docs: [
       { slug: "install-browser-extension", title: "Browser Extension", path: "ragent/install-browser-extension.md" },
-      { slug: "install-desktop-agent", title: "Desktop Agent", path: "ragent/install-desktop-agent.md" },
     ]
   },
   {
@@ -181,16 +180,10 @@ export default function DocsPage() {
               
               {/* Quick Actions */}
               <div className="grid grid-cols-2 gap-2">
-                <Link href="/install">
-                  <Button variant="outline" size="sm" className="w-full gap-1 text-xs" data-testid="link-install">
-                    <Download className="h-3 w-3" />
-                    Install
-                  </Button>
-                </Link>
-                <Link href="/collaborate">
-                  <Button variant="outline" size="sm" className="w-full gap-1 text-xs" data-testid="link-collaborate">
+                <Link href="/live-mode">
+                  <Button variant="outline" size="sm" className="w-full col-span-2 gap-1 text-xs" data-testid="link-live-mode">
                     <MonitorSmartphone className="h-3 w-3" />
-                    Collab
+                    Live Mode
                   </Button>
                 </Link>
               </div>

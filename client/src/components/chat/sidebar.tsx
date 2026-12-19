@@ -78,14 +78,11 @@ import {
   PanelLeftClose,
   PanelLeft,
   Bug,
-  Terminal,
-  Code,
   Music,
   Mic,
   Image,
   Cloud,
   FileCode,
-  TestTube,
   Globe,
   Radio,
   RefreshCw,
@@ -96,8 +93,13 @@ import {
   User,
   Info,
   Search,
-  Phone,
-  ListTodo
+  BookOpen,
+  Rocket,
+  Server,
+  Shield,
+  FileText,
+  GitBranch,
+  Save
 } from "lucide-react";
 
 import { useAppSession } from "@/hooks/use-app-session";
@@ -503,20 +505,20 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   </Button>
                 </Link>
                 
-                {/* AI Desktop Collaboration Button */}
-                <Link href="/collaborate">
+                {/* Live Mode Button */}
+                <Link href="/live-mode">
                   <Button 
                     variant="ghost" 
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/collaborate" && "bg-secondary/50 text-foreground"
+                      location === "/live-mode" && "bg-secondary/50 text-foreground"
                     )}
-                    title={effectiveCollapsed ? "Collaborate" : undefined}
-                    data-testid="button-collaborate"
+                    title={effectiveCollapsed ? "Live Mode" : undefined}
+                    data-testid="button-live-mode"
                   >
                     <Radio className="h-4 w-4" />
-                    {!effectiveCollapsed && "Collaborate"}
+                    {!effectiveCollapsed && "Live Mode"}
                   </Button>
                 </Link>
 
@@ -540,71 +542,19 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                 {/* Tools Section Header */}
                 {!effectiveCollapsed && <h3 className="text-xs font-semibold text-muted-foreground mb-2 mt-4 px-2">Tools</h3>}
                 
-                {/* Python Sandbox Button */}
-                <Link href="/python">
-                  <Button 
-                    variant="ghost" 
+                <Link href="/read-to-me">
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/python" && "bg-secondary/50 text-foreground"
+                      location === "/read-to-me" && "bg-secondary/50 text-foreground"
                     )}
-                    title={effectiveCollapsed ? "Python Sandbox" : undefined}
-                    data-testid="button-python"
+                    title={effectiveCollapsed ? "Read to Me" : undefined}
+                    data-testid="button-read-to-me"
                   >
-                    <FileCode className="h-4 w-4" />
-                    {!effectiveCollapsed && "Python Sandbox"}
-                  </Button>
-                </Link>
-                
-                {/* Playwright Testing Button */}
-                <Link href="/testing">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/testing" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Playwright Testing" : undefined}
-                    data-testid="button-testing"
-                  >
-                    <TestTube className="h-4 w-4" />
-                    {!effectiveCollapsed && "Playwright Testing"}
-                  </Button>
-                </Link>
-                
-                {/* Web Search Button */}
-                <Link href="/search">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/search" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Web Search" : undefined}
-                    data-testid="button-web-search"
-                  >
-                    <Globe className="h-4 w-4" />
-                    {!effectiveCollapsed && "Web Search"}
-                  </Button>
-                </Link>
-                
-                {/* Communications Button (SMS, Voice Calls) */}
-                <Link href="/communications">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/communications" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Communications" : undefined}
-                    data-testid="button-communications"
-                  >
-                    <Phone className="h-4 w-4" />
-                    {!effectiveCollapsed && "Communications"}
+                    <BookOpen className="h-4 w-4" />
+                    {!effectiveCollapsed && "Read to Me"}
                   </Button>
                 </Link>
                 
@@ -642,40 +592,134 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   </Button>
                 </Link>
                 
-                {/* Editor Button */}
-                <Link href="/editor">
-                  <Button 
-                    variant="ghost" 
+                <Link href="/runtime">
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/editor" && "bg-secondary/50 text-foreground"
+                      location === "/runtime" && "bg-secondary/50 text-foreground"
                     )}
-                    title={effectiveCollapsed ? "Editor" : undefined}
-                    data-testid="button-editor"
+                    title={effectiveCollapsed ? "Runtime" : undefined}
+                    data-testid="button-runtime"
                   >
-                    <Code className="h-4 w-4" />
-                    {!effectiveCollapsed && "Editor"}
+                    <Server className="h-4 w-4" />
+                    {!effectiveCollapsed && "Runtime"}
                   </Button>
                 </Link>
-                
-                {/* Terminal Button */}
-                <Link href="/terminal">
-                  <Button 
-                    variant="ghost" 
+
+                <Link href="/publishing">
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/terminal" && "bg-secondary/50 text-foreground"
+                      location === "/publishing" && "bg-secondary/50 text-foreground"
                     )}
-                    title={effectiveCollapsed ? "Terminal" : undefined}
-                    data-testid="button-terminal"
+                    title={effectiveCollapsed ? "Publishing" : undefined}
+                    data-testid="button-publishing"
                   >
-                    <Terminal className="h-4 w-4" />
-                    {!effectiveCollapsed && "Terminal"}
+                    <Rocket className="h-4 w-4" />
+                    {!effectiveCollapsed && "Publishing"}
                   </Button>
                 </Link>
-                
+
+                <Link href="/deployments">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/deployments" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Deployments" : undefined}
+                    data-testid="button-deployments"
+                  >
+                    <History className="h-4 w-4" />
+                    {!effectiveCollapsed && "Deployments"}
+                  </Button>
+                </Link>
+
+                <Link href="/networking">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/networking" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Networking" : undefined}
+                    data-testid="button-networking"
+                  >
+                    <Globe className="h-4 w-4" />
+                    {!effectiveCollapsed && "Networking"}
+                  </Button>
+                </Link>
+
+                <Link href="/snapshots">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/snapshots" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Snapshots" : undefined}
+                    data-testid="button-snapshots"
+                  >
+                    <Save className="h-4 w-4" />
+                    {!effectiveCollapsed && "Snapshots"}
+                  </Button>
+                </Link>
+
+                <Link href="/environment">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/environment" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Environment" : undefined}
+                    data-testid="button-environment"
+                  >
+                    <Shield className="h-4 w-4" />
+                    {!effectiveCollapsed && "Environment"}
+                  </Button>
+                </Link>
+
+                <Link href="/logs">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/logs" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Logs" : undefined}
+                    data-testid="button-logs"
+                  >
+                    <FileText className="h-4 w-4" />
+                    {!effectiveCollapsed && "Logs"}
+                  </Button>
+                </Link>
+
+                <Link href="/git">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/git" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Git" : undefined}
+                    data-testid="button-git"
+                  >
+                    <GitBranch className="h-4 w-4" />
+                    {!effectiveCollapsed && "Git"}
+                  </Button>
+                </Link>
+                 
                 {/* Debug Button (was Activity) */}
                 <Link href="/debug">
                   <Button 
@@ -743,23 +787,6 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   >
                     <Brain className="h-4 w-4" />
                     {!effectiveCollapsed && "Prompt Composer"}
-                  </Button>
-                </Link>
-
-                {/* Tasks Button */}
-                <Link href="/todos">
-                  <Button
-                    variant="ghost"
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/todos" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Tasks" : undefined}
-                    data-testid="button-todos"
-                  >
-                    <ListTodo className="h-4 w-4" />
-                    {!effectiveCollapsed && "Tasks"}
                   </Button>
                 </Link>
 
@@ -865,23 +892,6 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   </Button>
                 </Link>
 
-                {/* Install & Agent Button */}
-                <Link href="/install">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/install" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Install Agent" : undefined}
-                    data-testid="button-install"
-                  >
-                    <Cloud className="h-4 w-4" />
-                    {!effectiveCollapsed && "Install Agent"}
-                  </Button>
-                </Link>
-                
                 {/* Settings Button */}
                 <Link href="/settings">
                   <Button 
@@ -1060,6 +1070,3 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
     </>
   );
 }
-
-
-

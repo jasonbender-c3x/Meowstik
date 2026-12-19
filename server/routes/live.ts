@@ -1,25 +1,46 @@
 
 import { Router } from "express";
+import crypto from "crypto";
 import * as geminiLive from "../integrations/gemini-live";
+import { nativeBrowserSessionService } from "../services/native-browser-session";
 
 const router = Router();
 
 router.post("/session", async (req, res) => {
   try {
-    const { sessionId, voiceName, systemInstruction } = req.body;
+    const { voiceName, systemInstruction } = req.body;
 
-    if (!sessionId) {
-      return res
-        .status(400)
-        .json({ success: false, error: "sessionId is required" });
+    const ownerId = (req as any).authStatus?.userId || (req.user as any)?.id;
+    if (!ownerId) {
+      return res.status(401).json({ success: false, error: "Authentication required" });
+    }
+
+    const sessionId = `live_${crypto.randomUUID()}`;
+    const browserSessionId = `browser_${crypto.randomUUID()}`;
+    try {
+      await nativeBrowserSessionService.createSession(browserSessionId, ownerId);
+    } catch (error) {
+      return res.status(503).json({
+        success: false,
+        error: error instanceof Error
+          ? `Unable to launch the native headed browser: ${error.message}`
+          : "Unable to launch the native headed browser",
+      });
     }
 
     const result = await geminiLive.createLiveSession(sessionId, {
       voiceName,
       systemInstruction,
+      enableServerTools: req.isAuthenticated?.() === true,
+      enableComputerUse: true,
+      ownerId,
+      nativeBrowserSessionId: browserSessionId,
     });
 
-    res.json(result);
+    if (!result.success) {
+      await nativeBrowserSessionService.closeSession(browserSessionId, ownerId);
+    }
+    res.json({ ...result, sessionId, browserSessionId });
   } catch (error) {
     console.error("[Live] Error creating session:", error);
     res.status(500).json({
@@ -36,7 +57,15 @@ router.delete("/session/:sessionId", async (req, res) => {
   try {
     const { sessionId } = req.params;
 
+    const ownerId = (req as any).authStatus?.userId || (req.user as any)?.id;
+    if (!ownerId || geminiLive.getLiveSessionOwner(sessionId) !== ownerId) {
+      return res.status(404).json({ success: false, error: "Live session not found" });
+    }
+    const browserSessionId = geminiLive.getLiveSessionBrowserSessionId(sessionId);
     const result = await geminiLive.closeLiveSession(sessionId);
+    if (browserSessionId) {
+      await nativeBrowserSessionService.closeSession(browserSessionId, ownerId);
+    }
 
     res.json(result);
   } catch (error) {

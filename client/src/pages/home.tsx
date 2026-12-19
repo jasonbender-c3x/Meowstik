@@ -151,7 +151,7 @@ export default function Home() {
    * When true, sidebar shows only icons
    * Default: collapsed for guests (no history), expanded for logged-in users
    */
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false); // Start expanded to show labels
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true); // Start collapsed; users can expand it
 
   /**
    * Messages array for the current chat session
@@ -244,7 +244,7 @@ export default function Home() {
    */
   const [errorCount, setErrorCount] = useState(0);
   const [, navigate] = useLocation();
-  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(true);
+  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(false);
   const [workbenchTab, setWorkbenchTab] = useState<"editor" | "terminal">("editor");
   const [isDesktopViewport, setIsDesktopViewport] = useState(false);
 
@@ -329,15 +329,10 @@ export default function Home() {
   }, [messages, isLoading]);
 
   /**
-   * Effect: Expand sidebar for authenticated users
-   * Guests keep sidebar collapsed (no chat history), logged-in users see it expanded
+   * Keep the sidebar collapsed for guests.
    */
   useEffect(() => {
-    if (isAuthenticated) {
-      setIsSidebarCollapsed(false); // Expand for logged-in users
-    } else {
-      setIsSidebarCollapsed(true); // Keep collapsed for guests
-    }
+    if (!isAuthenticated) setIsSidebarCollapsed(true);
   }, [isAuthenticated]);
 
   /**
@@ -1226,16 +1221,16 @@ export default function Home() {
               <div className="mt-8 w-full max-w-4xl">
                 <h3 className="text-sm font-medium text-muted-foreground mb-3 text-center">Quick Links</h3>
                 <div className="flex flex-wrap justify-center gap-2">
-                  <a href="https://mail.google.com" target="_blank" rel="noopener" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-gmail">
+                  <a href="https://mail.google.com" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-gmail">
                     <Mail className="h-4 w-4 text-red-500" /> Gmail
                   </a>
-                  <a href="https://calendar.google.com" target="_blank" rel="noopener" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-calendar">
+                  <a href="https://calendar.google.com" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-calendar">
                     <Calendar className="h-4 w-4 text-blue-500" /> Calendar
                   </a>
-                  <a href="https://drive.google.com" target="_blank" rel="noopener" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-drive">
+                  <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-drive">
                     <FileText className="h-4 w-4 text-yellow-500" /> Drive
                   </a>
-                  <a href="https://github.com" target="_blank" rel="noopener" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-github">
+                  <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-github">
                     <Github className="h-4 w-4" /> GitHub
                   </a>
                 </div>

@@ -1,6 +1,7 @@
 
 import { Router } from "express";
 import { authRouter as googleAuthRouter } from "../googleAuth.js";
+import googleWorkspaceAuthRouter from "./google-auth.js";
 
 /**
  * [💭 Analysis]
@@ -16,6 +17,7 @@ export const authRouter = Router();
 
 // Mount the Google Auth routes
 authRouter.use("/", googleAuthRouter);
+authRouter.use("/google-workspace", googleWorkspaceAuthRouter);
 
 export { setupAuth } from "../googleAuth.js";
 export default authRouter;

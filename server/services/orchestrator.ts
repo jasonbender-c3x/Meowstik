@@ -26,6 +26,7 @@
 import { jobDispatcher } from "./job-dispatcher";
 import { jobQueue, type JobSubmission } from "./job-queue";
 import { dependencyResolver } from "./dependency-resolver";
+import { orchestrationLogger } from "./orchestration-logger";
 import { getDb } from "../db";
 import { agentJobs, type AgentJob, jobResults, type JobResult } from "@shared/schema";
 import { eq, inArray, desc } from "drizzle-orm";
@@ -671,6 +672,15 @@ Return the plan as a JSON object matching this structure:
     const logs = this.sessionLogs.get(sessionId) || [];
     logs.push(logEntry);
     this.sessionLogs.set(sessionId, logs);
+
+    const logContext = { sessionId };
+    if (level === "error") {
+      orchestrationLogger.error("orchestrator", message, undefined, logContext);
+    } else if (level === "warn") {
+      orchestrationLogger.warn("orchestrator", message, logContext);
+    } else {
+      orchestrationLogger.info("orchestrator", message, logContext);
+    }
 
     // Also log to console
     const prefix = `[Orchestrator:${sessionId.slice(0, 8)}]`;

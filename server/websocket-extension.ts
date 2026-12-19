@@ -152,6 +152,18 @@ export function sendToExtension(type: string, payload: any = {}, timeoutMs = 300
   });
 }
 
+export async function controlGemini(
+  action: 'start_listening' | 'submit' | 'read_response',
+  params: {
+    text?: string;
+    injectDesktopCommander?: boolean;
+    waitForResponse?: boolean;
+  } = {},
+  tabId?: number,
+): Promise<any> {
+  return sendToExtension('gemini_control', { action, params, tabId });
+}
+
 /**
  * Check if extension is connected
  */

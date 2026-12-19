@@ -17,6 +17,8 @@ interface SpeechRecognitionConfig {
   continuous?: boolean;
   /** Maximum number of alternatives per result */
   maxAlternatives?: number;
+  /** Use backend Gemini transcription when browser recognition is unavailable. */
+  cloudFallback?: boolean;
 }
 
 interface SpeechRecognitionResult {
@@ -65,6 +67,11 @@ export function useSpeechRecognition(
   
   const recognitionRef = useRef<any>(null);
   const isManualStopRef = useRef(false);
+  const cloudRecordingRef = useRef<{
+    recorder: MediaRecorder;
+    stream: MediaStream;
+    chunks: Blob[];
+  } | null>(null);
 
   // Check browser support
   const SpeechRecognition = 
@@ -73,9 +80,90 @@ export function useSpeechRecognition(
   
   const isSupported = !!SpeechRecognition;
 
+  const transcribeCloudRecording = useCallback(async (chunks: Blob[]) => {
+    const mimeType = chunks[0]?.type || "audio/webm";
+    const blob = new Blob(chunks, { type: mimeType });
+    const buffer = await blob.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+
+    const response = await fetch("/api/speech/transcribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        audioBase64: btoa(binary),
+        mimeType,
+        language: config.language || "en-US",
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.transcript) {
+      throw new Error(data.error || "Cloud speech transcription failed");
+    }
+
+    const result: SpeechRecognitionResult = {
+      isFinal: true,
+      transcript: data.transcript.trim(),
+      confidence: typeof data.confidence === "number" ? data.confidence : 0,
+    };
+    setTranscript(result.transcript);
+    setIsFinal(true);
+    onResult?.(result);
+  }, [config.language, onResult]);
+
+  const startCloudRecording = useCallback(async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("Cloud speech fallback is not supported in this browser");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = ["audio/webm", "audio/mp4", "audio/ogg"]
+        .find(type => MediaRecorder.isTypeSupported(type));
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const chunks: Blob[] = [];
+
+      recorder.ondataavailable = event => {
+        if (event.data.size > 0) chunks.push(event.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach(track => track.stop());
+        cloudRecordingRef.current = null;
+        try {
+          await transcribeCloudRecording(chunks);
+          onEnd?.();
+        } catch (transcriptionError) {
+          console.error("[SpeechRecognition] Cloud transcription failed:", transcriptionError);
+          setError(transcriptionError instanceof Error ? transcriptionError.message : "Cloud transcription failed");
+          onEnd?.();
+        } finally {
+          setIsListening(false);
+        }
+      };
+
+      cloudRecordingRef.current = { recorder, stream, chunks };
+      isManualStopRef.current = false;
+      setError(null);
+      setTranscript("");
+      setIsFinal(false);
+      setIsListening(true);
+      recorder.start();
+    } catch (startError) {
+      console.error("[SpeechRecognition] Failed to start cloud fallback:", startError);
+      setError("Failed to start cloud speech recognition");
+      setIsListening(false);
+    }
+  }, [onEnd, transcribeCloudRecording]);
+
   const start = useCallback(() => {
     if (!isSupported) {
-      setError('Speech recognition not supported in this browser');
+      if (config.cloudFallback !== false) {
+        void startCloudRecording();
+      } else {
+        setError('Speech recognition not supported in this browser');
+      }
       return;
     }
 
@@ -125,6 +213,17 @@ export function useSpeechRecognition(
       if (!['no-speech', 'network', 'aborted'].includes(event.error)) {
         setError(`Speech recognition error: ${event.error}`);
       }
+
+      if (event.error === "network" && config.cloudFallback !== false) {
+        isManualStopRef.current = true;
+        try {
+          recognition.stop();
+        } catch {
+          // The recognition instance may already have ended.
+        }
+        void startCloudRecording();
+        return;
+      }
       
       // Stop on certain error types
       if (['not-allowed', 'service-not-allowed', 'audio-capture', 'network'].includes(event.error)) {
@@ -156,9 +255,16 @@ export function useSpeechRecognition(
       console.error('[SpeechRecognition] Failed to start:', e);
       setError('Failed to start speech recognition');
     }
-  }, [isSupported, config, onResult, onEnd]);
+  }, [isSupported, config, onResult, onEnd, startCloudRecording]);
 
   const stop = useCallback(() => {
+    const cloudRecording = cloudRecordingRef.current;
+    if (cloudRecording) {
+      isManualStopRef.current = true;
+      if (cloudRecording.recorder.state === "recording") cloudRecording.recorder.stop();
+      return;
+    }
+
     if (recognitionRef.current) {
       isManualStopRef.current = true;
       try {
@@ -175,6 +281,12 @@ export function useSpeechRecognition(
 
   useEffect(() => {
     return () => {
+      const cloudRecording = cloudRecordingRef.current;
+      if (cloudRecording) {
+        cloudRecording.recorder.onstop = null;
+        if (cloudRecording.recorder.state === "recording") cloudRecording.recorder.stop();
+        cloudRecording.stream.getTracks().forEach(track => track.stop());
+      }
       if (recognitionRef.current) {
         isManualStopRef.current = true;
         try {

@@ -21,13 +21,15 @@ import { ChatWelcomeScreen } from "./ChatWelcomeScreen";
 
 export default function ChatPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(true);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
+  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(false);
   const [workbenchTab, setWorkbenchTab] = useState<"editor" | "terminal">(
     "editor"
   );
   const [isDesktopViewport, setIsDesktopViewport] = useState(false);
   const [errorCount, setErrorCount] = useState(0);
+  const [executionErrorInteractionId, setExecutionErrorInteractionId] = useState<string | null>(null);
+  const [executionErrorMessageId, setExecutionErrorMessageId] = useState<string | null>(null);
   const [, navigate] = useLocation();
 
   const { isSupported: isTTSSupported } = useTTS();
@@ -63,7 +65,21 @@ export default function ChatPage() {
     loadChats,
     setIsWorkbenchOpen,
     setWorkbenchTab,
+    onExecutionError: (interactionId, messageId) => {
+      setExecutionErrorInteractionId(interactionId ?? null);
+      setExecutionErrorMessageId(messageId ?? null);
+    },
   });
+
+  const openErrorDetails = () => {
+    if (executionErrorMessageId) {
+      navigate(`/debug?messageId=${encodeURIComponent(executionErrorMessageId)}`);
+    } else if (executionErrorInteractionId) {
+      navigate(`/debug?interaction=${encodeURIComponent(executionErrorInteractionId)}`);
+    } else {
+      navigate("/debug?tab=errors");
+    }
+  };
 
   // Close sidebar on mobile after creating a new chat
   const wrappedNewChat = async () => {
@@ -72,11 +88,9 @@ export default function ChatPage() {
     return id;
   };
 
-  // Expand/collapse sidebar based on auth state
+  // Keep the history sidebar collapsed for new sessions and guests.
   useEffect(() => {
-    if (isAuthenticated) {
-      setIsSidebarCollapsed(false);
-    } else {
+    if (!isAuthenticated) {
       setIsSidebarCollapsed(true);
     }
   }, [isAuthenticated]);
@@ -146,14 +160,14 @@ export default function ChatPage() {
                 </div>
                 <div className="flex items-center gap-1">
                   <LocalDriveButton />
-                  {errorCount > 0 && (
+                  {(errorCount > 0 || executionErrorInteractionId || executionErrorMessageId) && (
                     <Button
                       variant="ghost"
                       size="icon"
-                      onClick={() => navigate("/debug?tab=errors")}
+                      onClick={openErrorDetails}
                       className="rounded-full h-11 w-11 ring-2 ring-red-400 shadow-[0_0_12px_rgba(248,113,113,0.6)]"
                       data-testid="button-error-indicator-mobile"
-                      title={`${errorCount} API error(s) - click to view`}
+                      title={executionErrorInteractionId || executionErrorMessageId ? "Execution error - open interaction details" : `${errorCount} API error(s) - click to view`}
                     >
                       <AlertTriangle className="h-6 w-6 text-red-400" />
                     </Button>
@@ -221,14 +235,14 @@ export default function ChatPage() {
 
                 <LocalDriveButton />
 
-                {errorCount > 0 && (
+                {(errorCount > 0 || executionErrorInteractionId || executionErrorMessageId) && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => navigate("/debug?tab=errors")}
+                    onClick={openErrorDetails}
                     className="rounded-full h-11 w-11 ring-2 ring-red-400 shadow-[0_0_12px_rgba(248,113,113,0.6)]"
                     data-testid="button-error-indicator"
-                    title={`${errorCount} API error(s) - click to view`}
+                    title={executionErrorInteractionId || executionErrorMessageId ? "Execution error - open interaction details" : `${errorCount} API error(s) - click to view`}
                   >
                     <AlertTriangle className="h-6 w-6 text-red-400" />
                   </Button>

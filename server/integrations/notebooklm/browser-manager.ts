@@ -4,7 +4,7 @@
  */
 
 import { chromium, Browser, Page, BrowserContext } from 'playwright';
-import { LaunchOptions } from './types';
+import { LaunchOptions } from './types.js';
 import path from 'path';
 import fs from 'fs/promises';
 
