@@ -13,6 +13,7 @@ see the code-linked references below rather than treating proposals as shipped b
 |----------|---------------|
 | [QUICK_START.md](./QUICK_START.md) | Local setup |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Implemented request flow, JIT endpoints, and feedback handling |
+| [DISTRIBUTED_KIOSK_NETWORK.md](./DISTRIBUTED_KIOSK_NETWORK.md) | Proposed LAN master/subordinate kiosk architecture |
 | [FEATURES.md](./FEATURES.md) | Feature inventory and implementation status |
 | [TOOLS.md](./TOOLS.md) | Gemini tool declarations and usage |
 | [Omnipresent Live Mode proposal](./features/omnipresent-live-mode.md) | Browser-extension feasibility and Linux background-agent architecture |
