@@ -1,5 +1,48 @@
+/**
+ * =============================================================================
+ * SHARED TTS TEXT HELPERS
+ * =============================================================================
+ *
+ * Speech preparation for the voice chain. The voice is Google Chirp 3 HD
+ * (see server/integrations/expressive-tts.ts).
+ *
+ * CALLING CONTRACT — READ THIS BEFORE USING sanitizeTextForTTS:
+ * ------------------------------------------------------------
+ * The [style: ...] stage-direction tag is parsed EXACTLY ONCE, at the top
+ * of the TTS path, by parseVoiceStyle() in server/services/style-parser.ts.
+ * That produces a ParsedSpeech { style, cleanText } and the style travels
+ * with the text from then on. sanitizeTextForTTS() only ever receives the
+ * already-parsed cleanText — never raw model output, never a live style tag.
+ *
+ * This matters because PR #180 ("Sanitize TTS output and enforce verbosity
+ * modes", merged Dec 3, 2026) originally added a sanitizer with the same
+ * name and shape but called it on RAW text before the style was parsed, so
+ * the tag was destroyed in the fallback TTS path before the TTS integration
+ * could read it and the voice fell back to neutral. This file keeps the
+ * opposite ordering — parse first, sanitize second — and every call site
+ * must follow it.
+ *
+ * The sanitizer still strips any leftover [style: ...] tags it finds in the
+ * text (for example a second tag mid-paragraph). That is safe here because
+ * the style was already captured separately and carried in `style`; the
+ * leftover tag in the text is redundant, not the source of truth.
+ */
+
 export type VerbosityMode = "mute" | "low" | "normal" | "experimental";
 
+/**
+ * Prepares already style-parsed text for speech.
+ *
+ * Input MUST be the cleanText from parseVoiceStyle(), not raw model output.
+ * Removes things that should never be spoken aloud — fenced code blocks,
+ * <thinking> blocks, leftover style tags, markdown links (kept as plain
+ * link text), bare URLs, HTML tags, headings and markdown formatting —
+ * and normalizes escaped newlines. Applies the verbosity mode:
+ * - mute: nothing is spoken.
+ * - low: a brief summary — the first paragraph, first two sentences,
+ *   capped at 300 characters.
+ * - normal / experimental: all non-code prose.
+ */
 export function sanitizeTextForTTS(text: string, verbosityMode: VerbosityMode = "normal"): string {
   if (verbosityMode === "mute") return "";
   const trimmed = text.trim();
@@ -16,7 +59,12 @@ export function sanitizeTextForTTS(text: string, verbosityMode: VerbosityMode = 
     .replace(/\\n/g, "\n")
     .replace(/```[\s\S]*?(?:```|$)/g, " ")
     .replace(/<thinking\b[^>]*>[\s\S]*?(?:<\/thinking\s*>|$)/gi, " ")
+    // Leftover style tags only — the live tag was already parsed out and
+    // carried separately by parseVoiceStyle(); see the file header.
     .replace(/\[style:\s*[a-zA-Z]+\]\s*/gi, " ")
+    .replace(/\[(?:style|emotion|tone|voice|speaking\s*style)\s*:[^\]]*\]\s*/gi, " ")
+    .replace(/<\s*(?:style|emotion|tone|voice)(?:\s+[^>]*)?>[\s\S]*?<\s*\/\s*(?:style|emotion|tone|voice)\s*>/gi, " ")
+    .replace(/(?:\*|_){1,2}\s*(?:laughs?|chuckles?|sighs?|gasps?| pauses?|whispers?| sings?)\s*(?:\*|_){1,2}/gi, " ")
     .replace(/!?\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/https?:\/\/\S+|www\.\S+/gi, "")
     .replace(/<[^<>]*>/g, " ")
@@ -38,6 +86,12 @@ export function sanitizeTextForTTS(text: string, verbosityMode: VerbosityMode = 
   return (lastSpace > 0 ? shortened.slice(0, lastSpace) : shortened).trim();
 }
 
+/**
+ * Splits already-sanitized text into UTF-8-bounded chunks for TTS requests.
+ * Chunk boundaries are word-safe; a single over-long word is split by
+ * character. Every chunk carries the same ParsedSpeech.style — chunking
+ * never re-parses the style.
+ */
 export function splitTextForTTS(text: string, maxBytes = 4500): string[] {
   const encoder = new TextEncoder();
   const chunks: string[] = [];

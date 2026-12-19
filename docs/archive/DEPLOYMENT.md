@@ -1,7 +1,13 @@
 # Deployment
 
+<<<<<<<< HEAD:docs/archive/DEPLOYMENT.md
 > This page contains self-hosting and legacy Replit notes. For the current
 > local-first workflow, see [Local development](./local-development.md).
+========
+> **[ARCHIVED / LEGACY REPLIT ERA]** These deployment notes include outdated
+> Replit and build instructions. For the current local-first starting point, see
+> [Quick Start](../../QUICK_START.md).
+>>>>>>>> origin/main:docs/archive/legacy/DEPLOYMENT.md
 
 How to run Meowstik in different environments.
 

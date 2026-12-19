@@ -46,10 +46,6 @@ interface NetworkingBackendAvailability {
 }
 
 interface NetworkingWebhookUrls {
-  twilioVoice: string;
-  twilioSms: string;
-  twilioStatus: string;
-  twilioRecording: string;
   orchestrationTemplate: string;
 }
 
@@ -407,7 +403,7 @@ export default function NetworkingPage() {
                       Public webhook base
                     </CardTitle>
                     <CardDescription>
-                      Twilio callbacks and orchestration webhooks should point at the active public base URL below.
+                      Orchestration webhooks should point at the active public base URL below.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
@@ -427,9 +423,6 @@ export default function NetworkingPage() {
                         <div className="space-y-2 text-sm">
                           <div className="font-medium">Webhook URLs</div>
                           <div className="space-y-1 text-muted-foreground">
-                            <div className="break-all">{overview.webhookUrls?.twilioVoice}</div>
-                            <div className="break-all">{overview.webhookUrls?.twilioSms}</div>
-                            <div className="break-all">{overview.webhookUrls?.twilioStatus}</div>
                             <div className="break-all">{overview.webhookUrls?.orchestrationTemplate}</div>
                           </div>
                         </div>

@@ -532,7 +532,7 @@ async function handleFunctionCall(
   }
 
   // Return result to Gemini so it can continue the conversation
-  await geminiLive.sendFunctionResult(sessionId, name, result);
+  await geminiLive.sendFunctionResult(sessionId, name, undefined, result);
 }
 
 

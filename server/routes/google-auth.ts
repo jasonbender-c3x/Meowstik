@@ -1,12 +1,13 @@
 
 import { Router } from "express";
-import passport from "passport";
 import rateLimit from "express-rate-limit";
 import {
   getAuthUrl,
+  getMissingScopes,
   handleCallback,
   isAuthenticated,
   revokeAccess,
+  WORKSPACE_UNIVERSAL_SCOPES,
 } from "../integrations/google-auth.js";
 
 const router = Router();
@@ -20,33 +21,29 @@ const authRateLimiter = rateLimit({
   message: { error: "Too many requests. Please try again later." },
 });
 
+const statusRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many status checks. Please try again later." },
+});
+
 // Initiate Google OAuth flow
-router.get("/", authRateLimiter, (req, res) => {
-  // If passport Google strategy is configured, use it for user login
-  if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
-    return passport.authenticate("google", {
-      scope: ["profile", "email"],
-    })(req, res, () => {});
+router.get("/", authRateLimiter, (_req, res, next) => {
+  try {
+    res.redirect(getAuthUrl());
+  } catch (error) {
+    next(error);
   }
-  // Otherwise redirect to custom OAuth flow for API access
-  const url = getAuthUrl();
-  res.redirect(url);
 });
 
 // Handle Google OAuth callback
 router.get(
   "/callback",
   authRateLimiter,
-  (req, res, next) => {
-    // If passport Google strategy is configured, use it
-    if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
-      return passport.authenticate("google", {
-        failureRedirect: "/login",
-        successRedirect: "/",
-      })(req, res, next);
-    }
-    // Handle custom OAuth callback
-    const code = req.query.code as string;
+  (req, res) => {
+    const code = typeof req.query.code === "string" ? req.query.code : undefined;
     if (!code) {
       return res.redirect("/login?error=no_code");
     }
@@ -60,10 +57,13 @@ router.get(
 );
 
 // Check Google API auth status
-router.get("/status", authRateLimiter, async (req, res) => {
+router.get("/status", statusRateLimiter, async (_req, res) => {
   try {
     const authenticated = await isAuthenticated();
-    res.json({ authenticated });
+    const missingScopes = authenticated
+      ? await getMissingScopes(WORKSPACE_UNIVERSAL_SCOPES)
+      : [...WORKSPACE_UNIVERSAL_SCOPES];
+    res.json({ authenticated, workspaceUniversalSearch: { missingScopes } });
   } catch (err) {
     console.error("[Google Auth] Status check error:", err);
     res.json({ authenticated: false });

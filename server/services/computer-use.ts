@@ -2,10 +2,9 @@
 /**
  * Computer Use Service (Project Ghost)
  * 
- * Integrates with Gemini Computer Use API for hands-free desktop control:
- * - Real-time screen capture and vision analysis
+ * Integrates with Gemini Computer Use API for native browser and extension control:
+ * - Screenshot and vision analysis
  * - Voice-driven action planning using Gemini's native computer use capabilities
- * - Mouse/keyboard input injection via desktop agent
  * - Safety confirmations for critical actions
  * - Visual feedback loop with progress assessment
  * 
@@ -15,11 +14,10 @@
  * - Gemini 3.0 adds continuous video streaming support (1 FPS JPEG frames)
  * - Supports multimodal input (screen + audio + context)
  * - Implements safety checks for destructive operations
- * - Provides real-time action execution via WebSocket to desktop agent
+ * - Provides action planning for the native browser and browser extension paths
  */
 
 import { type FunctionDeclaration } from "@google/genai";
-import { desktopService } from "./desktop-service.js";
 import { createGoogleGenAI } from "./google-genai.js";
 
 const genAI = createGoogleGenAI();
@@ -171,84 +169,6 @@ interface VisionAnalysis {
 export class ComputerUseService {
   private actionHistory: Array<{ action: ComputerAction; timestamp: Date; result?: any }> = [];
   private maxHistorySize = 50;
-
-  /**
-   * Execute an action locally on the server machine
-   */
-  async executeLocalAction(action: ComputerAction) {
-      console.log('🤖 [ComputerUse] Executing local action:', action);
-      
-      try {
-          switch (action.type) {
-              case 'click':
-                  if (typeof action.target === 'object') {
-                      await desktopService.performAction({ 
-                          type: 'click', 
-                          x: action.target.x, 
-                          y: action.target.y,
-                          button: action.button
-                      });
-                  }
-                  break;
-                  
-              case 'type':
-                  if (action.text) {
-                      await desktopService.performAction({ 
-                          type: 'type', 
-                          text: action.text 
-                      });
-                  }
-                  break;
-
-              case 'key':
-                  if (action.key) {
-                      await desktopService.performAction({
-                          type: 'key',
-                          key: action.key,
-                          modifiers: action.modifiers
-                      });
-                  }
-                  break;
-
-              case 'open':
-                  if (action.app) {
-                      await desktopService.performAction({
-                          type: 'open',
-                          app: action.app
-                      });
-                  }
-                  break;
-                  
-              case 'move':
-                  if (typeof action.target === 'object') {
-                      await desktopService.performAction({ 
-                          type: 'move', 
-                          x: action.target.x, 
-                          y: action.target.y 
-                      });
-                  }
-                  break;
-                  
-              case 'screenshot':
-                  const snapshot = desktopService.getSnapshot();
-                  if (snapshot) {
-                      return { 
-                          success: true, 
-                          screenshot: snapshot.toString('base64'),
-                          mimeType: "image/jpeg" 
-                      };
-                  } else {
-                      return { success: false, error: "No snapshot available" };
-                  }
-                  break;
-          }
-          
-          return { success: true };
-      } catch (error: any) {
-          console.error('❌ [ComputerUse] Local action failed:', error);
-          return { success: false, error: error.message };
-      }
-  }
 
   /**
    * Analyze a screenshot using Gemini Vision to understand the current state

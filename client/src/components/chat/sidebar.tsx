@@ -505,20 +505,20 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   </Button>
                 </Link>
                 
-                {/* AI Desktop Collaboration Button */}
-                <Link href="/collaborate">
+                {/* Live Mode Button */}
+                <Link href="/live-mode">
                   <Button 
                     variant="ghost" 
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/collaborate" && "bg-secondary/50 text-foreground"
+                      location === "/live-mode" && "bg-secondary/50 text-foreground"
                     )}
-                    title={effectiveCollapsed ? "Collaborate" : undefined}
-                    data-testid="button-collaborate"
+                    title={effectiveCollapsed ? "Live Mode" : undefined}
+                    data-testid="button-live-mode"
                   >
                     <Radio className="h-4 w-4" />
-                    {!effectiveCollapsed && "Collaborate"}
+                    {!effectiveCollapsed && "Live Mode"}
                   </Button>
                 </Link>
 
@@ -892,23 +892,6 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   </Button>
                 </Link>
 
-                {/* Install & Agent Button */}
-                <Link href="/install">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/install" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Install Agent" : undefined}
-                    data-testid="button-install"
-                  >
-                    <Cloud className="h-4 w-4" />
-                    {!effectiveCollapsed && "Install Agent"}
-                  </Button>
-                </Link>
-                
                 {/* Settings Button */}
                 <Link href="/settings">
                   <Button 

@@ -1,7 +1,7 @@
 # Agent Attribution System - Quick Start
 
 > **[ARCHIVED / LEGACY REPLIT ERA]** This historical setup guide may reference
-> obsolete commands and authentication. See the [documentation index](../README.md).
+> obsolete commands and authentication. See the [documentation index](../../../README.md).
 
 ## What Was Built
 

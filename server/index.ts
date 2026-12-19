@@ -14,7 +14,6 @@ import { setupAuth } from "./routes/auth.js";
 import { WebSocketServer } from "ws";
 import { setupLiveWebSocket } from "./websocket-live.js";
 import { setupTerminalWebSocket } from "./websocket-terminal.js";
-import { setupTwilioWebSocket } from "./websocket-twilio.js";
 import { setupExtensionWebSocket } from "./websocket-extension.js";
 import { setupVSCodeWebSocket } from "./websocket-vscode.js";
 import { desktopService } from "./services/desktop-service.js";
@@ -63,8 +62,6 @@ async function startServer() {
 
 
   
-  // Set up Twilio WebSocket for live phone conversations
-  setupTwilioWebSocket(server);
   setupExtensionWebSocket(server);
   setupVSCodeWebSocket(server);
   setupLiveWebSocket(server);
@@ -145,7 +142,7 @@ async function startServer() {
   server.listen(PORT, "0.0.0.0", async () => {
     // Start Desktop Capture (if explicitly enabled)
     if (process.env.ENABLE_DESKTOP_AGENT === 'true') {
-        console.log("🖥️ [Boot] Starting Desktop Agent Service...");
+        console.log("🖥️ [Boot] Starting legacy local desktop capture...");
         desktopService.startCapture();
     }
 

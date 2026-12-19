@@ -6,7 +6,7 @@
  * No per-tool examples needed - single generic schema covers all.
  */
 
-import { type GoogleGenAI } from "@google/genai";
+import { type FunctionDeclaration, type GoogleGenAI } from "@google/genai";
 import { createGoogleGenAI, isVertexAIConfigured } from "./google-genai";
 
 // Tool categories for classification
@@ -26,6 +26,9 @@ export type ToolCategory =
   | "codebase"
   | "contacts"
   | "queue"
+  | "notebooklm"
+  | "database"
+  | "todo"
   | "sms"
   | "general";
 
@@ -183,13 +186,13 @@ All tools use this JSON structure:
 
 ## Path Prefix Routing (file_get, file_put, terminal_execute)
 - \`server:path\` or just \`path\` → Server filesystem (Replit workspace, default)
-- \`client:/path\` → Client machine via desktop-app (user's computer)
+- \`client:/path\` → Client-side workspace when an active client integration is connected
 - \`editor:filename\` → Monaco editor canvas (for live editing)
 
-## Desktop Computer Use
-- \`computer_screenshot\` → capture the latest desktop frame from an active desktop session
-- \`computer_click\`, \`computer_type\`, \`computer_key\`, \`computer_scroll\`, \`computer_move\` → control the connected desktop agent
-- \`computer_wait\` → pause before the next desktop action
+## Native Browser Computer Use
+- \`computer_screenshot\` → capture the current frame from the active native Live browser
+- \`computer_click\`, \`computer_type\`, \`computer_key\`, \`computer_scroll\`, \`computer_move\` → control the native Live browser after AI handoff
+- \`computer_wait\` → pause before the next browser action
 
 Examples:
 - \`{"type": "file_get", "id": "f1", "parameters": {"path": "package.json"}}\` → reads from server
@@ -256,7 +259,98 @@ const CATEGORY_KEYWORDS: Record<ToolCategory, string[]> = {
   codebase: ["codebase", "analyze", "project", "structure", "glossary"],
   contacts: ["contact", "person", "phone", "address", "people"],
   queue: ["queue", "batch", "parallel", "tasks"],
+  notebooklm: ["notebooklm", "notebook", "source", "notebook question"],
+  database: ["database", "sql", "sqlite", "table", "query the db"],
+  todo: ["todo", "to-do", "to do", "task list", "checklist"],
   general: [],
+};
+
+const ALWAYS_AVAILABLE_TOOLS = new Set([
+  "terminal",
+  "get",
+  "put",
+  "append",
+  "web_search",
+]);
+
+const TOOL_CATEGORY_BY_NAME: Record<string, ToolCategory> = {
+  gmail_list: "email",
+  gmail_read: "email",
+  gmail_search: "email",
+  gmail_send: "email",
+  calendar_list: "calendar",
+  calendar_events: "calendar",
+  calendar_create: "calendar",
+  calendar_update: "calendar",
+  calendar_delete: "calendar",
+  drive_list: "drive",
+  drive_read: "drive",
+  drive_search: "drive",
+  drive_create: "drive",
+  drive_update: "drive",
+  drive_delete: "drive",
+  docs_read: "docs",
+  docs_create: "docs",
+  docs_append: "docs",
+  docs_replace: "docs",
+  sheets_read: "sheets",
+  sheets_write: "sheets",
+  sheets_append: "sheets",
+  sheets_create: "sheets",
+  sheets_clear: "sheets",
+  tasks_list: "tasks",
+  tasks_get: "tasks",
+  tasks_create: "tasks",
+  tasks_update: "tasks",
+  tasks_complete: "tasks",
+  tasks_delete: "tasks",
+  contacts_list: "contacts",
+  contacts_search: "contacts",
+  contacts_create: "contacts",
+  contacts_update: "contacts",
+  contacts_get: "contacts",
+  contacts_delete: "contacts",
+  workspace_search: "search",
+  notebooklm_initialize: "notebooklm",
+  notebooklm_auth_status: "notebooklm",
+  notebooklm_manual_login: "notebooklm",
+  notebooklm_open_notebook: "notebooklm",
+  notebooklm_ask: "notebooklm",
+  notebooklm_add_file_source: "notebooklm",
+  notebooklm_close: "notebooklm",
+  db_tables: "database",
+  db_query: "database",
+  db_insert: "database",
+  db_delete: "database",
+  todo_list: "todo",
+  todo_add: "todo",
+  todo_update: "todo",
+  todo_complete: "todo",
+  todo_remove: "todo",
+  puppeteer_navigate: "browser",
+  puppeteer_click: "browser",
+  puppeteer_type: "browser",
+  puppeteer_screenshot: "browser",
+  puppeteer_evaluate: "browser",
+  puppeteer_content: "browser",
+  http_get: "search",
+  http_post: "search",
+  http_put: "search",
+  http_patch: "search",
+  http_delete: "search",
+  sms_send: "sms",
+  sms_list: "sms",
+  call_make: "sms",
+  call_list: "sms",
+  computer_click: "desktop",
+  computer_type: "desktop",
+  computer_key: "desktop",
+  computer_scroll: "desktop",
+  computer_move: "desktop",
+  computer_screenshot: "desktop",
+  computer_wait: "desktop",
+  camera: "desktop",
+  cast: "desktop",
 };
 
 // ============================================================================
@@ -404,6 +498,32 @@ JSON only: {"categories": ["cat1"], "confidence": 0.9, "reasoning": "brief"}`;
    */
   getToolsByCategory(category: ToolCategory): ToolDef[] {
     return ALL_TOOLS.filter(t => t.category === category);
+  }
+
+  /**
+   * Select native Gemini declarations for one request.
+   *
+   * This is the production JIT path: it filters the declarations that are
+   * actually sent to Gemini instead of returning a text-only manifest.
+   */
+  async selectToolDeclarations(
+    userQuery: string,
+    declarations: FunctionDeclaration[],
+  ): Promise<{ declarations: FunctionDeclaration[]; prediction: ToolPrediction }> {
+    const prediction = await this.predictTools(userQuery);
+    const categories = new Set(prediction.categories);
+    const selected = declarations.filter((declaration) => {
+      const name = declaration.name ?? "";
+      return ALWAYS_AVAILABLE_TOOLS.has(name) ||
+        (TOOL_CATEGORY_BY_NAME[name] !== undefined && categories.has(TOOL_CATEGORY_BY_NAME[name]));
+    });
+
+    return {
+      declarations: selected.length > 0 ? selected : declarations.filter((declaration) =>
+        ALWAYS_AVAILABLE_TOOLS.has(declaration.name ?? "")
+      ),
+      prediction,
+    };
   }
 }
 

@@ -91,20 +91,20 @@ import SettingsPage from "@/pages/settings";
 import MarkdownPlaygroundPage from "@/pages/markdown-playground";
 import EvolutionPage from "@/pages/evolution";
 import TaskQueuePage from "@/pages/task-queue";
+import TodosPage from "@/pages/todos";
 import SchedulesPage from "@/pages/schedules";
 import BrowserPage from "@/pages/browser";
 import DatabaseExplorerPage from "@/pages/database-explorer";
 import LivePage from "@/pages/live";
 import WatchPage from "@/pages/watch";
 import GlassesPage from "@/pages/glasses";
-import CollaboratePage from "@/pages/collaborate";
-import ProposalDesktopCollaborationPage from "@/pages/proposal-desktop-collaboration";
 import WorkspacePage from "@/pages/workspace";
 import VisionPage from "@/pages/vision";
 import DocsPage from "@/pages/docs";
 import AgentSettingsPage from "@/pages/agent-settings";
 import LandingPage from "@/pages/landing";
-import InstallPage from "@/pages/install";
+import PublicLandingPage from "@/pages/public-pages";
+import WorkerDashboardPage from "@/pages/worker-dashboard";
 
 import LoginPage from "@/pages/login";
 import AudioSettingsPage from "@/pages/audio-settings";
@@ -164,7 +164,9 @@ function Router() {
       {/* Public Routes - No authentication required */}
       <Route path="/login" component={LoginPage} />
       <Route path="/landing" component={LandingPage} />
-      <Route path="/install" component={InstallPage} />
+      <Route path="/website">{() => <PublicLandingPage page="website" />}</Route>
+      <Route path="/wiki">{() => <PublicLandingPage page="wiki" />}</Route>
+      <Route path="/projects">{() => <PublicLandingPage page="projects" />}</Route>
       
       {/* Protected Routes - Authentication required */}
       <Route path="/">
@@ -237,6 +239,10 @@ function Router() {
       <Route path="/snapshots">
         {() => <ProtectedRoute><SnapshotsPage /></ProtectedRoute>}
       </Route>
+
+      <Route path="/worker-dashboard">
+        {() => <ProtectedRoute><WorkerDashboardPage /></ProtectedRoute>}
+      </Route>
       
       <Route path="/debug">
         {() => <ProtectedRoute><DebugPage /></ProtectedRoute>}
@@ -264,6 +270,10 @@ function Router() {
       <Route path="/queue">
         {() => <ProtectedRoute><TaskQueuePage /></ProtectedRoute>}
       </Route>
+
+      <Route path="/todos">
+        {() => <ProtectedRoute><TodosPage /></ProtectedRoute>}
+      </Route>
       
       <Route path="/schedules">
         {() => <ProtectedRoute><SchedulesPage /></ProtectedRoute>}
@@ -289,12 +299,8 @@ function Router() {
         {() => <ProtectedRoute><GlassesPage /></ProtectedRoute>}
       </Route>
       
-      <Route path="/collaborate">
-        {() => <ProtectedRoute><CollaboratePage /></ProtectedRoute>}
-      </Route>
-      
-      <Route path="/proposals/desktop-collaboration">
-        {() => <ProtectedRoute><ProposalDesktopCollaborationPage /></ProtectedRoute>}
+      <Route path="/live-mode">
+        {() => <ProtectedRoute><LivePage /></ProtectedRoute>}
       </Route>
       
       <Route path="/workspace">

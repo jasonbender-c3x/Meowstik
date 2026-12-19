@@ -123,33 +123,43 @@ export default function SettingsPage() {
   });
 
   const { data: authStatus, isLoading: authLoading } = useQuery({
-    queryKey: ['/api/auth/google/status'],
+    queryKey: ['/api/auth/google-workspace/status'],
     queryFn: async () => {
-      const res = await fetch('/api/auth/google/status');
-      return res.json() as Promise<{ authenticated: boolean; hasTokens: boolean }>;
+      const res = await fetch('/api/auth/google-workspace/status');
+      return res.json() as Promise<{
+        authenticated: boolean;
+        workspaceUniversalSearch?: { missingScopes?: string[] };
+      }>;
     },
     // Poll every 4s only while waiting for OAuth to complete; once connected, stop polling.
     refetchInterval: (query) => {
-      const data = query.state.data as { authenticated: boolean; hasTokens: boolean } | undefined;
-      return data?.hasTokens ? false : 4000;
+      const data = query.state.data as { authenticated: boolean } | undefined;
+      return data?.authenticated ? false : 4000;
     },
   });
 
   const revokeMutation = useMutation({
     mutationFn: async () => {
-      await fetch('/api/auth/google/revoke', { method: 'POST' });
+      const response = await fetch('/api/auth/google-workspace/revoke', { method: 'POST' });
+      if (!response.ok) throw new Error('Failed to disconnect Google Workspace');
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/auth/google/status'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/google-workspace/status'] });
     },
   });
 
   const handleConnectGoogle = () => {
-    window.open('/api/auth/google', '_blank');
+    window.open('/api/auth/google-workspace', '_blank');
   };
 
   const handleDisconnectGoogle = () => {
     revokeMutation.mutate();
+  };
+
+  const handleReconnectGoogle = async () => {
+    await fetch('/api/auth/google-workspace/revoke', { method: 'POST' });
+    queryClient.invalidateQueries({ queryKey: ['/api/auth/google-workspace/status'] });
+    window.open('/api/auth/google-workspace', '_blank');
   };
 
   useEffect(() => {
@@ -611,7 +621,7 @@ export default function SettingsPage() {
                     <div>
                       <Label className="font-medium">Google Account</Label>
                       <p className="text-sm text-muted-foreground">
-                        {authLoading ? 'Checking...' : authStatus?.authenticated ? 'Connected - Gmail, Calendar, Drive, Docs, Sheets, Tasks' : 'Not connected'}
+                        {authLoading ? 'Checking...' : authStatus?.authenticated ? 'Connected - Gmail, Calendar, Drive, Docs, Sheets, Tasks, Chat' : 'Not connected'}
                       </p>
                     </div>
                   </div>
@@ -621,16 +631,21 @@ export default function SettingsPage() {
                       <Loader2 className="h-4 w-4 animate-spin" />
                     </Button>
                   ) : authStatus?.authenticated ? (
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      onClick={handleDisconnectGoogle}
-                      disabled={revokeMutation.isPending}
-                      className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
-                      data-testid="button-disconnect-google"
-                    >
-                      {revokeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Disconnect'}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button variant="default" size="sm" onClick={handleReconnectGoogle}>
+                        Reauthorize
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleDisconnectGoogle}
+                        disabled={revokeMutation.isPending}
+                        className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+                        data-testid="button-disconnect-google"
+                      >
+                        {revokeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Disconnect'}
+                      </Button>
+                    </div>
                   ) : (
                     <Button 
                       variant="default" 
@@ -646,8 +661,13 @@ export default function SettingsPage() {
                 </div>
                 
                 <p className="text-sm text-muted-foreground">
-                  Connect your Google account to enable access to Gmail, Calendar, Drive, Docs, Sheets, and Tasks directly from the chat.
+                  Connect your Google account to enable read/write access to Gmail, Calendar, Drive, Docs, Sheets, Tasks, and Chat directly from the chat.
                 </p>
+                {(authStatus?.workspaceUniversalSearch?.missingScopes?.length ?? 0) > 0 && (
+                  <p className="text-sm text-amber-600 dark:text-amber-400">
+                    Google Workspace Universal Search needs additional permissions. Select Reauthorize to grant the new Chat and read/write scopes.
+                  </p>
+                )}
               </div>
             </section>
 

@@ -189,6 +189,12 @@ class RemoteMCPClient {
 
     const body = await response.text();
     if (!response.ok) {
+      if (response.status === 401 && this.serverId === "workspace-universal") {
+        throw new Error(
+          "Google Workspace Universal Search rejected the OAuth token (401). " +
+          "Reauthorize Google access with the Workspace Chat read scopes, then retry."
+        );
+      }
       throw new Error(`MCP server '${this.serverId}' returned ${response.status}: ${body.slice(0, 500)}`);
     }
 
@@ -264,7 +270,18 @@ export const workspaceUniversalMcpClient = new RemoteMCPClient(
   "workspace-universal",
   "https://workspacemcp.googleapis.com/mcp/v1",
   async () => {
-    const { getAuthenticatedClient } = await import("../integrations/google-auth");
+    const {
+      getAuthenticatedClient,
+      getMissingScopes,
+      WORKSPACE_UNIVERSAL_SCOPES,
+    } = await import("../integrations/google-auth");
+    const missingScopes = await getMissingScopes(WORKSPACE_UNIVERSAL_SCOPES);
+    if (missingScopes.length > 0) {
+      throw new Error(
+        "Google OAuth is missing Workspace Universal Search scopes: " +
+        `${missingScopes.join(", ")}. Reauthorize at /api/auth/google-workspace before retrying.`
+      );
+    }
     const client = await getAuthenticatedClient();
     const token = await client.getAccessToken();
     if (!token.token) {

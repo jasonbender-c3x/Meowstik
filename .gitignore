@@ -32,6 +32,14 @@ meowstik.AppImage
 sessions/
 data/
 notebooklm-ingest/
+/!SYNC/**
+!/!SYNC/.history/
+!/!SYNC/.history/.gitkeep
+!/!SYNC/Galatea/
+!/!SYNC/Galatea/.gitkeep
+!/!SYNC/meowstik/
+!/!SYNC/meowstik/.gitkeep
+!/!SYNC/README.md
 *.tsbuildinfo
 # Sensitive/temp files
 *.bak

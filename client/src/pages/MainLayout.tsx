@@ -7,9 +7,7 @@ import Workspace from "@/pages/workspace";
 import DatabaseExplorer from "@/pages/database-explorer";
 
 import Landing from "@/pages/landing";
-import Install from "@/pages/install";
 import Docs from "@/pages/docs";
-import Collaborate from "@/pages/collaborate";
 import AgentSettings from "@/pages/agent-settings";
 import Vision from "@/pages/vision";
 import Glasses from "@/pages/glasses";
@@ -43,10 +41,8 @@ export default function MainLayout() {
         <Route path="/database" component={DatabaseExplorer} />
 
         <Route path="/landing" component={Landing} />
-        <Route path="/install" component={Install} />
         <Route path="/docs" component={Docs} />
         <Route path="/docs/:path*" component={Docs} />
-        <Route path="/collaborate" component={Collaborate} />
         <Route path="/agent-settings" component={AgentSettings} />
         <Route path="/vision" component={Vision} />
         <Route path="/glasses" component={Glasses} />

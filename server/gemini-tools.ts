@@ -415,6 +415,18 @@ export const geminiFunctionDeclarations: FunctionDeclaration[] = [
     }
   },
   {
+    name: "tasks_get",
+    description: "Get a specific Google Task",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        taskListId: { type: "string", description: "Task list ID" },
+        taskId: { type: "string", description: "Task ID" }
+      },
+      required: ["taskListId", "taskId"]
+    }
+  },
+  {
     name: "tasks_create",
     description: "Create a new task",
     parametersJsonSchema: {
@@ -521,6 +533,28 @@ export const geminiFunctionDeclarations: FunctionDeclaration[] = [
       required: ["resourceName"]
     }
   },
+  {
+    name: "contacts_get",
+    description: "Get a specific Google Contact",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        resourceName: { type: "string", description: "Contact resource name" }
+      },
+      required: ["resourceName"]
+    }
+  },
+  {
+    name: "contacts_delete",
+    description: "Delete a Google Contact",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        resourceName: { type: "string", description: "Contact resource name" }
+      },
+      required: ["resourceName"]
+    }
+  },
 
    // ═══════════════════════════════════════════════════════════════════════════
   // WEB SEARCH
@@ -546,6 +580,74 @@ export const geminiFunctionDeclarations: FunctionDeclaration[] = [
         query: { type: "string", description: "Search terms or a natural-language query" }
       },
       required: ["query"]
+    }
+  },
+  {
+    name: "notebooklm_initialize",
+    description: "Initialize the persistent NotebookLM browser session.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {}
+    }
+  },
+  {
+    name: "notebooklm_auth_status",
+    description: "Check whether the NotebookLM browser session is authenticated.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {}
+    }
+  },
+  {
+    name: "notebooklm_manual_login",
+    description: "Open NotebookLM for user-assisted Google login.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        timeoutMs: { type: "number", description: "Maximum login wait time in milliseconds" }
+      }
+    }
+  },
+  {
+    name: "notebooklm_open_notebook",
+    description: "Open a NotebookLM notebook by ID.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        notebookId: { type: "string", description: "NotebookLM notebook ID" }
+      },
+      required: ["notebookId"]
+    }
+  },
+  {
+    name: "notebooklm_ask",
+    description: "Ask a question in the currently open NotebookLM notebook.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        question: { type: "string", description: "Question to ask" }
+      },
+      required: ["question"]
+    }
+  },
+  {
+    name: "notebooklm_add_file_source",
+    description: "Add a local file to the currently open NotebookLM notebook.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Local file path" },
+        title: { type: "string", description: "Optional source title" }
+      },
+      required: ["path"]
+    }
+  },
+  {
+    name: "notebooklm_close",
+    description: "Close the NotebookLM browser session.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {}
     }
   },
   {

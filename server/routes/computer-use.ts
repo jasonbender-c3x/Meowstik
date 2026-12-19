@@ -5,7 +5,7 @@
  * Endpoints for AI-directed computer control using Gemini Computer Use:
  * - Vision analysis of screenshots
  * - Action planning with official Computer Use API
- * - Action execution via desktop agent or browser extension
+ * - Action execution via native browser session or browser extension
  * - Element finding and interaction
  * - Progress assessment
  * - Safety confirmations for destructive actions
@@ -14,7 +14,7 @@
 import { Router, Request, Response } from "express";
 import { computerUseService, ComputerAction } from "../services/computer-use";
 import { dispatchToExtension, getConnectedExtensions } from "../websocket-extension";
-import { desktopRelayService } from "../services/desktop-relay-service";
+import { nativeBrowserSessionService } from "../services/native-browser-session";
 
 const router = Router();
 
@@ -87,110 +87,57 @@ router.post("/plan-with-gemini", async (req: Request, res: Response) => {
   }
 });
 
-/**
- * Execute an action via desktop agent (Project Ghost)
- * This is the primary endpoint for hands-free desktop control
- */
-router.post("/execute-desktop", async (req: Request, res: Response) => {
+router.post("/execute-browser", async (req: Request, res: Response) => {
   try {
-    const { action, sessionId } = req.body;
-
-    if (!action) {
-      return res.status(400).json({ error: "Action required" });
+    const { action, browserSessionId } = req.body;
+    const ownerId = (req as any).authStatus?.userId || (req.user as any)?.id;
+    if (!action || !browserSessionId || !ownerId) {
+      return res.status(400).json({ error: "Action, browser session ID, and authentication are required" });
     }
 
-    if (!sessionId) {
-      return res.status(400).json({ error: "Desktop session ID required" });
+    const nativeAction = convertActionToNativeBrowserAction(action);
+    if (!nativeAction) {
+      return res.status(400).json({ error: "Unsupported browser action type" });
     }
 
-    const session = desktopRelayService.getSession(sessionId);
-    if (!session) {
-      return res.status(404).json({ 
-        error: "Desktop session not found",
-        hint: "Start a desktop collaboration session first"
-      });
+    const result = await nativeBrowserSessionService.executeAction(
+      browserSessionId,
+      ownerId,
+      nativeAction,
+    );
+    if (!result.success) {
+      return res.status(result.error === "AI does not have control" ? 409 : 404).json(result);
     }
-
-    // Convert ComputerAction to InputEvent format for desktop agent
-    const inputEvent = convertActionToInputEvent(action);
-    
-    if (!inputEvent) {
-      return res.status(400).json({ error: "Invalid action type" });
-    }
-
-    // Send action to desktop agent
-    desktopRelayService.sendInputToAgent(sessionId, inputEvent);
-
-    res.json({ 
-      success: true, 
-      message: "Action sent to desktop agent",
-      action 
-    });
+    res.json({ ...result, action });
   } catch (error: any) {
-    console.error("[ComputerUse] Execute desktop error:", error);
+    console.error("[ComputerUse] Execute browser error:", error);
     res.status(500).json({ error: error.message });
   }
 });
 
-/**
- * Helper function to convert ComputerAction to desktop agent InputEvent
- */
-function convertActionToInputEvent(action: ComputerAction): any {
+function convertActionToNativeBrowserAction(action: ComputerAction) {
+  const target = typeof action.target === "object" ? action.target : undefined;
   switch (action.type) {
-    case 'click':
-      if (typeof action.target === 'object' && 'x' in action.target) {
-        return {
-          type: 'mouse',
-          action: 'click',
-          x: action.target.x,
-          y: action.target.y,
-          button: action.button || 'left',
-          source: 'ai'
-        };
-      }
-      return null;
-
-    case 'move':
-      if (typeof action.target === 'object' && 'x' in action.target) {
-        return {
-          type: 'mouse',
-          action: 'move',
-          x: action.target.x,
-          y: action.target.y,
-          source: 'ai'
-        };
-      }
-      return null;
-
-    case 'type':
-      return {
-        type: 'keyboard',
-        action: 'type',
-        text: action.text,
-        source: 'ai'
-      };
-
-    case 'key':
-      // Handle modifiers array properly for desktop agent
-      return {
-        type: 'keyboard',
-        action: 'keydown', // This should be 'press' conceptually, but our desktop agent expects keydown/keyup sequence or just keydown
-        key: action.key,
-        modifiers: action.modifiers, 
-        source: 'ai'
-      };
-
-    case 'scroll':
-      return {
-        type: 'mouse',
-        action: 'scroll',
-        direction: action.direction,
-        delta: action.amount || 300,
-        source: 'ai'
-      };
-
+    case "click":
+      return target
+        ? { name: "computer_click" as const, args: { x: target.x, y: target.y, button: action.button } }
+        : undefined;
+    case "move":
+      return target
+        ? { name: "computer_move" as const, args: { x: target.x, y: target.y } }
+        : undefined;
+    case "type":
+      return { name: "computer_type" as const, args: { text: action.text } };
+    case "key":
+      return { name: "computer_key" as const, args: { key: action.key, modifiers: action.modifiers } };
+    case "scroll":
+      return { name: "computer_scroll" as const, args: { direction: action.direction, amount: action.amount } };
+    case "wait":
+      return { name: "computer_wait" as const, args: { delay: action.delay } };
+    case "screenshot":
+      return { name: "computer_screenshot" as const, args: {} };
     default:
-      return null;
+      return undefined;
   }
 }
 
@@ -296,177 +243,6 @@ router.delete("/history", (req: Request, res: Response) => {
   computerUseService.clearHistory();
   res.json({ success: true });
 });
-
-/**
- * Run a complete desktop task with Gemini Computer Use (Project Ghost)
- * This endpoint uses the official Computer Use API in a loop
- */
-router.post("/run-desktop-task", async (req: Request, res: Response) => {
-  try {
-    const { goal, sessionId, maxSteps = 10 } = req.body;
-
-    if (!goal) {
-      return res.status(400).json({ error: "Goal required" });
-    }
-
-    if (!sessionId) {
-      return res.status(400).json({ error: "Desktop session ID required" });
-    }
-
-    const session = desktopRelayService.getSession(sessionId);
-    if (!session) {
-      return res.status(404).json({ 
-        error: "Desktop session not found",
-        hint: "Start a desktop collaboration session first"
-      });
-    }
-
-    if (!session.lastFrame) {
-      return res.status(400).json({ 
-        error: "No screen frame available",
-        hint: "Desktop agent must be streaming screen frames"
-      });
-    }
-
-    res.json({
-      started: true,
-      goal,
-      maxSteps,
-      message: "Task started with Computer Use API - use WebSocket for real-time updates",
-      sessionId
-    });
-
-    // Execute task asynchronously (client will receive updates via WebSocket)
-    executeDesktopTask(goal, sessionId, maxSteps).catch(error => {
-      console.error("[ComputerUse] Task execution failed:", error);
-    });
-  } catch (error: any) {
-    console.error("[ComputerUse] Run desktop task error:", error);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-/**
- * Configuration for Computer Use task execution
- */
-const COMPUTER_USE_CONFIG = {
-  ACTION_DELAY_MS: 500, // Delay between action execution (configurable based on system performance)
-  PROGRESS_CHECK_INTERVAL: 3, // Check progress every N steps
-};
-
-/**
- * Execute a desktop task using the Computer Use API in a loop
- */
-async function executeDesktopTask(goal: string, sessionId: string, maxSteps: number): Promise<void> {
-  const conversationHistory: any[] = [];
-  const actionsPerformed: ComputerAction[] = [];
-  let stepCount = 0;
-
-  console.log(`[ComputerUse] Starting desktop task: "${goal}" for session ${sessionId}`);
-
-  while (stepCount < maxSteps) {
-    stepCount++;
-    
-    const session = desktopRelayService.getSession(sessionId);
-    if (!session || !session.lastFrame) {
-      console.error("[ComputerUse] Session or frame lost during execution");
-      break;
-    }
-
-    // Get the current screen state
-    const screenshot = `data:image/png;base64,${session.lastFrame.data}`;
-    
-    // Use Computer Use API to plan next action
-    const result = await computerUseService.planActionsWithComputerUse(
-      goal,
-      { screenshot },
-      conversationHistory
-    );
-
-    // Broadcast reasoning to browsers
-    if (result.reasoning) {
-      desktopRelayService.broadcastToBrowsers(session, {
-        type: 'computer_use_reasoning',
-        data: { reasoning: result.reasoning, step: stepCount }
-      });
-    }
-
-    // Check if confirmation required
-    if (result.requiresConfirmation) {
-      desktopRelayService.broadcastToBrowsers(session, {
-        type: 'computer_use_confirmation_required',
-        data: { actions: result.actions, step: stepCount }
-      });
-      console.log("[ComputerUse] Awaiting user confirmation for destructive action");
-      // In a real implementation, we'd wait for user confirmation via WebSocket
-      // For now, we'll just pause
-      break;
-    }
-
-    // Execute actions
-    if (result.actions.length === 0) {
-      console.log("[ComputerUse] No actions returned - task may be complete");
-      break;
-    }
-
-    for (const action of result.actions) {
-      const inputEvent = convertActionToInputEvent(action);
-      if (inputEvent) {
-        desktopRelayService.sendInputToAgent(sessionId, inputEvent);
-        actionsPerformed.push(action);
-        
-        // Broadcast action to browsers
-        desktopRelayService.broadcastToBrowsers(session, {
-          type: 'computer_use_action',
-          data: { action, step: stepCount }
-        });
-
-        // Wait a bit for action to complete
-        await new Promise(resolve => setTimeout(resolve, COMPUTER_USE_CONFIG.ACTION_DELAY_MS));
-      }
-    }
-
-    // Update conversation history for context
-    conversationHistory.push({
-      role: "user",
-      parts: [{ text: `Action executed: ${JSON.stringify(result.actions)}` }]
-    });
-
-    // Assess progress periodically
-    if (stepCount % COMPUTER_USE_CONFIG.PROGRESS_CHECK_INTERVAL === 0) {
-      const assessment = await computerUseService.assessProgress(
-        goal,
-        screenshot,
-        actionsPerformed
-      );
-
-      desktopRelayService.broadcastToBrowsers(session, {
-        type: 'computer_use_progress',
-        data: { assessment, step: stepCount }
-      });
-
-      if (assessment.complete) {
-        console.log("[ComputerUse] Task completed successfully");
-        desktopRelayService.broadcastToBrowsers(session, {
-          type: 'computer_use_complete',
-          data: { goal, actionsPerformed: actionsPerformed.length }
-        });
-        break;
-      }
-    }
-  }
-
-  if (stepCount >= maxSteps) {
-    console.log("[ComputerUse] Max steps reached without completion");
-    const session = desktopRelayService.getSession(sessionId);
-    if (session) {
-      desktopRelayService.broadcastToBrowsers(session, {
-        type: 'computer_use_max_steps',
-        data: { goal, steps: stepCount }
-      });
-    }
-  }
-}
 
 /**
  * Run a complete task with visual feedback loop

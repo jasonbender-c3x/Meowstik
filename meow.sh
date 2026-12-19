@@ -6,14 +6,12 @@
 
 set -euo pipefail
 
-MEOWSTIK_DIR="/home/runner/Meowstik"
-cd "$MEOWSTIK_DIR"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 source "${SCRIPT_DIR}/scripts/screen-record.sh"
 
 # Load environment variables (canonical vault first, then local overrides)
-for envfile in "$HOME/.secrets/.env" "$SCRIPT_DIR/.env" "/mnt/MyDrive/.secrets/.env"; do
+for envfile in "$HOME/.secrets/.env" "$SCRIPT_DIR/.env"; do
     if [ -f "$envfile" ]; then
         echo "🔑 MEOW: Loading env from $envfile"
         set -a
@@ -29,11 +27,12 @@ if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
     [ -n "$GITHUB_TOKEN" ] && echo "🔑 MEOW: GitHub token loaded from gh CLI"
 fi
 
-LOG_DIR="/home/runner/logs"
-PORT=5000
-FRONTEND_PORT=5173
+LOG_DIR="${MEOW_LOG_DIR:-$HOME/logs}"
+PORT="${PORT:-5000}"
+FRONTEND_PORT="${FRONTEND_PORT:-5173}"
 
 mkdir -p "$LOG_DIR"
+touch "$LOG_DIR/server.log"
 
 echo "🐱 MEOW: Waking up Meowstik..."
 
@@ -44,55 +43,55 @@ fuser -k -n tcp "$FRONTEND_PORT" 2>/dev/null || true
 # Force kill any lingering node processes related to server
 pkill -f "tsx server/index.ts" 2>/dev/null || true
 
-# 2. Check for Chrome (Debug Enabled) and open Meowstik
-CHROME_URL="http://localhost:$PORT"
-if pgrep -f "google-chrome.*remote-debugging-port=9222" > /dev/null; then
-    echo "🌐 MEOW: Debug-enabled Chrome is already running."
-else
-    echo "🌐 MEOW: Starting Chrome with remote debugging..."
-    nohup google-chrome \
-        --remote-debugging-port=9222 \
-        --no-sandbox \
-        --disable-setuid-sandbox \
-         new-window "$CHROME_URL" \
-        > "$LOG_DIR/chrome.log" 2>&1 &
+# 2. Start screen recording with desktop and microphone audio
+DISPLAY_VALUE="${DISPLAY:-:0}"
+if ! command -v pactl >/dev/null 2>&1; then
+    echo "❌ MEOW: pactl is required to record desktop and microphone audio." >&2
+    exit 1
+fi
+if ! command -v xdpyinfo >/dev/null 2>&1 || ! xdpyinfo -display "$DISPLAY_VALUE" >/dev/null 2>&1; then
+    echo "❌ MEOW: Display $DISPLAY_VALUE is unavailable for screen recording." >&2
+    exit 1
 fi
 
-# 3. Open a log terminal window (larger font)
+default_sink="$(pactl get-default-sink 2>/dev/null || true)"
+if [ -n "$default_sink" ] && pactl list short sources | awk -v expected="${default_sink}.monitor" '$2 == expected { found = 1 } END { exit !found }'; then
+    SCREEN_RECORD_SYSTEM_AUDIO_SOURCE="${SCREEN_RECORD_SYSTEM_AUDIO_SOURCE:-${default_sink}.monitor}"
+else
+    SCREEN_RECORD_SYSTEM_AUDIO_SOURCE="${SCREEN_RECORD_SYSTEM_AUDIO_SOURCE:-$(detect_pulse_source 'monitor' || true)}"
+fi
+SCREEN_RECORD_MIC_AUDIO_SOURCE="${SCREEN_RECORD_MIC_AUDIO_SOURCE:-$(detect_pulse_source 'input' || true)}"
+if [ -z "$SCREEN_RECORD_SYSTEM_AUDIO_SOURCE" ] || [ -z "$SCREEN_RECORD_MIC_AUDIO_SOURCE" ]; then
+    echo "❌ MEOW: Could not identify both desktop-audio and microphone sources." >&2
+    exit 1
+fi
+export SCREEN_RECORD_SYSTEM_AUDIO_SOURCE SCREEN_RECORD_MIC_AUDIO_SOURCE
+RECORD_DIR="${MEOW_RECORD_DIR:-/mnt/scrnrec}"
+echo "🎥 MEOW: Recording desktop audio from $SCREEN_RECORD_SYSTEM_AUDIO_SOURCE and microphone from $SCREEN_RECORD_MIC_AUDIO_SOURCE."
+start_screen_recording "$DISPLAY_VALUE" "$RECORD_DIR" "$LOG_DIR"
+
+# 3. Open Meowstik in Chrome without legacy remote debugging
+CHROME_URL="http://localhost:$PORT"
+if command -v google-chrome >/dev/null 2>&1; then
+    echo "🌐 MEOW: Opening Meowstik in Chrome..."
+    nohup google-chrome \
+        --new-window "$CHROME_URL" \
+        > "$LOG_DIR/chrome.log" 2>&1 &
+else
+    echo "⚠️ MEOW: google-chrome is unavailable; open $CHROME_URL manually."
+fi
+
+# 4. Open a log terminal window (larger font)
 if command -v qterminal >/dev/null 2>&1; then
     echo "📟 MEOW: Opening qterminal for server logs..."
     nohup qterminal \
         --title "Meowstik Server Logs" \
         --font "Monospace,14" \
         --profile "MeowLogs" \
-        -e "tail -f $LOG_DIR/server.log" \
+        -e "tail -F -- $LOG_DIR/server.log" \
         > /dev/null 2>&1 &
-elif command -v lxterminal >/dev/null 2>&1; then
-    echo "📟 MEOW: Opening Lxterminal for server logs..."
-    nohup lxterminal \
-        -T "Meowstik Server Logs" \
-        -fa "Monospace" \
-        -fs 14 \
-        -e "tail -f $LOG_DIR/server.log" \
-        > /dev/null 2>&1 &
-else
-    echo "📟 MEOW: No supported terminal (qterminal/xterm) found for logs."
 fi
 
-# 4. Start the Server
+# 5. Start the Server
 echo "🚀 MEOW: Launching Meowstik Core..."
 NODE_OPTIONS="--max-old-space-size=4096" PORT="$PORT" pnpm run dev 2>&1 | tee -a "$LOG_DIR/server.log"
-
-# Mount Google Drive if not already mounted
-if ! mountpoint -q /mnt/GoogleDrive 2>/dev/null; then
-  sudo mkdir -p /mnt/GoogleDrive
-  rclone mount gdrive: /mnt/GoogleDrive --daemon --vfs-cache-mode minimal --allow-other &
-  sleep 3
-  echo "✅ Google Drive mounted at /mnt/GoogleDrive"
-fi
-
-# Restore service account key from Drive if missing
-if [ ! -f /home/runner/workspace/Meowstik/meowstik-key.json ]; then
-  cp /mnt/MyDrive/meowstik-cbb27-afe183166910.json /home/runner/workspace/Meowstik/meowstik-key.json
-  echo "✅ meowstik-key.json restored from Drive"
-fi

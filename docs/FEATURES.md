@@ -1,0 +1,306 @@
+# Features
+
+Current feature set of Meowstik as it exists today.
+
+---
+
+## ✅ Chat & Agentic Loop
+
+**Status: Active**
+
+The core loop: user sends a message → Gemini generates a response with optional tool calls → tools execute in parallel → results fed back → Gemini continues. This loop runs until `end_turn` is called.
+
+- Streaming responses via SSE
+- Multi-turn conversation history
+- Message attachments (images, files)
+- Tool call visibility (UI shows each tool executing with timing)
+- Structured response parsing
+
+---
+
+## ✅ Voice Synthesis — Google Cloud TTS (Chirp3-HD)
+
+**Status: Active**
+
+High-quality voice output using Google's 2025 Chirp3-HD neural voices. See [TTS.md](./TTS.md) for full documentation.
+
+- 10 HD voices: Kore (default), Puck, Charon, Fenrir, Aoede, Leda, Orus, Zephyr, Schedar, Sulafat
+- Expressive style tags: `[style: cheerful]`, `[style: sad]`, `[style: tense]`, etc.
+- Plain text input — no SSML required
+- `say` tool: AI can trigger voice output mid-conversation
+
+---
+
+## ✅ Voice Lab
+
+**Status: Active**
+
+UI at `/voice-lab` for previewing all available voices in real time. Users can:
+- Listen to each voice with a test phrase
+- Set their preferred default voice
+- Preferences persisted per-user in `user_branding` table
+
+---
+
+## ✅ Expressive Voice Styles
+
+**Status: Active**
+
+The AI uses style tags embedded in text to control TTS tone. See [TTS.md](./TTS.md#expressive-styles).
+
+```
+[style: cheerful] I found the answer!
+[style: sad] Unfortunately, the file was deleted.
+[style: surprised] That's not something I expected to find.
+```
+
+---
+
+## ✅ File-Based Short-Term Memory
+
+**Status: Active**
+
+Persistent memory stored in `logs/Short_Term_Memory.md` and managed by `server/services/prompt-composer.ts`. Injected into the system prompt on every turn so the AI always has session context.
+
+- AI appends to `logs/STM_APPEND.md`; `prompt-composer.ts` auto-merges it into the main memory file
+- `logs/cache.md` holds "thoughts forward" from the previous turn
+- Named log files via `append` tool (e.g., `logs/execution.md`, `logs/thoughts.md`)
+- Human-readable — memory can be directly edited by the user
+
+---
+
+## ◐ Summarization utilities
+
+**Status: Implemented functions; not automatically invoked** — See
+[SUMMARIZATION_ENGINE.md](./SUMMARIZATION_ENGINE.md).
+
+`server/services/summarization-engine.ts` provides:
+- `summarizeConversation(chatId)` — generates and stores a conversation summary
+- `summarizeFeedbackBatch(items)` — returns extracted patterns without storing them
+- `getOrCreateSummary(chatId)` — returns a stored summary or generates one
+
+There are no current callers in the chat or feedback request paths. In particular,
+feedback summaries are not automatically analyzed or converted into code changes.
+
+---
+
+## ✅ Desktop Agent
+
+**Status: Active** — See [AGENTS.md](./AGENTS.md)
+
+Node.js agent that connects to the server via WebSocket and provides full OS control:
+- Screen capture (screenshots + video stream)
+- Mouse injection (click, move, scroll, drag)
+- Keyboard injection (type text, press keys, modifiers)
+- Global hotkey registration
+- Tools: `computer_click`, `computer_type`, `computer_key`, `computer_scroll`, `computer_screenshot`
+
+---
+
+## ✅ Browser Extension
+
+**Status: Active** — See [AGENTS.md](./AGENTS.md)
+
+Chrome extension with a side-panel chat interface:
+- Reads active tab URL and page content
+- DOM manipulation
+- Form filling
+- Tab management
+- Connects to server via WebSocket
+
+---
+
+## ✅ Twilio SMS & Voice
+
+**Status: Active** — See [INTEGRATIONS.md](./INTEGRATIONS.md)
+
+- Receive and reply to inbound SMS
+- Send outbound SMS via `sms_send` tool
+- Inbound call handling with AI receptionist (TwiML)
+- Outbound AI calling via `call_make` tool — AI handles the full conversation
+- Voicemail transcription and storage
+- All messages stored in `sms_messages` + `call_conversations` tables
+
+---
+
+## ✅ Google Workspace Integration
+
+**Status: Active**
+
+Full read/write access to Google services via OAuth:
+
+| Service | Tools |
+|---------|-------|
+| Gmail | `gmail_list`, `gmail_read`, `gmail_search`, `gmail_send` |
+| Calendar | `calendar_list`, `calendar_events`, `calendar_create`, `calendar_update`, `calendar_delete` |
+| Drive | `drive_list`, `drive_read`, `drive_search`, `drive_create`, `drive_update`, `drive_delete` |
+| Docs | `docs_read`, `docs_create`, `docs_append`, `docs_replace` |
+| Sheets | `sheets_read`, `sheets_write`, `sheets_append`, `sheets_create`, `sheets_clear` |
+| Tasks | `tasks_list`, `tasks_create`, `tasks_update`, `tasks_complete`, `tasks_delete` |
+| Contacts | `contacts_list`, `contacts_search`, `contacts_create`, `contacts_update` |
+
+---
+
+## ✅ GitHub Integration
+
+**Status: Active**
+
+GitHub API tools for repository operations:
+- Create/update files, branches, commits
+- Create pull requests and add comments
+- List repos, issues, PRs
+
+The current server has no automatic feedback-to-pull-request workflow.
+
+---
+
+## ✅ SSH Gateway
+
+**Status: Active**
+
+Persistent SSH sessions to remote servers:
+- Connect to any SSH server with credentials
+- Execute commands and stream output
+- Manage multiple concurrent sessions
+- `ssh` tool provides a 2-way terminal-like interface
+
+---
+
+## ✅ Web Search
+
+**Status: Active**
+
+Dual search backends:
+- **Exa** (`exa_search`) — neural search engine, best for semantic queries
+- **Google Custom Search** (`web_search`) — traditional keyword search
+
+---
+
+## ✅ Browser Automation (Puppeteer)
+
+**Status: Active**
+
+Headless browser via Puppeteer for web scraping and automation:
+- `puppeteer_navigate` — load any URL
+- `puppeteer_click` — click elements by CSS selector
+- `puppeteer_type` — fill input fields
+- `puppeteer_screenshot` — capture page visuals
+- `puppeteer_evaluate` — run JavaScript in page context
+- `puppeteer_content` — extract page HTML/text
+
+---
+
+## ✅ Cron Scheduler
+
+**Status: Active**
+
+Schedule recurring tasks using cron expressions:
+- Parse and evaluate standard cron syntax
+- Calculate next run times
+- Trigger workflows on schedule
+- Track consecutive failures
+- Timezone support
+
+---
+
+## ✅ Computer Use (Vision-Based Desktop Automation)
+
+**Status: Active**
+
+Gemini-powered vision automation that analyzes screenshots to control the desktop:
+- Takes a screenshot, analyzes it, determines where to click
+- Works without explicit coordinates — just describe what to do
+- Tools: `computer_screenshot` → `computer_click` / `computer_type` / `computer_key` / `computer_scroll`
+
+---
+
+## ✅ Live Mode (Gemini Live API)
+
+**Status: Active**
+
+Real-time voice conversation using Gemini's Live API:
+- Microphone input with silence detection
+- Streaming bidirectional audio
+- Low-latency responses
+- Available at `/live` route
+
+---
+
+## ✅ Todo System
+
+**Status: Active**
+
+Persistent task list with the `todo_*` tools:
+- `todo_list`, `todo_add`, `todo_update`, `todo_complete`, `todo_remove`
+- Stored in `todo_items` table per user
+- Priority, category, tags, status tracking
+
+---
+
+## ✅ Database Tool Access
+
+**Status: Active**
+
+The AI can inspect and query its own database:
+- `db_tables` — list all tables and columns
+- `db_query` — run SELECT queries
+- `db_insert` — insert rows
+- `db_delete` — delete rows with WHERE
+
+---
+
+## ✅ Google OAuth + Persona Customization
+
+**Status: Active**
+
+- Google OAuth 2.0 login
+- Per-user branding: custom display name, avatar, GitHub signature
+- Stored in `user_branding` table
+
+---
+
+## ✅ HTTP Tools
+
+**Status: Active**
+
+Make arbitrary HTTP requests from within a conversation:
+- `http_get`, `http_post`, `http_put`, `http_patch`, `http_delete`
+- Custom headers support (for API keys, Authorization, etc.)
+- Useful for calling any third-party API
+
+---
+
+## ◐ JIT tool-context API
+
+**Status: Implemented as separate API; not wired into chat**
+
+`server/services/jit-tool-protocol.ts` predicts tool categories from keywords,
+falling back to Gemini prediction when no keyword matches and a Gemini API key is
+available. `/api/jit/predict` returns predictions and `/api/jit/context` returns
+a compressed category-filtered manifest. The ordinary chat path instead uses
+the declarations in `server/gemini-tools.ts` and the tool dispatcher.
+
+---
+
+## ✅ LLM Usage Tracking
+
+**Status: Active**
+
+Every LLM call is logged with:
+- Input/output token counts
+- Model used
+- Duration
+- Cost estimation
+- Available via `/api/llm/usage`
+
+---
+
+## 🔧 Hardware Control (Stubs)
+
+**Status: Stub / Experimental**
+
+- `set_mood_light` — HP USB mood lighting device
+- Arduino integration (`server/integrations/arduino.ts`)
+- ADB Android device control (`server/integrations/adb.ts`)
+- 3D printer (`server/integrations/printer3d.ts`)
+- KiCad EDA (`server/integrations/kicad.ts`)

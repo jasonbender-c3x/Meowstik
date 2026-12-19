@@ -13,14 +13,20 @@
 import { sanitizeForSpeech } from "@/features/chat/streamingSpeech";
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { sanitizeTextForTTS, type VerbosityMode } from "@shared/tts";
-export type { VerbosityMode } from "@shared/tts";
+// Re-exported so existing imports from this module keep working.
+// VerbosityMode is defined once, in shared/tts.ts.
+export type { VerbosityMode };
 
 /**
  * Verbosity Modes:
- * - mute: No speech
- * - low: Brief spoken summary
- * - normal: All non-code prose (default)
- * - experimental: All non-code prose
+ * - mute: Silent - no speech or chat output except critical alerts
+ * - low: Concise responses - both text and speech kept brief, only essential information
+ * - normal: Verbose responses - comprehensive text and speech, detailed explanations (default)
+ * - experimental: Dual-voice discussion - model generates two-voice dialogue until user interrupts
+ *
+ * The behavior of each mode is defined by prompts/verbosity/<mode>.md and
+ * loaded into the system prompt by the PromptComposer. This context only
+ * tracks the user's current setting and applies it to browser speech.
  */
 
 interface TTSContextValue {
@@ -31,8 +37,11 @@ interface TTSContextValue {
   toggleMuted: () => void;
   speak: (text: string) => Promise<void>;
   enqueueSpeech: (text: string) => void;
+  pauseSpeaking: () => void;
+  resumeSpeaking: () => void;
   stopSpeaking: () => void;
   isSpeaking: boolean;
+  isPaused: boolean;
   isSupported: boolean;
   isUsingBrowserTTS: boolean;
   shouldPlayHDAudio: () => boolean;
@@ -78,6 +87,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   });
   
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [isUsingBrowserTTS, setIsUsingBrowserTTS] = useState(false);
   const [isAudioUnlocked, setIsAudioUnlocked] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -251,6 +261,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     audioRef.current = audio;
     if (audio) {
       setIsSpeaking(true);
+      setIsPaused(false);
     } else {
       // Clear speaking state when audio is unregistered (ended/error)
       setIsSpeaking(false);
@@ -258,6 +269,37 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const queuedUtterancesRef = useRef(0);
+
+  const pauseSpeaking = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      setIsPaused(true);
+      setIsSpeaking(false);
+      return;
+    }
+    if ("speechSynthesis" in window && window.speechSynthesis.speaking) {
+      window.speechSynthesis.pause();
+      setIsPaused(true);
+      setIsSpeaking(false);
+    }
+  }, []);
+
+  const resumeSpeaking = useCallback(() => {
+    if (audioRef.current) {
+      void audioRef.current.play().then(() => {
+        setIsPaused(false);
+        setIsSpeaking(true);
+      }).catch(() => {
+        setIsPaused(false);
+      });
+      return;
+    }
+    if ("speechSynthesis" in window && window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+      setIsPaused(false);
+      setIsSpeaking(true);
+    }
+  }, []);
 
   const stopSpeaking = useCallback(() => {
     queuedUtterancesRef.current = 0;
@@ -274,6 +316,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
+    setIsPaused(false);
     setIsUsingBrowserTTS(false);
   }, []);
 
@@ -286,6 +329,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     if (mode === "mute") {
       setIsMutedState(true);
       stopSpeaking();
+      setIsPaused(false);
     } else {
       // Clear the legacy mute flag for non-mute modes
       setIsMutedState(false);
@@ -350,7 +394,12 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     }
     
     stopSpeaking();
-    
+
+    // Browser speech speaks the already-clean display text. Use the shared
+    // sanitizer (same one the server uses) so formatting, code and leftover
+    // tags never reach the voice. Style tags are irrelevant here:
+    // speechSynthesis has no style parameter, and the server-side chain
+    // already parsed and applied the style before this text was produced.
     const cleanText = sanitizeTextForTTS(text, verbosityMode);
     
     if (!cleanText) {
@@ -399,8 +448,11 @@ export function TTSProvider({ children }: { children: ReactNode }) {
         toggleMuted,
         speak,
         enqueueSpeech,
+        pauseSpeaking,
+        resumeSpeaking,
         stopSpeaking,
         isSpeaking,
+        isPaused,
         isSupported,
         isUsingBrowserTTS,
         shouldPlayHDAudio,

@@ -1,8 +1,8 @@
 # Agent Attribution System
 
 > **[ARCHIVED / LEGACY REPLIT ERA]** This guide includes historical Replit
-> authentication and commands that may no longer be available. See the
-> [documentation index](./README.md).
+> authentication and commands that may no longer be available. See the current
+> [documentation index](../../README.md).
 
 ## Overview
 

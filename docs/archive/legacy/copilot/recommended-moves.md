@@ -1,5 +1,8 @@
 # Recommended Document Moves
 
+> **Archived:** This one-time cleanup inventory is superseded by the current
+> documentation structure. See the [documentation index](../../../README.md).
+
 **Generated:** January 16, 2026  
 **Purpose:** Inventory of documentation relocations for cleanup
 

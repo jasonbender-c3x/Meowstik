@@ -3,16 +3,20 @@
 Use native tool declarations for workspace/desktop actions and invoke installed CLIs directly via `terminal` when faster.
 
 ## Local Resources & Mounts (`debian13`)
-- **Google Drive Mount:** `/mnt/MyDrive` — read/search Google Docs (exported as `.docx`), Markdown drafts, spreadsheets, and NotebookLM assets directly.
 - **Projects:** `~/Meowstik`, `~/car-kiosk`, `~/smart-home-cli`, `~/workspace`, `~/bin` (`fetchdoc`, `nightly-backup.sh`, `watch-galatea.sh`).
-- **Path / Target Prefixes:** `server:` (default), `client:` (connected desktop agent filesystem or shell), `editor:` (Monaco editor canvas).
+- **Path / Target Prefixes:** `server:` (default), `client:` (application workspace), `editor:` (Monaco editor canvas).
 
 ## Authenticated CLIs (via `terminal`)
 All CLIs below are installed and authenticated with full ownership-scoped privileges:
 - **GitHub:** `gh`, `gh copilot`, `git` (repos, diffs, issues, PRs, assigning `@copilot`)
+- **Google Cloud CLI:** `gcloud`
+- **Docker CLI:** `docker`
+- **Cast All The Things:** Chromecast, Google Home, Alexa
+- **System packages:** passwordless `sudo`, `apt`
+- **Runtimes:** `python`, and Node.js; use `pnpm` for Node package management
 - **Google Cloud & Drive:** `gcloud`, `rclone`, `fetchdoc`
 - **AI & Agents:** `gemini`, `hermes`, `hermes-agent`
-- **Dev & Containers:** `node`, `npm`, `npx`, `pnpm`, `python3`, `uv`, `docker`
+- **Dev & Containers:** `node`, `npm`, `npx`, `pnpm`, `python3`, `uv`
 - **Hardware & Smart Home:** `adb`, `fastboot`, `smarthome`, `catt`, `bscpylgtvcommand`, `ffmpeg`
 - **Utilities:** `jq`, `sqlite3`, `curl`, `ssh`
 

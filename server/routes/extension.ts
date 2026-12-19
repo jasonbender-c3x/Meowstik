@@ -14,9 +14,10 @@
 
 import { Router } from "express";
 import { storage } from "../storage";
-import { getConnectedExtensions } from "../websocket-extension";
+import { controlGemini, getConnectedExtensions } from "../websocket-extension";
 import { v4 as uuidv4 } from 'uuid';
 import { createGoogleGenAI } from "../services/google-genai";
+import { sanitizeTextForTTS } from "@shared/tts";
 
 const router = Router();
 let _genAI: ReturnType<typeof createGoogleGenAI> | null = null;
@@ -76,11 +77,48 @@ router.post("/register", async (req, res) => {
       lastUsed: new Date(),
       origin: req.get("origin"),
     });
-    
+
     res.json({ token, expiresIn: 3600 });
   } catch (error) {
     console.error("[Extension API] Register error:", error);
     res.status(500).json({ error: "Failed to register extension" });
+  }
+});
+
+router.post("/gemini/control", requireExtensionAuth, async (req, res) => {
+  const action = req.body?.action;
+  if (!["start_listening", "submit", "read_response"].includes(action)) {
+    return res.status(400).json({ error: "Unsupported Gemini control action" });
+  }
+
+  try {
+    const result = await controlGemini(action, {
+      text: typeof req.body?.text === "string" ? req.body.text : undefined,
+      injectDesktopCommander: req.body?.injectDesktopCommander === true,
+      waitForResponse: req.body?.waitForResponse === true,
+    }, typeof req.body?.tabId === "number" ? req.body.tabId : undefined);
+
+    if (action === "submit" && req.body?.speakResponse === true && result?.responseText) {
+      const { generateMultiSpeakerAudio } = await import("../integrations/expressive-tts");
+      const speechText = sanitizeTextForTTS(result.responseText, "normal");
+      if (speechText) {
+        const audio = await generateMultiSpeakerAudio({
+          text: speechText,
+          speakers: [{ voice: req.body?.voice || "Kore" }],
+          model: req.body?.model || "flash",
+        });
+        if (!audio.success) {
+          return res.status(502).json({ error: audio.error || "Gemini response TTS failed" });
+        }
+        return res.json({ ...result, audioBase64: audio.audioBase64, mimeType: audio.mimeType });
+      }
+    }
+
+    return res.json(result);
+  } catch (error) {
+    return res.status(502).json({
+      error: error instanceof Error ? error.message : "Gemini control failed",
+    });
   }
 });
 

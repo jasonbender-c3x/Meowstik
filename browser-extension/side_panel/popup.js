@@ -29,7 +29,7 @@ class MeowstikPopup {
   setupListeners() {
     this.sendBtn?.addEventListener('click', () => this.handleSendMessage());
     this.userInput?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
         this.handleSendMessage();
       }

@@ -13,7 +13,6 @@ import { storage } from "./storage.js";
 import { isHomeDevMode, getHomeDevUser } from "./homeDevAuth.js";
 import csurf from "csurf";
 import crypto from "crypto";
-import { SCOPES as GOOGLE_INTEGRATION_SCOPES } from "./integrations/google-auth.js";
 
 // Session duration: 1 week (in milliseconds)
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
@@ -146,16 +145,6 @@ export async function setupAuth(app: Express) {
         async (accessToken, refreshToken, profile, done) => {
           try {
             const dbUser = await findOrCreateUser(profile as GoogleUser);
-            
-            // Link tokens to the global singleton for tool access
-            await storage.saveGoogleTokens({
-              id: 'default',
-              accessToken: accessToken || null,
-              refreshToken: refreshToken || null,
-              expiryDate: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
-              tokenType: 'Bearer',
-              scope: (profile._json as Record<string, unknown>)?.['scope'] as string || null,
-            });
 
             const user = {
               ...dbUser,
@@ -182,13 +171,7 @@ export async function setupAuth(app: Express) {
     );
 
     const authHandler = passport.authenticate("google", {
-      scope: [
-        "profile",
-        "email",
-        ...GOOGLE_INTEGRATION_SCOPES,
-      ],
-      accessType: 'offline',
-      prompt: 'consent'
+      scope: ["profile", "email"],
     });
 
     // Mount handlers on the router

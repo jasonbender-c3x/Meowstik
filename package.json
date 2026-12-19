@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "@browserbasehq/sdk": "^2.6.0",
-    "@elevenlabs/elevenlabs-js": "^2.31.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@genkit-ai/google-genai": "^1.27.0",

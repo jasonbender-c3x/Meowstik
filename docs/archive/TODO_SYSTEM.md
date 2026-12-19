@@ -2,7 +2,11 @@
 
 ## Overview
 
-This document describes the implementation of a persistent master to-do list system for Meowstik. The to-do list is stored in the database, cached to `logs/todo.md` for introspection, and included in every AI prompt to inform decision-making.
+This document describes Meowstik's persistent task manager. Tasks are stored in SQLite and included in the current user's AI prompt; the database is the single source of truth.
+
+## Integration Strategy
+
+Meowstik's task manager uses the existing `todo_items` table and `/api/todos` API, avoiding a second source of truth or a required third-party account. The `/todos` page provides the user-facing interface. Google Tasks remains a separate integration for tasks managed in a Google account, while `/api/queue` continues to manage executable agent jobs. Markdown files are not used for task storage or synchronization.
 
 ## Architecture
 
@@ -24,16 +28,16 @@ This document describes the implementation of a persistent master to-do list sys
 └───────────┬─────────────────────────────┬───────────────┘
             │                             │
             ▼                             ▼
-┌───────────────────────┐    ┌──────────────────────────┐
-│   PostgreSQL DB       │    │   Cache File System      │
-│   todo_items table    │    │   logs/todo.md           │
-└───────────────────────┘    └──────────────────────────┘
-                                         │
-                                         ▼
-                             ┌──────────────────────────┐
-                             │  Prompt Composer         │
-                             │  Loads & formats for AI  │
-                             └──────────────────────────┘
+┌───────────────────────┐
+│      SQLite DB        │
+│    todo_items table   │
+└───────────┬───────────┘
+            │
+            ▼
+┌──────────────────────────┐
+│  Prompt Composer         │
+│  Loads & formats for AI  │
+└──────────────────────────┘
 ```
 
 ## Database Schema
@@ -66,8 +70,9 @@ This document describes the implementation of a persistent master to-do list sys
 Get all to-do items for a user.
 
 **Query Parameters:**
-- `userId` (string): User ID (defaults to "guest")
 - `includeCompleted` (boolean): Include completed items (default: false)
+
+The user ID is derived from the authenticated request; clients cannot select another user's tasks.
 
 **Response:**
 ```json
@@ -76,7 +81,6 @@ Get all to-do items for a user.
   "data": [
     {
       "id": "uuid",
-      "userId": "guest",
       "title": "Implement feature X",
       "description": "Add support for...",
       "status": "in_progress",
@@ -97,7 +101,6 @@ Create a new to-do item.
 **Request Body:**
 ```json
 {
-  "userId": "guest",
   "title": "Fix bug in authentication",
   "description": "Users can't login with OAuth",
   "priority": 10,
@@ -185,10 +188,10 @@ const todo = await storage.createTodoItem({
 });
 
 // Update status
-await storage.updateTodoItem(todoId, { status: 'in_progress' });
+await storage.updateTodoItem(todoId, userId, { status: 'in_progress' });
 
 // Mark complete
-await storage.completeTodoItem(todoId);
+await storage.completeTodoItem(todoId, userId);
 
 // Get statistics
 const stats = await storage.getTodoStats(userId);
@@ -232,29 +235,9 @@ The to-do list is automatically included in every AI prompt via the `PromptCompo
 4. Items are formatted as markdown and inserted into the system prompt
 5. The prompt is sent to the LLM with the to-do list context
 
-## Cache System
+## Task Visibility
 
-Every time a to-do is created, updated, or deleted via the API, the system automatically updates `logs/todo.md`:
-
-```markdown
-# To-Do List
-
-*Last updated: 2026-01-18T06:30:00.000Z*
-
-## 🚧 In Progress
-
-- [ ] **Implement feature X** *(Priority: 10)* [feature]
-  > Add support for Y
-  Tags: backend, api
-
-## 📋 Pending
-
-- [ ] **Fix bug Z** *(Priority: 5)* [bug]
-```
-
-This file serves two purposes:
-1. **Introspection**: Developers can quickly see what the AI "knows" about pending tasks
-2. **Debugging**: Verify that to-dos are being loaded correctly
+The task page and prompt composer read the current user's tasks directly from SQLite. No generated Markdown copy is maintained.
 
 ## Tool Documentation
 
@@ -289,25 +272,18 @@ curl -X POST http://localhost:5000/api/todos \
 ### Listing To-Dos
 
 ```bash
-# Get only active items
-curl http://localhost:5000/api/todos?userId=guest
+# Get only active items for the signed-in user
+curl http://localhost:5000/api/todos
 
 # Include completed items
-curl http://localhost:5000/api/todos?userId=guest&includeCompleted=true
+curl http://localhost:5000/api/todos?includeCompleted=true
 ```
 
 ### Completing a To-Do
 
 ```bash
 curl -X POST http://localhost:5000/api/todos/{todo-id}/complete \
-  -H "Content-Type: application/json" \
-  -d '{"userId": "guest"}'
-```
-
-### Checking the Cache
-
-```bash
-cat logs/todo.md
+  -H "Content-Type: application/json"
 ```
 
 ## Migration
@@ -315,37 +291,33 @@ cat logs/todo.md
 To create the `todo_items` table in your database, run:
 
 ```bash
-# Option 1: Using psql
-psql $DATABASE_URL -f migrations/0002_create_todo_items_table.sql
-
-# Option 2: Using Drizzle Kit (when available)
+# Use the existing Drizzle schema
 npm run db:push
 ```
 
 ## Benefits
 
-1. **Persistence**: To-dos survive server restarts and are backed by PostgreSQL
+1. **Persistence**: Tasks survive server restarts and are backed by SQLite
 2. **Context Awareness**: AI always knows what tasks are pending
 3. **Priority Guidance**: Higher priority items can influence AI decision-making
-4. **Introspection**: Developers can see the current state in `logs/todo.md`
+4. **Introspection**: Users can review and update tasks on the `/todos` page
 5. **Flexibility**: Tags and categories allow for custom organization
 6. **Type Safety**: Full TypeScript typing throughout the stack
 7. **RESTful API**: Standard CRUD operations for easy integration
 
 ## Security Notes
 
-- **Authentication**: Currently uses `userId` from query params/body. In production, this should come from authenticated sessions.
-- **Authorization**: No cross-user access controls implemented yet. Each user should only access their own to-dos.
-- **Validation**: All inputs are validated using Zod schemas before database insertion.
+- The API derives ownership from the authenticated request rather than accepting a user ID from the client.
+- Read, update, completion, deletion, and reorder operations are scoped to that user.
+- Inputs are validated using Zod schemas before database insertion or updates.
 
 ## Future Enhancements
 
 - Tool handlers for AI to manage to-dos via natural language
-- Frontend UI for visual to-do management
 - WebSocket notifications for real-time updates
 - Recurring to-do items
 - Dependencies between to-dos (blocked by relationships)
-- Integration with external task managers (Google Tasks, Todoist, etc.)
+- Synchronization with external task managers
 - Due dates and reminders
 - Collaborative to-dos (multiple users)
 
@@ -353,8 +325,7 @@ npm run db:push
 
 ### New Files
 - `server/routes/todo.ts` - API endpoints
-- `migrations/0002_create_todo_items_table.sql` - Database migration
-- `logs/todo.md` - Cache file (created at runtime)
+- `client/src/pages/todos.tsx` - User-facing task manager
 
 ### Modified Files
 - `shared/schema.ts` - Added `todoItems` table schema

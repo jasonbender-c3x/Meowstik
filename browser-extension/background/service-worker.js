@@ -64,7 +64,7 @@ class BackgroundService {
         this.connected = true;
         socket.send(JSON.stringify({
           type: 'extension_connected',
-          capabilities: ['scrape', 'tab_control', 'execute_command', 'screenshot', 'downloads']
+          capabilities: ['scrape', 'tab_control', 'execute_command', 'screenshot', 'downloads', 'gemini_control']
         }));
         this.heartbeat = setInterval(() => {
           if (socket.readyState === WebSocket.OPEN) {
@@ -162,6 +162,17 @@ class BackgroundService {
         const result = await chrome.tabs.sendMessage(tabId, {
           type: 'execute_command',
           command: msg.command,
+          params: msg.params || {}
+        });
+        this.reply(id, { result }, socket);
+        return;
+      }
+
+      if (type === 'gemini_control') {
+        const tabId = await this.resolveTabId(msg.tabId);
+        const result = await chrome.tabs.sendMessage(tabId, {
+          type: 'gemini_control',
+          action: msg.action,
           params: msg.params || {}
         });
         this.reply(id, { result }, socket);

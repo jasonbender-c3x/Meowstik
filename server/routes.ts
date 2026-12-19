@@ -82,7 +82,7 @@ import { insertChatSchema, insertMessageSchema, GUEST_USER_ID } from "@shared/sc
  */
 import { FunctionCallingConfigMode, type FunctionCall } from "@google/genai";
 import { geminiFunctionDeclarations } from "./gemini-tools";
-import { getToolDeclarations } from "./gemini-tools-guest";
+import { getJitToolDeclarations } from "./gemini-tools-guest";
 import { createGoogleGenAI, isVertexAIConfigured } from "./services/google-genai";
 
 /**
@@ -94,7 +94,7 @@ import { recallService } from "./services/recall-service";
 import { toolDispatcher } from "./services/tool-dispatcher";
 import { type ToolCall } from "@shared/schema";
 import { recognizeFamilyMember } from "./services/family-recognition";
-import { stripAllVoiceTags } from "./services/style-parser";
+import { parseVoiceStyle, stripAllVoiceTags } from "./services/style-parser";
 import { sanitizeTextForTTS, splitTextForTTS, type VerbosityMode } from "@shared/tts";
 
 import { createApiRouter } from "./routes/index";
@@ -839,11 +839,18 @@ export async function registerRoutes(
       console.log(`${"=".repeat(60)}\\n`);
 
       // Select appropriate tool set based on authentication (authStatus already declared above)
-      const toolDeclarations = getToolDeclarations(authStatus.isAuthenticated);
+      const jitResult = await getJitToolDeclarations(
+        authStatus.isAuthenticated,
+        userMsgText,
+      );
+      const toolDeclarations = jitResult.declarations;
       
       console.log(
         `[Routes] Auth Status: ${authStatus.isAuthenticated ? "AUTHENTICATED" : "GUEST"} - ` +
-        `Tools Available: ${toolDeclarations.length}`
+        `Tools Available: ${toolDeclarations.length}` +
+        (jitResult.prediction
+          ? ` (JIT: ${jitResult.prediction.categories.join(", ") || "core"})`
+          : "")
       );
 
       // ═══════════════════════════════════════════════════════════════════════
@@ -892,8 +899,9 @@ export async function registerRoutes(
           tools: [{ functionDeclarations: toolDeclarations }],
           toolConfig: {
             functionCallingConfig: {
-              // ANY mode forces the model to always call at least one function
-              mode: FunctionCallingConfigMode.ANY,
+              // AUTO lets Gemini choose between a tool call and a plain-text reply.
+              // Forcing ANY can trap ordinary turns in a tool-call loop.
+              mode: FunctionCallingConfigMode.AUTO,
             },
           },
         },
@@ -1041,9 +1049,6 @@ export async function registerRoutes(
       let shouldEndTurn = false;
       let agenticHistory = [...history, { role: "user", parts: userParts }];
       
-      // Set SSE response for real-time tool call events
-      toolDispatcher.setSseResponse(res);
-      
       // Helper function to execute tools and return results
       const executeToolsAndGetResults = async (
         toolCalls: ToolCall[],
@@ -1127,15 +1132,13 @@ export async function registerRoutes(
                     const provider = process.env.TTS_PROVIDER || "google";
                     let ttsResult;
                     let utteranceDelivered = true;
-                    const style = utterance.match(/^\[style:\s*[a-zA-Z]+\]\s*/i)?.[0] || "";
+                    const parsedSpeech = parseVoiceStyle(utterance || "");
                     for (const chunk of splitTextForTTS(ttsText)) {
-                      if (provider === "elevenlabs" || provider === "11labs") {
-                        const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
-                        ttsResult = await generateSingleSpeakerAudio(style + chunk, voice || DEFAULT_ELEVENLABS_VOICE);
-                      } else {
-                        const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
-                        ttsResult = await generateSingleSpeakerAudio(style + chunk, voice || DEFAULT_TTS_VOICE);
-                      }
+                      const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
+                      ttsResult = await generateSingleSpeakerAudio(
+                        { style: parsedSpeech.style, cleanText: chunk },
+                        voice || DEFAULT_TTS_VOICE,
+                      );
                       if (ttsResult.audioBase64) {
                         speechDelivered = true;
                         console.log(`[Routes][SAY] ✓ Audio generated, length: ${ttsResult.audioBase64.length}`);
@@ -1327,7 +1330,7 @@ export async function registerRoutes(
               tools: [{ functionDeclarations: toolDeclarations }],
               toolConfig: {
                 functionCallingConfig: {
-                  mode: FunctionCallingConfigMode.ANY,
+                  mode: FunctionCallingConfigMode.AUTO,
                 },
               },
             },
@@ -1606,19 +1609,17 @@ export async function registerRoutes(
       if (useVoice && (verbosityMode !== "low" || !speechDelivered) && ttsText) {
         console.log(`[Routes][TTS-Fallback] No streaming TTS or say tool, generating single fallback`);
         try {
-          const provider = process.env.TTS_PROVIDER || "google";
           let ttsResult;
+          const fallbackSpeech = parseVoiceStyle(remainingContent);
           for (const chunk of splitTextForTTS(ttsText)) {
-            if (provider === "elevenlabs" || provider === "11labs") {
-              const { generateSingleSpeakerAudio, DEFAULT_ELEVENLABS_VOICE } = await import("./integrations/elevenlabs-tts");
-              ttsResult = await generateSingleSpeakerAudio(chunk, DEFAULT_ELEVENLABS_VOICE);
-            } else {
-              const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
-              ttsResult = await generateSingleSpeakerAudio(chunk, DEFAULT_TTS_VOICE);
-            }
+            const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
+            ttsResult = await generateSingleSpeakerAudio(
+              { style: fallbackSpeech.style, cleanText: chunk },
+              DEFAULT_TTS_VOICE,
+            );
 
             if (ttsResult.audioBase64) {
-              console.log(`[Routes][TTS-Fallback] ✓ Generated fallback audio via ${provider}, length: ${ttsResult.audioBase64.length}`);
+              console.log(`[Routes][TTS-Fallback] ✓ Generated fallback audio, length: ${ttsResult.audioBase64.length}`);
               res.write(
                 `data: ${JSON.stringify({
                   speech: {

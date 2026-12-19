@@ -2,9 +2,10 @@
 import { storage } from "../storage";
 import { geminiCaches, type GeminiCache } from "@shared/schema";
 import { db } from "../db";
-import { eq, lt } from "drizzle-orm";
+import { eq, lt, or, gt } from "drizzle-orm";
 import crypto from "crypto";
 import { createGoogleGenAI } from "./google-genai";
+import { capCacheTtlMs, MAX_CACHE_TTL_MS } from "@shared/cache-ttl";
 
 export class GeminiCacheService {
   private genAI: any;
@@ -40,7 +41,8 @@ export class GeminiCacheService {
       where: (caches, { and, eq, gt }) => and(
         eq(caches.chatId, options.chatId),
         eq(caches.contentHash, hash),
-        gt(caches.expiresAt, now)
+        gt(caches.expiresAt, now),
+        gt(caches.createdAt, new Date(now.getTime() - MAX_CACHE_TTL_MS))
       )
     });
 
@@ -51,7 +53,9 @@ export class GeminiCacheService {
 
     // 2. Create new cache in Gemini
     console.log(`[CacheService] Creating new Gemini context cache for Turn...`);
-    const ttlSeconds = (options.ttlMinutes || 10) * 60;
+    const ttlSeconds = Math.ceil(
+      capCacheTtlMs((options.ttlMinutes ?? MAX_CACHE_TTL_MS / 60_000) * 60_000) / 1000
+    );
     
     try {
       // Use the v1beta1 features via the SDK
@@ -105,7 +109,10 @@ export class GeminiCacheService {
    */
   async cleanup(): Promise<number> {
     const now = new Date();
-    const expired = await db.select().from(geminiCaches).where(lt(geminiCaches.expiresAt, now));
+    const expired = await db.select().from(geminiCaches).where(or(
+      lt(geminiCaches.expiresAt, now),
+      lt(geminiCaches.createdAt, new Date(now.getTime() - MAX_CACHE_TTL_MS))
+    ));
     
     let count = 0;
     for (const cache of expired) {

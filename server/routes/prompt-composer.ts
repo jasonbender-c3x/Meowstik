@@ -35,6 +35,10 @@ const FILE_PATHS: Record<string, string> = {
   tools:             path.resolve(process.cwd(), "prompts", "tools.md"),
   "short-term-memory": path.resolve(process.cwd(), "logs", "Short_Term_Memory.md"),
   cache:             path.resolve(process.cwd(), "logs", "cache.md"),
+  "verbosity-mute":         path.resolve(process.cwd(), "prompts", "verbosity", "mute.md"),
+  "verbosity-low":          path.resolve(process.cwd(), "prompts", "verbosity", "low.md"),
+  "verbosity-normal":       path.resolve(process.cwd(), "prompts", "verbosity", "normal.md"),
+  "verbosity-experimental": path.resolve(process.cwd(), "prompts", "verbosity", "experimental.md"),
 } as const;
 
 /** Validate that `name` is exactly one of the known keys. */
@@ -69,9 +73,12 @@ const writeLimiter = rateLimit({
 router.get("/components", readLimiter, (_req: Request, res: Response) => {
   try {
     const composer = new PromptComposer();
+    const verbosityMode =
+      typeof _req.query.verbosity === "string" ? _req.query.verbosity : "normal";
     const breakdown = composer.getSystemPromptBreakdown(
       DEFAULT_AGENT_NAME,
-      DEFAULT_DISPLAY_NAME
+      DEFAULT_DISPLAY_NAME,
+      verbosityMode
     );
     res.json({ ok: true, ...breakdown });
   } catch (error: any) {
@@ -89,10 +96,12 @@ router.get("/components", readLimiter, (_req: Request, res: Response) => {
 router.get("/preview", readLimiter, async (_req: Request, res: Response) => {
   try {
     const composer = new PromptComposer();
+    const verbosityMode =
+      typeof _req.query.verbosity === "string" ? _req.query.verbosity : "normal";
     const prompt = await composer.getSystemPrompt(
       DEFAULT_AGENT_NAME,
       DEFAULT_DISPLAY_NAME,
-      { forceReload: true }
+      { forceReload: true, verbosityMode }
     );
     res.json({ ok: true, prompt });
   } catch (error: any) {

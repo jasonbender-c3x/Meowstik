@@ -1,5 +1,9 @@
 # Multi-Database Support Implementation
 
+> **Archived / superseded:** This document describes a database adapter design
+> that does not match the current SQLite runtime. See the
+> [current architecture](../../ARCHITECTURE.md).
+
 ## Overview
 
 Meowstik now includes a comprehensive database abstraction layer that enables the LLM to interact with multiple database types and file formats through a unified interface.
