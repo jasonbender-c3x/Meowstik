@@ -27,7 +27,7 @@ import * as path from "path";
 import * as os from "os";
 import { z } from "zod";
 import { copilotService } from "./copilot-service";
-import { ionosMcpClient, notebookLmMcpClient, workspaceUniversalMcpClient } from "./mcp-client";
+import { ionosMcpClient, notebookLmMcpClient } from "./mcp-client";
 import * as gmail from "../integrations/gmail";
 import * as drive from "../integrations/google-drive";
 import * as calendar from "../integrations/google-calendar";
@@ -126,7 +126,6 @@ export class ToolDispatcher {
 
       switch (toolCall.type as any) {
         case "web_search": result = await this.executeWebSearch(toolCall); break;
-        case "workspace_search": result = await this.executeWorkspaceSearch(toolCall); break;
         case "notebooklm_initialize":
         case "notebooklm_auth_status":
         case "notebooklm_manual_login":
@@ -639,15 +638,6 @@ export class ToolDispatcher {
   // Placeholder implementations for basic tools
   private async executeWebSearch(toolCall: ToolCall) { return webSearch(toolCall.parameters as any); }
 
-  private async executeWorkspaceSearch(toolCall: ToolCall) {
-    const { query } = toolCall.parameters as { query?: string };
-    if (!query?.trim()) {
-      return { success: false, error: "A workspace search query is required." };
-    }
-
-    const result = await workspaceUniversalMcpClient.callTool("search_corpus", { query });
-    return { success: true, source: "google-workspace-universal-search", result };
-  }
 
   private async executeIonosDomainAvailability(toolCall: ToolCall) {
     const { domain } = toolCall.parameters as { domain?: string };

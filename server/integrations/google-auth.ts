@@ -25,15 +25,6 @@ const SCOPES = [
 ];
 
 export const TOKEN_REFRESH_BUFFER_MS = 60_000;
-export const WORKSPACE_UNIVERSAL_SCOPES = [
-  'https://www.googleapis.com/auth/gmail.readonly',
-  'https://www.googleapis.com/auth/drive.readonly',
-  'https://www.googleapis.com/auth/calendar.readonly',
-  'https://www.googleapis.com/auth/chat.messages.readonly',
-  'https://www.googleapis.com/auth/chat.spaces.readonly',
-  'https://www.googleapis.com/auth/chat.memberships.readonly',
-] as const;
-
 let cachedTokens: Auth.Credentials | null = null;
 let oauth2Client: Auth.OAuth2Client | null = null;
 let initialized = false;
@@ -158,7 +149,7 @@ export function getAuthUrl(): string {
   const client = getOAuth2ClientSync();
   return client.generateAuthUrl({
     access_type: 'offline',
-    scope: [...new Set([...SCOPES, ...WORKSPACE_UNIVERSAL_SCOPES])],
+    scope: SCOPES,
     prompt: 'consent',
   });
 }
@@ -194,40 +185,6 @@ export function setTokens(tokens: Auth.Credentials): void {
 export async function getTokens(): Promise<Auth.Credentials | null> {
   await initializeFromDatabase();
   return cachedTokens;
-}
-
-export async function getMissingScopes(requiredScopes: readonly string[]): Promise<string[]> {
-  await initializeFromDatabase();
-  const grantedScopes = new Set((cachedTokens?.scope || '').split(/\s+/).filter(Boolean));
-  const alternatives: Record<string, string[]> = {
-    'https://www.googleapis.com/auth/gmail.readonly': [
-      'https://www.googleapis.com/auth/gmail.readonly',
-      'https://mail.google.com/',
-    ],
-    'https://www.googleapis.com/auth/drive.readonly': [
-      'https://www.googleapis.com/auth/drive.readonly',
-      'https://www.googleapis.com/auth/drive',
-    ],
-    'https://www.googleapis.com/auth/calendar.readonly': [
-      'https://www.googleapis.com/auth/calendar.readonly',
-      'https://www.googleapis.com/auth/calendar',
-    ],
-    'https://www.googleapis.com/auth/chat.messages.readonly': [
-      'https://www.googleapis.com/auth/chat.messages.readonly',
-      'https://www.googleapis.com/auth/chat.messages',
-    ],
-    'https://www.googleapis.com/auth/chat.spaces.readonly': [
-      'https://www.googleapis.com/auth/chat.spaces.readonly',
-      'https://www.googleapis.com/auth/chat.spaces',
-    ],
-    'https://www.googleapis.com/auth/chat.memberships.readonly': [
-      'https://www.googleapis.com/auth/chat.memberships.readonly',
-      'https://www.googleapis.com/auth/chat.memberships',
-    ],
-  };
-  return requiredScopes.filter(scope =>
-    !(alternatives[scope] || [scope]).some(alternative => grantedScopes.has(alternative))
-  );
 }
 
 export function getTokensSync(): Auth.Credentials | null {

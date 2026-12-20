@@ -33,7 +33,7 @@ control, and console/network inspection.
 ### Workspace and external services
 
 - Google OAuth and Workspace: Gmail, Drive, Calendar, Docs, Sheets, Tasks,
-  Contacts, and Workspace Universal Search.
+  Contacts.
 - GitHub repository, issue, branch, commit, and pull-request operations.
 - Twilio SMS and voice webhooks/media streams.
 - Google/ElevenLabs TTS, expressive speech, image/music generation, web search,

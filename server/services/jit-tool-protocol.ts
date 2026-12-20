@@ -310,7 +310,6 @@ const TOOL_CATEGORY_BY_NAME: Record<string, ToolCategory> = {
   contacts_update: "contacts",
   contacts_get: "contacts",
   contacts_delete: "contacts",
-  workspace_search: "search",
   notebooklm_initialize: "notebooklm",
   notebooklm_auth_status: "notebooklm",
   notebooklm_manual_login: "notebooklm",

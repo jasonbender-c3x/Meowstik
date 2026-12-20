@@ -3,11 +3,9 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import {
   getAuthUrl,
-  getMissingScopes,
   handleCallback,
   isAuthenticated,
   revokeAccess,
-  WORKSPACE_UNIVERSAL_SCOPES,
 } from "../integrations/google-auth.js";
 
 const router = Router();
@@ -60,10 +58,7 @@ router.get(
 router.get("/status", statusRateLimiter, async (_req, res) => {
   try {
     const authenticated = await isAuthenticated();
-    const missingScopes = authenticated
-      ? await getMissingScopes(WORKSPACE_UNIVERSAL_SCOPES)
-      : [...WORKSPACE_UNIVERSAL_SCOPES];
-    res.json({ authenticated, workspaceUniversalSearch: { missingScopes } });
+    res.json({ authenticated });
   } catch (err) {
     console.error("[Google Auth] Status check error:", err);
     res.json({ authenticated: false });
