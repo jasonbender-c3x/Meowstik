@@ -26,7 +26,6 @@ export type ToolCategory =
   | "codebase"
   | "contacts"
   | "queue"
-  | "notebooklm"
   | "database"
   | "todo"
   | "sms"
@@ -259,7 +258,6 @@ const CATEGORY_KEYWORDS: Record<ToolCategory, string[]> = {
   codebase: ["codebase", "analyze", "project", "structure", "glossary"],
   contacts: ["contact", "person", "phone", "address", "people"],
   queue: ["queue", "batch", "parallel", "tasks"],
-  notebooklm: ["notebooklm", "notebook", "source", "notebook question"],
   database: ["database", "sql", "sqlite", "table", "query the db"],
   todo: ["todo", "to-do", "to do", "task list", "checklist"],
   general: [],
@@ -311,13 +309,6 @@ const TOOL_CATEGORY_BY_NAME: Record<string, ToolCategory> = {
   contacts_get: "contacts",
   contacts_delete: "contacts",
   workspace_search: "search",
-  notebooklm_initialize: "notebooklm",
-  notebooklm_auth_status: "notebooklm",
-  notebooklm_manual_login: "notebooklm",
-  notebooklm_open_notebook: "notebooklm",
-  notebooklm_ask: "notebooklm",
-  notebooklm_add_file_source: "notebooklm",
-  notebooklm_close: "notebooklm",
   db_tables: "database",
   db_query: "database",
   db_insert: "database",

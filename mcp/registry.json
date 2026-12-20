@@ -5,28 +5,30 @@
       "description": "Browser automation for local workflows",
       "package": "@meowstik/server-puppeteer",
       "command": "pnpm",
-      "args": ["--filter", "@meowstik/server-puppeteer", "dev"]
-    },
-    "notebooklm": {
-      "description": "NotebookLM browser automation and notebook memory",
-      "package": "@meowstik/server-notebooklm",
-      "command": "pnpm",
-      "args": ["--filter", "@meowstik/server-notebooklm", "dev"],
-      "env": {
-        "NOTEBOOKLM_HEADLESS": "true"
-      }
+      "args": [
+        "--filter",
+        "@meowstik/server-puppeteer",
+        "dev"
+      ]
     },
     "gemini-notebook": {
       "description": "Maintained Gemini Notebook CLI and MCP server",
       "package": "notebooklm-mcp-cli",
       "command": "uvx",
-      "args": ["--from", "notebooklm-mcp-cli", "notebooklm-mcp"]
+      "args": [
+        "--from",
+        "notebooklm-mcp-cli",
+        "notebooklm-mcp"
+      ]
     },
     "memory": {
       "description": "Knowledge-graph memory for persistent entities and relations",
       "package": "@modelcontextprotocol/server-memory",
       "command": "pnpx",
-      "args": ["-y", "@modelcontextprotocol/server-memory"]
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-memory"
+      ]
     },
     "workspace-universal": {
       "description": "Google Workspace Universal Search MCP server",
@@ -42,7 +44,10 @@
       "description": "Structured sequential thinking and problem solving",
       "package": "@modelcontextprotocol/server-sequential-thinking",
       "command": "pnpx",
-      "args": ["-y", "@modelcontextprotocol/server-sequential-thinking"]
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sequential-thinking"
+      ]
     }
   }
 }

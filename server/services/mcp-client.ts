@@ -265,7 +265,6 @@ class RemoteMCPClient {
 }
 
 export const mcpClient = new MCPClient("puppeteer");
-export const notebookLmMcpClient = new MCPClient("notebooklm");
 export const workspaceUniversalMcpClient = new RemoteMCPClient(
   "workspace-universal",
   "https://workspacemcp.googleapis.com/mcp/v1",
