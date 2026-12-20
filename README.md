@@ -60,7 +60,7 @@ git diff --check
 - Chrome/Chromium extension for active-tab DOM actions, capture, analysis,
   side-panel chat, and voice control.
 - Google OAuth and Google Workspace operations (Gmail, Drive, Calendar, Docs,
-  Sheets, Tasks, Contacts, and Workspace Universal Search where authorized).
+  Sheets, Tasks, and Contacts).
 - GitHub, Twilio SMS/voice, TTS, image/music generation, search, SSH, hardware,
   and NotebookLM/MCP adapters.
 - Local project control pages for runtime, environment, logs, Git, publishing,

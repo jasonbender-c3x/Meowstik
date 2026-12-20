@@ -28,11 +28,6 @@
       "command": "pnpx",
       "args": ["-y", "@modelcontextprotocol/server-memory"]
     },
-    "workspace-universal": {
-      "description": "Google Workspace Universal Search MCP server",
-      "transport": "streamable-http",
-      "url": "https://workspacemcp.googleapis.com/mcp/v1"
-    },
     "ionos": {
       "description": "IONOS domain and DNS management MCP server",
       "transport": "streamable-http",

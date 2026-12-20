@@ -128,7 +128,6 @@ export default function SettingsPage() {
       const res = await fetch('/api/auth/google-workspace/status');
       return res.json() as Promise<{
         authenticated: boolean;
-        workspaceUniversalSearch?: { missingScopes?: string[] };
       }>;
     },
     // Poll every 4s only while waiting for OAuth to complete; once connected, stop polling.
@@ -663,11 +662,6 @@ export default function SettingsPage() {
                 <p className="text-sm text-muted-foreground">
                   Connect your Google account to enable read/write access to Gmail, Calendar, Drive, Docs, Sheets, Tasks, and Chat directly from the chat.
                 </p>
-                {(authStatus?.workspaceUniversalSearch?.missingScopes?.length ?? 0) > 0 && (
-                  <p className="text-sm text-amber-600 dark:text-amber-400">
-                    Google Workspace Universal Search needs additional permissions. Select Reauthorize to grant the new Chat and read/write scopes.
-                  </p>
-                )}
               </div>
             </section>
 

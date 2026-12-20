@@ -9,9 +9,7 @@ Keep all secrets in `.env` or the Environment/Secrets control plane.
 
 Google OAuth is the primary identity flow (`server/googleAuth.ts`). Set
 `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` (or
-`HOST`). Google Workspace services use the stored OAuth token; Workspace
-Universal Search additionally checks required scopes before calling its remote
-MCP endpoint. `GOOGLE_WORKSPACE_REDIRECT_URI` is used by the separate
+`HOST`). Google Workspace services use the stored OAuth token. `GOOGLE_WORKSPACE_REDIRECT_URI` is used by the separate
 Workspace authorization flow.
 
 Implemented service adapters include Gmail, Drive, Calendar, Docs, Sheets,
@@ -43,7 +41,7 @@ implemented in `server/routes/extension.ts`.
 `mcp/registry.json` is the canonical catalog. Local stdio clients spawn the
 registered command; remote clients use authenticated streamable HTTP. Active
 instances include Puppeteer, NotebookLM, Gemini Notebook, memory,
-sequential-thinking, Google Workspace Universal Search, and IONOS. The chat
+sequential-thinking, and IONOS. The chat
 request path uses declared tools and configured adapters; it does not blindly
 expose arbitrary remote schemas.
 

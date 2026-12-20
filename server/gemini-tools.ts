@@ -572,17 +572,6 @@ export const geminiFunctionDeclarations: FunctionDeclaration[] = [
     }
   },
   {
-    name: "workspace_search",
-    description: "Search the authenticated user's Google Workspace across Gmail, Drive, Calendar, and Google Chat using the Workspace Universal Search MCP server.",
-    parametersJsonSchema: {
-      type: "object",
-      properties: {
-        query: { type: "string", description: "Search terms or a natural-language query" }
-      },
-      required: ["query"]
-    }
-  },
-  {
     name: "notebooklm_initialize",
     description: "Initialize the persistent NotebookLM browser session.",
     parametersJsonSchema: {
