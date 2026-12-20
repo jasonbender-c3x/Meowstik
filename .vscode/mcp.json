@@ -10,16 +10,13 @@
         "GITHUB_PERSONAL_ACCESS_TOKEN": "${input:github_mcp_pat}"
       }
     },
-    "notebooklm": {
-      "command": "pnpm",
+    "gemini-notebook": {
+      "command": "uvx",
       "args": [
-        "--filter",
-        "@meowstik/server-notebooklm",
-        "dev"
-      ],
-      "env": {
-        "NOTEBOOKLM_HEADLESS": "true"
-      }
+        "--from",
+        "notebooklm-mcp-cli",
+        "notebooklm-mcp"
+      ]
     }
   },
   "inputs": [

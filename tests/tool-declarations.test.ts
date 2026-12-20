@@ -30,9 +30,9 @@ describe("implicit turn termination tool declarations", () => {
     });
   }
 
-  it("exposes NotebookLM MCP tools to authenticated chats", () => {
+  it("does not expose removed Playwright NotebookLM MCP tools", () => {
     const names = geminiFunctionDeclarations.map((d) => d.name);
-    expect(names).toEqual(expect.arrayContaining([
+    for (const name of [
       "notebooklm_initialize",
       "notebooklm_auth_status",
       "notebooklm_manual_login",
@@ -40,19 +40,18 @@ describe("implicit turn termination tool declarations", () => {
       "notebooklm_ask",
       "notebooklm_add_file_source",
       "notebooklm_close",
-    ]));
+    ]) {
+      expect(names).not.toContain(name);
+    }
   });
 
   it("selects only relevant native declarations for an authenticated request", async () => {
     const result = await jitToolProtocol.selectToolDeclarations(
-      "Open my NotebookLM notebook and ask it a question",
+      "Search the web for current news",
       geminiFunctionDeclarations,
     );
     const names = result.declarations.map((d) => d.name);
 
-    expect(result.prediction.categories).toContain("notebooklm");
-    expect(names).toContain("notebooklm_open_notebook");
-    expect(names).toContain("notebooklm_ask");
     expect(names).toContain("web_search");
     expect(names).not.toContain("gmail_send");
     expect(names.length).toBeLessThan(geminiFunctionDeclarations.length);
