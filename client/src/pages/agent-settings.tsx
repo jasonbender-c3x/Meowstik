@@ -42,9 +42,7 @@ const toolCategories = [
     tools: [
       { id: "send_chat", name: "Send Chat", description: "Send messages in the chat", enabled: true },
       { id: "say", name: "Voice Output", description: "Text-to-speech with HD audio", enabled: true },
-      { id: "sms_send", name: "Send SMS", description: "Send SMS messages via Twilio", enabled: true },
       { id: "sms_list", name: "List SMS", description: "View recent SMS messages", enabled: true },
-      { id: "call_make", name: "Make Call", description: "Make voice calls via Twilio", enabled: true },
       { id: "call_list", name: "List Calls", description: "View recent call history", enabled: true },
     ]
   },

@@ -29,6 +29,7 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  Pencil,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,13 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -46,6 +54,7 @@ import { apiRequest } from "@/lib/queryClient";
 
 interface PromptComponent {
   name: string;
+  fileName?: string;
   content: string;
   charCount: number;
   lineCount: number;
@@ -108,10 +117,12 @@ function ComponentBreakdown({
   data,
   isLoading,
   onRefresh,
+  onEdit,
 }: {
   data?: ComponentsResponse;
   isLoading: boolean;
   onRefresh: () => void;
+  onEdit: (component: PromptComponent) => void;
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
@@ -181,6 +192,23 @@ function ComponentBreakdown({
                       <span className="flex-1 text-xs font-medium truncate">
                         {comp.name}
                       </span>
+                      {comp.fileName && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 flex-shrink-0"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onEdit(comp);
+                          }}
+                          title={`Edit ${comp.name}`}
+                          aria-label={`Edit ${comp.name}`}
+                          data-testid={`button-edit-component-${comp.fileName}`}
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </Button>
+                      )}
                       <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
                         {fmtTokens(Math.ceil(comp.charCount / 4))}
                       </Badge>
@@ -221,11 +249,13 @@ function FileEditor({
   label,
   description,
   readOnly = false,
+  editorClassName = "flex-1",
 }: {
   fileName: string;
   label: string;
   description: string;
   readOnly?: boolean;
+  editorClassName?: string;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -328,7 +358,7 @@ function FileEditor({
         </div>
       ) : (
         <Textarea
-          className="flex-1 font-mono text-xs resize-none bg-muted/20"
+          className={`${editorClassName} font-mono text-xs resize-none bg-muted/20`}
           value={draft ?? ""}
           onChange={(e) => !readOnly && setDraft(e.target.value)}
           readOnly={readOnly}
@@ -406,6 +436,7 @@ function PromptPreview() {
 
 export default function PromptComposerPage() {
   const qc = useQueryClient();
+  const [editingComponent, setEditingComponent] = useState<PromptComponent | null>(null);
 
   const {
     data: componentsData,
@@ -463,16 +494,17 @@ export default function PromptComposerPage() {
       {/* ── Body ──────────────────────────────────────────────────────────── */}
       <main className="flex-1 flex overflow-hidden">
         {/* Left sidebar – component breakdown */}
-        <aside className="w-64 border-r flex-shrink-0 flex flex-col hidden lg:flex">
+        <aside className="w-80 border-r flex-shrink-0 flex flex-col hidden lg:flex">
           <ComponentBreakdown
             data={componentsData}
             isLoading={componentsLoading}
             onRefresh={refreshBreakdown}
+            onEdit={setEditingComponent}
           />
         </aside>
 
         {/* Main editing area */}
-        <div className="flex-1 flex flex-col overflow-hidden p-4">
+        <div className="min-w-0 flex-1 flex flex-col overflow-hidden p-4">
           <Tabs defaultValue="prime-directive" className="flex-1 flex flex-col">
             <TabsList className="flex-shrink-0 mb-4 flex-wrap h-auto gap-1">
               <TabsTrigger
@@ -492,12 +524,28 @@ export default function PromptComposerPage() {
                 Personality
               </TabsTrigger>
               <TabsTrigger
+                value="tools"
+                className="gap-1.5"
+                data-testid="tab-tools"
+              >
+                <Server className="h-4 w-4" />
+                Tools
+              </TabsTrigger>
+              <TabsTrigger
                 value="short-term-memory"
                 className="gap-1.5"
                 data-testid="tab-short-term-memory"
               >
                 <MemoryStick className="h-4 w-4" />
                 Short-Term Memory
+              </TabsTrigger>
+              <TabsTrigger
+                value="cache"
+                className="gap-1.5"
+                data-testid="tab-cache"
+              >
+                <Brain className="h-4 w-4" />
+                Thoughts Forward
               </TabsTrigger>
               <TabsTrigger
                 value="environment-metadata"
@@ -545,6 +593,19 @@ export default function PromptComposerPage() {
               />
             </TabsContent>
 
+            {/* Tools */}
+            <TabsContent
+              value="tools"
+              className="flex-1 flex flex-col mt-0"
+            >
+              <h2 className="text-base font-semibold mb-3">Tools</h2>
+              <FileEditor
+                fileName="tools"
+                label="Tools"
+                description="Tool definitions and implementation guidance loaded from prompts/tools.md."
+              />
+            </TabsContent>
+
             {/* Short-Term Memory */}
             <TabsContent
               value="short-term-memory"
@@ -557,6 +618,19 @@ export default function PromptComposerPage() {
                 fileName="short-term-memory"
                 label="Short-Term Memory"
                 description="Persistent user-defined memory injected into every prompt (logs/Short_Term_Memory.md). The AI can also append to this file automatically."
+              />
+            </TabsContent>
+
+            {/* Cache */}
+            <TabsContent
+              value="cache"
+              className="flex-1 flex flex-col mt-0"
+            >
+              <h2 className="text-base font-semibold mb-3">Thoughts Forward</h2>
+              <FileEditor
+                fileName="cache"
+                label="Thoughts Forward"
+                description="The previous-turn handoff loaded from logs/cache.md. It is updated by the runtime and can be edited here when needed."
               />
             </TabsContent>
 
@@ -589,6 +663,31 @@ export default function PromptComposerPage() {
           </Tabs>
         </div>
       </main>
+
+      <Dialog
+        open={editingComponent !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingComponent(null);
+        }}
+      >
+        <DialogContent className="w-[min(96vw,1200px)] max-w-none h-[85vh] flex flex-col overflow-hidden">
+          <DialogHeader className="flex-shrink-0">
+            <DialogTitle>Edit {editingComponent?.name}</DialogTitle>
+            <DialogDescription>
+              Changes are saved to the prompt part&apos;s source file and used by the composer after reload.
+            </DialogDescription>
+          </DialogHeader>
+          {editingComponent?.fileName && (
+            <div className="min-h-0 flex-1">
+              <FileEditor
+                fileName={editingComponent.fileName}
+                label={editingComponent.name}
+                description={`Source file: ${editingComponent.fileName}`}
+              />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

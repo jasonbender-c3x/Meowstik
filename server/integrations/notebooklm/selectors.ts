@@ -4,7 +4,7 @@
  */
 
 import { Page } from 'playwright';
-import { SelectorConfig, SelectorNotFoundError } from './types';
+import { SelectorConfig, SelectorNotFoundError } from './types.js';
 
 /**
  * Selector configurations for NotebookLM UI elements

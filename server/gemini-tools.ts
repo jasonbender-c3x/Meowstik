@@ -415,6 +415,18 @@ export const geminiFunctionDeclarations: FunctionDeclaration[] = [
     }
   },
   {
+    name: "tasks_get",
+    description: "Get a specific Google Task",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        taskListId: { type: "string", description: "Task list ID" },
+        taskId: { type: "string", description: "Task ID" }
+      },
+      required: ["taskListId", "taskId"]
+    }
+  },
+  {
     name: "tasks_create",
     description: "Create a new task",
     parametersJsonSchema: {
@@ -521,13 +533,35 @@ export const geminiFunctionDeclarations: FunctionDeclaration[] = [
       required: ["resourceName"]
     }
   },
+  {
+    name: "contacts_get",
+    description: "Get a specific Google Contact",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        resourceName: { type: "string", description: "Contact resource name" }
+      },
+      required: ["resourceName"]
+    }
+  },
+  {
+    name: "contacts_delete",
+    description: "Delete a Google Contact",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        resourceName: { type: "string", description: "Contact resource name" }
+      },
+      required: ["resourceName"]
+    }
+  },
 
    // ═══════════════════════════════════════════════════════════════════════════
   // WEB SEARCH
   // ═══════════════════════════════════════════════════════════════════════════
   {
     name: "web_search",
-    description: "Search the web for information (using Google or Exa)",
+    description: "Search the web for information using the configured Google/Gemini search backend",
     parametersJsonSchema: {
       type: "object",
       properties: {
@@ -538,17 +572,163 @@ export const geminiFunctionDeclarations: FunctionDeclaration[] = [
     }
   },
   {
-    name: "exa_search",
-    description: "Search the web using Exa (neural search engine)",
+    name: "workspace_search",
+    description: "Search the authenticated user's Google Workspace across Gmail, Drive, Calendar, and Google Chat using the Workspace Universal Search MCP server.",
     parametersJsonSchema: {
       type: "object",
       properties: {
-        query: { type: "string", description: "Search query" },
-        maxResults: { type: "number", description: "Max results to return (default: 10)" },
-        useAutoprompt: { type: "boolean", description: "Whether to use autoprompt (default: true)" },
-        type: { type: "string", enum: ["neural", "keyword"], description: "Search type (default: neural)" }
+        query: { type: "string", description: "Search terms or a natural-language query" }
       },
       required: ["query"]
+    }
+  },
+  {
+    name: "notebooklm_initialize",
+    description: "Initialize the persistent NotebookLM browser session.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {}
+    }
+  },
+  {
+    name: "notebooklm_auth_status",
+    description: "Check whether the NotebookLM browser session is authenticated.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {}
+    }
+  },
+  {
+    name: "notebooklm_manual_login",
+    description: "Open NotebookLM for user-assisted Google login.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        timeoutMs: { type: "number", description: "Maximum login wait time in milliseconds" }
+      }
+    }
+  },
+  {
+    name: "notebooklm_open_notebook",
+    description: "Open a NotebookLM notebook by ID.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        notebookId: { type: "string", description: "NotebookLM notebook ID" }
+      },
+      required: ["notebookId"]
+    }
+  },
+  {
+    name: "notebooklm_ask",
+    description: "Ask a question in the currently open NotebookLM notebook.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        question: { type: "string", description: "Question to ask" }
+      },
+      required: ["question"]
+    }
+  },
+  {
+    name: "notebooklm_add_file_source",
+    description: "Add a local file to the currently open NotebookLM notebook.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Local file path" },
+        title: { type: "string", description: "Optional source title" }
+      },
+      required: ["path"]
+    }
+  },
+  {
+    name: "notebooklm_close",
+    description: "Close the NotebookLM browser session.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {}
+    }
+  },
+  {
+    name: "ionos_domain_availability",
+    description: "Check availability for a domain name explicitly supplied by the user. This does not purchase or register the domain.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        domain: { type: "string", description: "The exact domain name supplied by the user, such as example.com" }
+      },
+      required: ["domain"]
+    }
+  },
+  {
+    name: "ionos_domain_recommendations",
+    description: "Get IONOS domain recommendations from a user-provided idea. Recommendations are not registrations.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Keyword or idea for domain recommendations" }
+      },
+      required: ["query"]
+    }
+  },
+  {
+    name: "ionos_dns_list_zones",
+    description: "List DNS zones in the authenticated IONOS account.",
+    parametersJsonSchema: { type: "object", properties: {} }
+  },
+  {
+    name: "ionos_dns_get_zone",
+    description: "Read a DNS zone and optionally filter records by name and type.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        zoneId: { type: "string", description: "IONOS zone ID" },
+        recordName: { type: "string", description: "Optional full DNS record name filter" },
+        recordType: { type: "string", description: "Optional comma-separated record types such as A,CNAME,TXT" }
+      },
+      required: ["zoneId"]
+    }
+  },
+  {
+    name: "ionos_dns_create_records",
+    description: "Create DNS records in an IONOS zone. Check the existing hostname first and warn about CNAME conflicts before creating.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        zoneId: { type: "string", description: "IONOS zone ID" },
+        records: { type: "array", description: "Records with name, type, content, and optional ttl, prio, disabled", items: { type: "object" } }
+      },
+      required: ["zoneId", "records"]
+    }
+  },
+  {
+    name: "ionos_dns_update_record",
+    description: "Update an IONOS DNS record. Destructive operation: only call after the user explicitly confirms the exact zone, record, and new values; set confirm to true.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        zoneId: { type: "string", description: "IONOS zone ID" },
+        recordId: { type: "string", description: "IONOS record ID" },
+        content: { type: "string", description: "New record value" },
+        ttl: { type: "number", description: "Optional TTL" },
+        disabled: { type: "boolean", description: "Optional disabled state" },
+        confirm: { type: "boolean", description: "Must be true after explicit user confirmation" }
+      },
+      required: ["zoneId", "recordId", "confirm"]
+    }
+  },
+  {
+    name: "ionos_dns_delete_record",
+    description: "Delete an IONOS DNS record. Destructive operation: only call after the user explicitly confirms the exact zone and record; set confirm to true.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        zoneId: { type: "string", description: "IONOS zone ID" },
+        recordId: { type: "string", description: "IONOS record ID" },
+        confirm: { type: "boolean", description: "Must be true after explicit user confirmation" }
+      },
+      required: ["zoneId", "recordId", "confirm"]
     }
   },
   // ═══════════════════════════════════════════════════════════════════════════

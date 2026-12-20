@@ -11,21 +11,28 @@ console.log("[GoogleAuth] Googleapis imported");
 console.log("[GoogleAuth] Storage import skipped (lazy)");
 
 const SCOPES = [
-  'https://www.googleapis.com/auth/gmail.readonly',
-  'https://www.googleapis.com/auth/gmail.send',
-  'https://www.googleapis.com/auth/calendar.readonly',
-  'https://www.googleapis.com/auth/calendar.events',
-  'https://www.googleapis.com/auth/drive.readonly',
-  'https://www.googleapis.com/auth/drive.file',
+  'https://mail.google.com/',
+  'https://www.googleapis.com/auth/calendar',
+  'https://www.googleapis.com/auth/drive',
   'https://www.googleapis.com/auth/documents',
-  'https://www.googleapis.com/auth/spreadsheets.readonly',
-  'https://www.googleapis.com/auth/tasks.readonly',
-  'https://www.googleapis.com/auth/contacts.readonly',
+  'https://www.googleapis.com/auth/spreadsheets',
+  'https://www.googleapis.com/auth/tasks',
   'https://www.googleapis.com/auth/contacts',
+  'https://www.googleapis.com/auth/chat.messages',
+  'https://www.googleapis.com/auth/chat.spaces',
+  'https://www.googleapis.com/auth/chat.memberships',
   'https://www.googleapis.com/auth/cloud-platform',
 ];
 
 export const TOKEN_REFRESH_BUFFER_MS = 60_000;
+export const WORKSPACE_UNIVERSAL_SCOPES = [
+  'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/drive.readonly',
+  'https://www.googleapis.com/auth/calendar.readonly',
+  'https://www.googleapis.com/auth/chat.messages.readonly',
+  'https://www.googleapis.com/auth/chat.spaces.readonly',
+  'https://www.googleapis.com/auth/chat.memberships.readonly',
+] as const;
 
 let cachedTokens: Auth.Credentials | null = null;
 let oauth2Client: Auth.OAuth2Client | null = null;
@@ -34,9 +41,9 @@ let initializationPromise: Promise<void> | null = null;
 
 function getRedirectUri(): string {
   // 1. Explicit environment variable always takes precedence
-  if (process.env.GOOGLE_REDIRECT_URI) {
-    const uri = process.env.GOOGLE_REDIRECT_URI.trim();
-    console.log('[Google OAuth] Using explicit GOOGLE_REDIRECT_URI:', uri);
+  if (process.env.GOOGLE_WORKSPACE_REDIRECT_URI) {
+    const uri = process.env.GOOGLE_WORKSPACE_REDIRECT_URI.trim();
+    console.log('[Google OAuth] Using explicit GOOGLE_WORKSPACE_REDIRECT_URI:', uri);
     return uri;
   }
 
@@ -56,7 +63,7 @@ function getRedirectUri(): string {
     host = 'http://localhost:5000';
   }
   
-  const redirectUri = `${host}/api/auth/google/callback`;
+  const redirectUri = `${host}/api/auth/google-workspace/callback`;
   console.log('[Google OAuth] Using detected redirect URI:', redirectUri);
   return redirectUri;
 }
@@ -151,7 +158,7 @@ export function getAuthUrl(): string {
   const client = getOAuth2ClientSync();
   return client.generateAuthUrl({
     access_type: 'offline',
-    scope: SCOPES,
+    scope: [...new Set([...SCOPES, ...WORKSPACE_UNIVERSAL_SCOPES])],
     prompt: 'consent',
   });
 }
@@ -187,6 +194,40 @@ export function setTokens(tokens: Auth.Credentials): void {
 export async function getTokens(): Promise<Auth.Credentials | null> {
   await initializeFromDatabase();
   return cachedTokens;
+}
+
+export async function getMissingScopes(requiredScopes: readonly string[]): Promise<string[]> {
+  await initializeFromDatabase();
+  const grantedScopes = new Set((cachedTokens?.scope || '').split(/\s+/).filter(Boolean));
+  const alternatives: Record<string, string[]> = {
+    'https://www.googleapis.com/auth/gmail.readonly': [
+      'https://www.googleapis.com/auth/gmail.readonly',
+      'https://mail.google.com/',
+    ],
+    'https://www.googleapis.com/auth/drive.readonly': [
+      'https://www.googleapis.com/auth/drive.readonly',
+      'https://www.googleapis.com/auth/drive',
+    ],
+    'https://www.googleapis.com/auth/calendar.readonly': [
+      'https://www.googleapis.com/auth/calendar.readonly',
+      'https://www.googleapis.com/auth/calendar',
+    ],
+    'https://www.googleapis.com/auth/chat.messages.readonly': [
+      'https://www.googleapis.com/auth/chat.messages.readonly',
+      'https://www.googleapis.com/auth/chat.messages',
+    ],
+    'https://www.googleapis.com/auth/chat.spaces.readonly': [
+      'https://www.googleapis.com/auth/chat.spaces.readonly',
+      'https://www.googleapis.com/auth/chat.spaces',
+    ],
+    'https://www.googleapis.com/auth/chat.memberships.readonly': [
+      'https://www.googleapis.com/auth/chat.memberships.readonly',
+      'https://www.googleapis.com/auth/chat.memberships',
+    ],
+  };
+  return requiredScopes.filter(scope =>
+    !(alternatives[scope] || [scope]).some(alternative => grantedScopes.has(alternative))
+  );
 }
 
 export function getTokensSync(): Auth.Credentials | null {
@@ -267,6 +308,20 @@ export async function getAuthenticatedClient(): Promise<Auth.OAuth2Client> {
 }
 
 export async function revokeAccess(): Promise<void> {
+  await initializeFromDatabase();
+  const tokenToRevoke = cachedTokens?.refresh_token || cachedTokens?.access_token;
+  if (tokenToRevoke) {
+    try {
+      const client = oauth2Client || await getOAuth2Client();
+      await client.revokeToken(tokenToRevoke);
+    } catch (error) {
+      console.warn(
+        '[Google OAuth] Google-side token revocation failed; clearing Meowstik credentials anyway:',
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
   cachedTokens = null;
   oauth2Client = null;
   initialized = false;

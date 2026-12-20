@@ -37,8 +37,11 @@ interface TTSContextValue {
   toggleMuted: () => void;
   speak: (text: string) => Promise<void>;
   enqueueSpeech: (text: string) => void;
+  pauseSpeaking: () => void;
+  resumeSpeaking: () => void;
   stopSpeaking: () => void;
   isSpeaking: boolean;
+  isPaused: boolean;
   isSupported: boolean;
   isUsingBrowserTTS: boolean;
   shouldPlayHDAudio: () => boolean;
@@ -84,6 +87,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   });
   
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [isUsingBrowserTTS, setIsUsingBrowserTTS] = useState(false);
   const [isAudioUnlocked, setIsAudioUnlocked] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -257,6 +261,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     audioRef.current = audio;
     if (audio) {
       setIsSpeaking(true);
+      setIsPaused(false);
     } else {
       // Clear speaking state when audio is unregistered (ended/error)
       setIsSpeaking(false);
@@ -264,6 +269,37 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const queuedUtterancesRef = useRef(0);
+
+  const pauseSpeaking = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      setIsPaused(true);
+      setIsSpeaking(false);
+      return;
+    }
+    if ("speechSynthesis" in window && window.speechSynthesis.speaking) {
+      window.speechSynthesis.pause();
+      setIsPaused(true);
+      setIsSpeaking(false);
+    }
+  }, []);
+
+  const resumeSpeaking = useCallback(() => {
+    if (audioRef.current) {
+      void audioRef.current.play().then(() => {
+        setIsPaused(false);
+        setIsSpeaking(true);
+      }).catch(() => {
+        setIsPaused(false);
+      });
+      return;
+    }
+    if ("speechSynthesis" in window && window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+      setIsPaused(false);
+      setIsSpeaking(true);
+    }
+  }, []);
 
   const stopSpeaking = useCallback(() => {
     queuedUtterancesRef.current = 0;
@@ -280,6 +316,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
+    setIsPaused(false);
     setIsUsingBrowserTTS(false);
   }, []);
 
@@ -292,6 +329,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     if (mode === "mute") {
       setIsMutedState(true);
       stopSpeaking();
+      setIsPaused(false);
     } else {
       // Clear the legacy mute flag for non-mute modes
       setIsMutedState(false);
@@ -410,8 +448,11 @@ export function TTSProvider({ children }: { children: ReactNode }) {
         toggleMuted,
         speak,
         enqueueSpeech,
+        pauseSpeaking,
+        resumeSpeaking,
         stopSpeaking,
         isSpeaking,
+        isPaused,
         isSupported,
         isUsingBrowserTTS,
         shouldPlayHDAudio,

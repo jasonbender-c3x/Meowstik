@@ -47,9 +47,7 @@ const generateTTS = asyncHandler(async (req, res) => {
     speakersList = [{ voice: "Kore" }];
   }
   
-  // TTS provider is always Google Chirp 3 HD (server/integrations/expressive-tts).
-  // ElevenLabs was removed wholesale; there is no provider switch anymore.
-  // A `provider` field in the request body, if sent by older clients, is ignored.
+  // Google Chirp 3 HD is the sole supported TTS provider.
   const { generateMultiSpeakerAudio } = await import("../integrations/expressive-tts");
   const result = await generateMultiSpeakerAudio({
     text,
@@ -71,10 +69,8 @@ router.post("/generate", generateTTS);
 router.get(
   "/voices",
   asyncHandler(async (_req, res) => {
-    // Google Chirp 3 HD is the only voice set (see expressive-tts.ts).
     const { getAvailableVoices } = await import("../integrations/expressive-tts");
     const voices = getAvailableVoices();
-
     res.json({ voices, provider: "google" });
   })
 );

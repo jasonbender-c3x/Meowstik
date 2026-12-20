@@ -9,6 +9,17 @@
       "env": {
         "GITHUB_PERSONAL_ACCESS_TOKEN": "${input:github_mcp_pat}"
       }
+    },
+    "notebooklm": {
+      "command": "pnpm",
+      "args": [
+        "--filter",
+        "@meowstik/server-notebooklm",
+        "dev"
+      ],
+      "env": {
+        "NOTEBOOKLM_HEADLESS": "true"
+      }
     }
   },
   "inputs": [

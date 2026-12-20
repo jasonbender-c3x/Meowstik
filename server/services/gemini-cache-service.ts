@@ -1,10 +1,10 @@
 
-import { GoogleGenAI } from "@google/genai";
 import { storage } from "../storage";
 import { geminiCaches, type GeminiCache } from "@shared/schema";
 import { db } from "../db";
 import { eq, lt, or, gt } from "drizzle-orm";
 import crypto from "crypto";
+import { createGoogleGenAI } from "./google-genai";
 import { capCacheTtlMs, MAX_CACHE_TTL_MS } from "@shared/cache-ttl";
 
 export class GeminiCacheService {
@@ -12,7 +12,7 @@ export class GeminiCacheService {
   private readonly modelName = "gemini-3.1-pro-preview";
 
   constructor() {
-    this.genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+    this.genAI = createGoogleGenAI();
   }
 
   /**
@@ -53,7 +53,6 @@ export class GeminiCacheService {
 
     // 2. Create new cache in Gemini
     console.log(`[CacheService] Creating new Gemini context cache for Turn...`);
-    // Gemini context caches are transient; get approval before increasing this 3-minute maximum.
     const ttlSeconds = Math.ceil(
       capCacheTtlMs((options.ttlMinutes ?? MAX_CACHE_TTL_MS / 60_000) * 60_000) / 1000
     );

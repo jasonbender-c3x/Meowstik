@@ -12,11 +12,11 @@
 import { Router } from "express";
 import { WebSocket, WebSocketServer } from "ws";
 import type { Server } from "http";
-import { GoogleGenAI } from "@google/genai";
 import { clientRouter } from "../services/client-router";
+import { createGoogleGenAI } from "../services/google-genai";
 
 const router = Router();
-const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+const genAI = createGoogleGenAI();
 
 // Store connected agents (local reference, clientRouter is the source of truth)
 const connectedAgents = new Map<string, {
@@ -157,7 +157,7 @@ function sendCommand(ws: WebSocket, command: any): Promise<any> {
  */
 async function planTask(task: string): Promise<{ steps: any[] }> {
   const result = await genAI.models.generateContent({
-    model: "gemini-2.5-pro",
+    model: "gemini-3.1-pro-preview",
     contents: [
       {
         role: "user",

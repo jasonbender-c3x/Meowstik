@@ -41,12 +41,13 @@ router.post("/:id/start", (req: Request, res: Response) => {
  */
 router.post("/sessions/:sessionId/next", async (req: Request, res: Response) => {
   try {
-    const { desktopSessionId } = req.body;
-    if (!desktopSessionId) {
-      return res.status(400).json({ error: "desktopSessionId is required" });
+    const { browserSessionId } = req.body;
+    const ownerId = (req as any).authStatus?.userId || (req.user as any)?.id;
+    if (!browserSessionId || !ownerId) {
+      return res.status(400).json({ error: "browserSessionId and authentication are required" });
     }
 
-    const result = await playbookService.executeCurrentStep(req.params.sessionId, desktopSessionId);
+    const result = await playbookService.executeCurrentStep(req.params.sessionId, browserSessionId, ownerId);
     res.json(result);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
