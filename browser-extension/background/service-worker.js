@@ -294,6 +294,8 @@ class BackgroundService {
       audio.push(result.audioBase64);
     }
     return { audio };
+  }
+
   async getGeminiDiscussionThreads(tabId) {
     const resolvedTabId = await this.resolveTabId(tabId);
     return chrome.tabs.sendMessage(resolvedTabId, {
