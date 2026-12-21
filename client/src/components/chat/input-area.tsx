@@ -31,7 +31,7 @@
  * - useRef: Reference to textarea for auto-resize
  * - useEffect: Handle auto-resize on input change
  */
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 
 // ============================================================================
 // CONSTANTS
@@ -68,6 +68,7 @@ import { Mic, MicOff, Send, Paperclip, Monitor, X, Camera, PawPrint, Folder } fr
  */
 import { useVoice } from "@/hooks/use-voice";
 import { useTTS } from "@/contexts/tts-context";
+import { detectMagicPhraseEvents } from "@/features/chat/magicPhrases";
 
 /**
  * Toast notifications for user feedback
@@ -266,6 +267,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    * Used to insert transcribed text at the correct position
    */
   const cursorPositionRef = useRef<number | null>(null);
+  const voiceInsertionStartRef = useRef<number | null>(null);
 
   /**
    * Track the last transcript length we've already inserted
@@ -297,16 +299,17 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    */
   const { toast } = useToast();
 
-  const stopVoiceInput = (resumePausedSpeech = true) => {
+  const stopVoiceInput = useCallback((resumePausedSpeech = true) => {
     stopListening();
     resetTranscript();
     cursorPositionRef.current = null;
+    voiceInsertionStartRef.current = null;
     lastTranscriptLengthRef.current = 0;
     if (resumePausedSpeech && pausedForVoiceRef.current) {
       pausedForVoiceRef.current = false;
       resumeSpeaking();
     }
-  };
+  }, [stopListening, resetTranscript, resumeSpeaking]);
 
   // ===========================================================================
   // EFFECTS
@@ -331,36 +334,6 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
   }, [input]);
 
   /**
-   * Effect: Update input with voice transcript
-   * Only inserts the NEW portion of the transcript (delta since last update)
-   * This prevents duplication when the transcript accumulates
-   */
-  useEffect(() => {
-    if (transcript && transcript.length > lastTranscriptLengthRef.current) {
-      // Extract only the new portion we haven't inserted yet
-      const newText = transcript.slice(lastTranscriptLengthRef.current);
-      
-      setInput(prev => {
-        const pos = cursorPositionRef.current;
-        if (pos !== null && pos <= prev.length) {
-          // Insert at cursor position
-          return prev.slice(0, pos) + newText + prev.slice(pos);
-        }
-        // Fallback: append to end
-        return prev + newText;
-      });
-      
-      // Update cursor position to end of inserted text
-      if (cursorPositionRef.current !== null) {
-        cursorPositionRef.current += newText.length;
-      }
-      
-      // Update the tracked length
-      lastTranscriptLengthRef.current = transcript.length;
-    }
-  }, [transcript]);
-
-  /**
    * Effect: Show voice errors
    */
   useEffect(() => {
@@ -377,7 +350,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
     if (isTtsSpeaking && isListening && !pausedForVoiceRef.current) {
       stopVoiceInput();
     }
-  }, [isListening, isTtsSpeaking]);
+  }, [isListening, isTtsSpeaking, stopVoiceInput]);
 
   // ===========================================================================
   // EVENT HANDLERS
@@ -387,8 +360,8 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    * Handle send button click or Enter key
    * If auto-screenshot mode is on, captures screenshot first
    */
-  const handleSend = async () => {
-    const hasContent = input.trim() || attachments.length > 0;
+  const handleSend = useCallback(async (message = input) => {
+    const hasContent = message.trim() || attachments.length > 0;
     if (hasContent && !isLoading) {
       if (isListening) {
         pausedForVoiceRef.current = false;
@@ -431,14 +404,43 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
         }
       }
       
-      onSend(input, finalAttachments);
+      onSend(message, finalAttachments);
       setInput("");
       setAttachments([]);
       if (textareaRef.current) {
         textareaRef.current.style.height = "auto";
       }
     }
-  };
+  }, [input, attachments, isLoading, isListening, stopVoiceInput, autoScreenshotMode, toast, onSend]);
+
+  /**
+   * Insert finalized voice text and submit when it ends with a send phrase.
+   */
+  useEffect(() => {
+    if (!transcript || transcript.length <= lastTranscriptLengthRef.current) return;
+
+    const newText = transcript.slice(lastTranscriptLengthRef.current);
+    const position = cursorPositionRef.current;
+    const insertionStart = voiceInsertionStartRef.current;
+    const insertionPosition = position !== null && position <= input.length ? position : input.length;
+    const updatedInput = input.slice(0, insertionPosition) + newText + input.slice(insertionPosition);
+    const updatedCursorPosition = insertionPosition + newText.length;
+    const sendEvent = detectMagicPhraseEvents(transcript).find(event => event.type === "send");
+
+    lastTranscriptLengthRef.current = transcript.length;
+
+    if (sendEvent?.type === "send" && !isLoading) {
+      const start = insertionStart ?? 0;
+      const message = updatedInput.slice(0, start) + sendEvent.message + updatedInput.slice(updatedCursorPosition);
+      void handleSend(message);
+      return;
+    }
+
+    setInput(updatedInput);
+    if (position !== null) {
+      cursorPositionRef.current = updatedCursorPosition;
+    }
+  }, [transcript, input, isLoading, handleSend]);
 
   /**
    * Handle screenshot + send button click
@@ -799,6 +801,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
       // Save cursor position before starting
       const cursorPos = textareaRef.current?.selectionStart ?? input.length;
       cursorPositionRef.current = cursorPos;
+      voiceInsertionStartRef.current = cursorPos;
       
       // Reset transcript tracker for fresh session
       lastTranscriptLengthRef.current = 0;
@@ -1065,7 +1068,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
                 </Button>
               ) : (
                 <Button
-                  onClick={handleSend}
+                  onClick={() => { void handleSend(); }}
                   disabled={(!input.trim() && attachments.length === 0) || isLoading}
                   size="icon"
                   className={cn(

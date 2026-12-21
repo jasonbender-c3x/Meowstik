@@ -42,6 +42,18 @@ UI at `/voice-lab` for previewing all available voices in real time. Users can:
 
 ---
 
+## ◐ Voice Magic Phrases
+
+**Status: First-slice prototype**
+
+The chat microphone checks finalized speech transcripts locally for wake phrases
+(`"Hey Meowstik"` / `"Hey Meowstic"`) and send phrases (`"send"` / `"send it"`).
+A send phrase submits the recognized message hands-free and is omitted from the
+message text. This prototype does not record or upload MP3 audio and does not
+provide cloud speaker diarization.
+
+---
+
 ## ✅ Expressive Voice Styles
 
 **Status: Active**
