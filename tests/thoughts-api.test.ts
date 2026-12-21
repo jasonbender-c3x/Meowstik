@@ -23,8 +23,9 @@ describe("thought buckets API", () => {
       CREATE TABLE thought_items (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, source_id TEXT NOT NULL, bucket TEXT NOT NULL, content TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000));
     `);
     const app = express();
+    app.set("trust proxy", 1);
     app.use(express.json());
-    app.use(session({ secret: "test-session-secret", resave: false, saveUninitialized: false }));
+    app.use(session({ secret: "test-session-secret", resave: false, saveUninitialized: false, cookie: { secure: true } }));
     app.use((req, _res, next) => {
       (req as any).authStatus = { isAuthenticated: !!req.header("x-user-id"), userId: req.header("x-user-id") };
       next();
@@ -49,7 +50,7 @@ describe("thought buckets API", () => {
   });
 
   async function token(user: string) {
-    const response = await fetch(`${base}/csrf-token`, { headers: { "x-user-id": user } });
+    const response = await fetch(`${base}/csrf-token`, { headers: { "x-user-id": user, "x-forwarded-proto": "https" } });
     return { csrfToken: (await response.json()).csrfToken, cookie: response.headers.get("set-cookie")!.split(";")[0] };
   }
 
@@ -88,6 +89,18 @@ describe("thought buckets API", () => {
     expect((await fetch(base, { method: "POST", headers, body: JSON.stringify({ content: "   " }) })).status).toBe(400);
     classify.mockRejectedValue(new Error("failure"));
     expect((await fetch(base, { method: "POST", headers, body: JSON.stringify({ content: "a thought" }) })).status).toBe(503);
+    expect(sqlite.prepare("SELECT count(*) AS count FROM thought_sources").get()).toEqual({ count: 0 });
+  });
+
+  it("rolls back the source if saving the classified items fails", async () => {
+    const { csrfToken, cookie } = await token("alice");
+    classify.mockResolvedValue([{ content: null, bucket: "UI" }]);
+    const response = await fetch(base, {
+      method: "POST",
+      headers: { "x-user-id": "alice", "Content-Type": "application/json", "X-CSRF-Token": csrfToken, cookie },
+      body: JSON.stringify({ content: "a thought" }),
+    });
+    expect(response.status).toBe(503);
     expect(sqlite.prepare("SELECT count(*) AS count FROM thought_sources").get()).toEqual({ count: 0 });
   });
 });
