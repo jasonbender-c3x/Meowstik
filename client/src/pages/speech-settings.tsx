@@ -25,6 +25,7 @@ const SAMPLE_TEXT = "Welcome to Meowstik. Every setting is adjustable, so you ca
 export default function SpeechSettingsPage() {
   const [text, setText] = useState(SAMPLE_TEXT);
   const [voice, setVoice] = useState("Kore");
+  const [provider, setProvider] = useState("google");
   const [style, setStyle] = useState("neutral");
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -34,7 +35,7 @@ export default function SpeechSettingsPage() {
   const voices = GOOGLE_VOICES;
   const voiceLabel = useMemo(() => voices.find(([id]) => id === voice)?.[1], [voice]);
 
-  const generate = async (sampleText = text) => {
+  const generate = async (sampleText = text, sampleVoice = voice) => {
     if (!sampleText.trim()) return;
     setIsGenerating(true);
     setError(null);
@@ -45,9 +46,9 @@ export default function SpeechSettingsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          text: sampleText,
-          voice,
-          provider: "google",
+          text: `[style: ${style}] ${sampleText}`,
+          voice: sampleVoice,
+          provider,
         }),
       });
       const data = await response.json();
@@ -89,7 +90,7 @@ export default function SpeechSettingsPage() {
             </div>
             <div className="space-y-2"><Label htmlFor="speech-text">Text to speak</Label><Textarea id="speech-text" value={text} onChange={(event) => setText(event.target.value)} rows={7} placeholder="Write a line to preview..." /></div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2"><Label>Provider</Label><Select value="google"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="google">Google Cloud TTS</SelectItem></SelectContent></Select><p className="text-xs text-muted-foreground">Google Cloud TTS is active. ElevenLabs support is reserved for a future integration.</p></div>
+              <div className="space-y-2"><Label>Provider</Label><Select value={provider} onValueChange={setProvider}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="google">Google Cloud TTS</SelectItem><SelectItem value="elevenlabs">ElevenLabs</SelectItem></SelectContent></Select><p className="text-xs text-muted-foreground">ElevenLabs requires a signed-in session and server configuration.</p></div>
               <div className="space-y-2"><Label>Voice</Label><Select value={voice} onValueChange={setVoice}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{voices.map(([id, description]) => <SelectItem key={id} value={id}>{id} — {description}</SelectItem>)}</SelectContent></Select><p className="text-xs text-muted-foreground">{voiceLabel}</p></div>
             </div>
             <div className="mt-5 space-y-2"><Label>Expressive style</Label><Select value={style} onValueChange={setStyle}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{STYLES.map((item) => <SelectItem key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</SelectItem>)}</SelectContent></Select></div>
@@ -98,15 +99,14 @@ export default function SpeechSettingsPage() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {voices.slice(0, 6).map(([id, description]) => <button key={id} onClick={() => { setVoice(id); generate(`This is ${id}, ${description.toLowerCase()}.`); }} className={cn("rounded-xl border bg-card/60 p-4 text-left transition hover:border-primary hover:bg-primary/5", voice === id && "border-primary bg-primary/10")}><div className="flex items-center justify-between"><span className="font-medium">{id}</span><Volume2 className="h-4 w-4 text-primary" /></div><p className="mt-1 text-xs text-muted-foreground">{description}</p></button>)}
+            {voices.slice(0, 6).map(([id, description]) => <button key={id} onClick={() => { setVoice(id); generate(`This is ${id}, ${description.toLowerCase()}.`, id); }} className={cn("rounded-xl border bg-card/60 p-4 text-left transition hover:border-primary hover:bg-primary/5", voice === id && "border-primary bg-primary/10")}><div className="flex items-center justify-between"><span className="font-medium">{id}</span><Volume2 className="h-4 w-4 text-primary" /></div><p className="mt-1 text-xs text-muted-foreground">{description}</p></button>)}
           </div>
         </section>
 
         <aside className="space-y-6">
           <div className="rounded-2xl border bg-card/80 p-6 shadow-sm">
             <div className="mb-5 flex items-center gap-2"><Settings2 className="h-5 w-5 text-primary" /><h2 className="font-semibold">Fine controls</h2></div>
-            <div className="rounded-lg bg-muted/40 p-4 text-sm text-muted-foreground">Google voices use the expressive style mapping and Chirp HD voice characteristics. Choose a style above to adjust pacing, pitch, and energy.</div>
-            <div className="mt-4 rounded-lg border border-dashed p-4 text-sm"><strong>ElevenLabs integration</strong><p className="mt-1 text-muted-foreground">Coming soon. The provider slot is reserved without changing the active Google voice path.</p></div>
+            <div className="rounded-lg bg-muted/40 p-4 text-sm text-muted-foreground">Google Chirp voices use style for pacing. ElevenLabs maps styles and voice choices to server-configured personas; this preview does not change the chat provider.</div>
           </div>
 
           <div className="rounded-2xl border bg-card/80 p-6 shadow-sm">

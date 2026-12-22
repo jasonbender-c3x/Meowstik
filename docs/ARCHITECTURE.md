@@ -14,6 +14,7 @@ graph TD
     subgraph "Server Core"
         Server --> Gemini[Google Gemini AI]
         Server --> TTS[Google Cloud TTS\nChirp3-HD]
+        Server --> ElevenLabs[ElevenLabs TTS\noptional personas]
         Server --> DB[(SQLite Database\nbetter-sqlite3 + Drizzle ORM)]
         Server --> Memory[logs/Short_Term_Memory.md\nFile-based session memory]
         Server --> Dispatcher[Tool Dispatcher\nserver/services/tool-dispatcher.ts]
@@ -90,6 +91,7 @@ Meowstik/
 │   ├── gemini-tools.ts         # Tool declarations for Gemini function calling
 │   ├── integrations/           # Third-party service connectors
 │   │   ├── expressive-tts.ts   # Google Cloud TTS (Chirp3-HD)
+│   │   ├── voice-synthesis.ts  # Provider selection and ElevenLabs personas
 │   │   ├── gemini-live.ts      # Gemini Live streaming API
 │   │   ├── gmail.ts            # Gmail API
 │   │   ├── google-calendar.ts  # Calendar API

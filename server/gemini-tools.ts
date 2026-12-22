@@ -71,6 +71,18 @@ export const geminiFunctionDeclarations: FunctionDeclaration[] = [
     }
   },
   {
+    name: "say",
+    description: "Speak and display a line. Use separate calls for distinct speakers or contextual voice changes; do not repeat the spoken text in a separate response.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        utterance: { type: "string", description: "Text to speak; optionally start with [style: warm], [style: professional], or [style: cheerful]." },
+        voice: { type: "string", enum: ["Kore", "Puck", "Charon", "Fenrir", "Aoede", "Leda", "Orus", "Zephyr"], description: "Optional persona voice. Puck/Fenrir are playful; Charon/Orus are professional." }
+      },
+      required: ["utterance"]
+    }
+  },
+  {
     name: "soundboard",
     description: "Play a synthesized sound effect in the user's browser. NON-BLOCKING. Use for comedic timing, notifications, alarms, or ambiance. Examples: womp_womp (failure/bad news), rimshot (punchline), fart (comedy), airhorn (hype), success (win), alarm_clock (wake up), pill_reminder (medication), crickets (awkward silence), ding (notification), level_up (achievement).",
     parametersJsonSchema: {
