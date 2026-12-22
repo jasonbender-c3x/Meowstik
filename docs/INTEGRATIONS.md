@@ -4,6 +4,18 @@ Third-party services that Meowstik connects to.
 
 ---
 
+## MCP Inspector
+
+The administrator-only `/mcp-inspector` uses the server definitions in
+`mcp/registry.json`. Local stdio servers and the configured IONOS HTTP client
+are supported; other HTTP transports are shown as unsupported. Loading a local
+server can execute its configured command, including package downloads. Tool
+calls can access shared machine resources and integration credentials, and may
+modify external data. IONOS uses the server-side `IONOS_PAT`; credentials and
+registry environment values are not returned by the inspector API.
+
+---
+
 ## Google — OAuth 2.0
 
 **Required env vars:**

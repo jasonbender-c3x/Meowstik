@@ -121,6 +121,7 @@ import DeploymentsPage from "@/pages/deployments";
 import NetworkingPage from "@/pages/networking";
 import SnapshotsPage from "@/pages/snapshots";
 import PersonalityPacksPage from "@/pages/personality-packs";
+import McpInspectorPage from "@/pages/mcp-inspector";
 
 import { TTSProvider } from "@/contexts/tts-context";
 import { LocalDriveProvider } from "@/contexts/LocalDriveContext";
@@ -214,6 +215,10 @@ function Router() {
 
       <Route path="/environment">
         {() => <ProtectedRoute><EnvironmentPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/mcp-inspector">
+        {() => <ProtectedRoute><McpInspectorPage /></ProtectedRoute>}
       </Route>
 
       <Route path="/logs">
