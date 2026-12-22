@@ -428,16 +428,9 @@ router.post("/touch", async (req, res) => {
       return res.status(400).json({ success: false, error: "Session not found or expired. Navigate first." });
     }
     
-    // Playwright supports touch via tap or by emulating touchscreens
-    // For simplicity, we'll assume the page has touch emulation enabled or use mouse tap as fallback
-    try {
-      await session.page.touchscreen.tap(x, y);
-      res.json({ success: true, sessionId, message: `Tapped at ${x},${y}` });
-    } catch (e) {
-      // Fallback to mouse click if touchscreen not enabled
-      await session.page.mouse.click(x, y);
-      res.json({ success: true, sessionId, message: `Clicked (fallback) at ${x},${y}` });
-    }
+    await session.page.mouse.move(x, y);
+    await session.page.mouse.click(x, y);
+    res.json({ success: true, sessionId, message: `Tapped at ${x},${y}` });
   } catch (error) {
     console.error("[Playwright] Touch error:", error);
     res.json({ success: false, error: error instanceof Error ? error.message : "Touch failed" });
