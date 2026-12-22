@@ -99,6 +99,8 @@ To hear TTS responses:
 
 For the best experience, set up a Google Cloud service account with the Text-to-Speech API enabled and provide `GOOGLE_SERVICE_ACCOUNT_JSON`.
 
+For optional offline desktop fallback speech using Piper, see [TTS setup](./TTS.md).
+
 ---
 
 ## Verify It's Working

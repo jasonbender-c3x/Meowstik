@@ -28,6 +28,7 @@ High-quality voice output using Google's 2025 Chirp3-HD neural voices. See [TTS.
 - Expressive style tags: `[style: cheerful]`, `[style: sad]`, `[style: tense]`, etc.
 - Plain text input — no SSML required
 - `say` tool: AI can trigger voice output mid-conversation
+- Optional local Piper CPU synthesis for client fallback speech; Web Speech remains the fallback when Piper is unavailable
 
 ---
 

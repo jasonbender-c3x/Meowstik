@@ -14,6 +14,7 @@ graph TD
     subgraph "Server Core"
         Server --> Gemini[Google Gemini AI]
         Server --> TTS[Google Cloud TTS\nChirp3-HD]
+        Server --> LocalTTS[Optional Piper CPU TTS]
         Server --> DB[(SQLite Database\nbetter-sqlite3 + Drizzle ORM)]
         Server --> Memory[logs/Short_Term_Memory.md\nFile-based session memory]
         Server --> Dispatcher[Tool Dispatcher\nserver/services/tool-dispatcher.ts]
@@ -75,6 +76,11 @@ The JIT endpoints are separate from this chat path: the chat handler uses the
 Gemini declarations in `server/gemini-tools.ts` and dispatches calls through
 `server/services/tool-dispatcher.ts`. It does not currently request a JIT
 prediction or inject a JIT-filtered manifest.
+
+Google Cloud Chirp 3 HD audio remains the primary voice path. If a client needs
+fallback speech, it can request optional Piper synthesis from the Meowstik
+server; Piper runs on that server's CPU, and the client falls back to browser
+Web Speech when Piper is not configured or synthesis fails.
 
 ---
 
