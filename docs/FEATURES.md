@@ -4,6 +4,17 @@ Current feature set of Meowstik as it exists today.
 
 ---
 
+## Experiments Arena
+
+The authenticated `/experiments` page runs a temporary conversation between two
+configurable system prompts. Set a topic, names, temperatures, and one to ten
+alternating turns; stop the run at any time. The conservative and progressive
+starter prompts are editable examples, not a scored contest: no winner is
+automatically declared or guaranteed. The transcript stays in the page and is
+cleared on a new run or reload. Each turn uses Vertex AI and may incur costs.
+
+---
+
 ## ✅ Chat & Agentic Loop
 
 **Status: Active**

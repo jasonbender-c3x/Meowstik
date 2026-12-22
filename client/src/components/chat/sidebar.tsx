@@ -773,6 +773,23 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   </Button>
                 </Link>
 
+                {/* Experiments Arena Button */}
+                <Link href="/experiments">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/experiments" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Experiments Arena" : undefined}
+                    data-testid="button-experiments"
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    {!effectiveCollapsed && "Experiments Arena"}
+                  </Button>
+                </Link>
+
                 {/* Prompt Composer Button */}
                 <Link href="/prompt-composer">
                   <Button
