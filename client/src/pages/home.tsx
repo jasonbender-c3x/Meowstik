@@ -87,6 +87,7 @@ import logo from "@assets/generated_images/cute_cat_logo_icon.png";
  */
 import type { Chat, Message } from "@shared/schema";
 import { playSound } from "@/lib/soundboard";
+import { getModelPreference } from "@/lib/user-settings";
 
 import { useTTS } from "@/contexts/tts-context";
 import { useAuth } from "@/hooks/useAuth";
@@ -517,9 +518,7 @@ export default function Home() {
       setToolActivity({ chatId, requestId: tempUserMessage.id, activities: [] });
       setIsLoading(true);
       setIsThinking(true);
-      // Get model preference from localStorage settings
-      const storedSettings = localStorage.getItem('meowstic-settings');
-      const modelMode = storedSettings ? JSON.parse(storedSettings).model : 'pro';
+      const modelMode = await getModelPreference();
       
       // Create AbortController for this request
       const abortController = new AbortController();

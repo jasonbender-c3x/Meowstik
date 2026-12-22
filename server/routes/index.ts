@@ -46,6 +46,7 @@ import personalityPacksRouter from "./personality-packs";
 import hardwareRouter from "./hardware";
 import todoRouter from "./todo";
 import promptComposerRouter from "./prompt-composer";
+import userSettingsRouter from "./user-settings";
 import { errorHandler } from "./middleware";
 
 export function createApiRouter(): Router {
@@ -98,6 +99,7 @@ export function createApiRouter(): Router {
   router.use("/hardware", hardwareRouter);
   router.use("/todos", todoRouter);
   router.use("/prompt-composer", promptComposerRouter);
+  router.use("/settings", userSettingsRouter);
 
   router.use(errorHandler);
 

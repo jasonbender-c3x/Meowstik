@@ -1,32 +1,27 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Settings, Palette, Mic, Brain, Bell, Shield, Link2, Check, ExternalLink, Loader2, Database, FileText, Sparkles } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { DEFAULT_USER_SETTINGS, type UserSettings } from "@shared/user-settings";
+import {
+  getUserSettings,
+  updateUserSettings,
+  UserSettingsMigrationError,
+} from "@/lib/user-settings";
 
-interface AppSettings {
-  model: "pro" | "flash";
-  theme: string;
-  voiceEnabled: boolean;
-  ttsMode: "api" | "browser";
-  ttsVoice: string;
-  ttsSpeed: number;
-  ttsPitch: number;
-  notifications: boolean;
-  saveHistory: boolean;
-  streamResponses: boolean;
-  knowledgeConversationTurns: number;
-  knowledgeAutoIngest: boolean;
-}
+type AppSettings = UserSettings;
 
 interface BrandingSettings {
   agentName: string;
@@ -37,21 +32,6 @@ interface BrandingSettings {
   emailSignature?: string;
   canonicalDomain?: string;
 }
-
-const defaultSettings: AppSettings = {
-  model: "pro",
-  theme: "system",
-  voiceEnabled: true,
-  ttsMode: "api",
-  ttsVoice: "Kore",
-  ttsSpeed: 1.0,
-  ttsPitch: 1.0,
-  notifications: true,
-  saveHistory: true,
-  streamResponses: true,
-  knowledgeConversationTurns: 50,
-  knowledgeAutoIngest: false
-};
 
 const API_VOICES = [
   { value: "Kore", label: "Kore - Clear Female" },
@@ -64,9 +44,19 @@ const API_VOICES = [
   { value: "Zephyr", label: "Zephyr - Gentle Neutral" },
 ];
 
+function isApiVoice(value: string): value is AppSettings["ttsVoice"] {
+  return API_VOICES.some((voice) => voice.value === value);
+}
+
 export default function SettingsPage() {
-  const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_USER_SETTINGS);
+  const [settingsLoading, setSettingsLoading] = useState(true);
   const [saved, setSaved] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const settingsChangedRef = useRef(false);
+  const pendingSettingsPatchesRef = useRef<Partial<AppSettings>>({});
+  const settingsSaveQueueRef = useRef(Promise.resolve());
+  const latestSettingsSaveRef = useRef(0);
   const queryClient = useQueryClient();
 
   // Branding settings
@@ -162,24 +152,78 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
-    const stored = localStorage.getItem('meowstic-settings');
-    if (stored) {
-      try {
-        setSettings(JSON.parse(stored));
-      } catch (e) {
-        console.error('Failed to parse settings:', e);
-      }
-    }
+    let active = true;
+    getUserSettings()
+      .then((storedSettings) => {
+        if (active && !settingsChangedRef.current) setSettings(storedSettings);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          if (error instanceof UserSettingsMigrationError) {
+            setSettings((current) => ({ ...current, ...error.legacyPatch }));
+            pendingSettingsPatchesRef.current = { ...error.legacyPatch };
+          }
+          setSettingsError(error instanceof Error ? error.message : "Failed to load settings");
+        }
+      })
+      .finally(() => {
+        if (active) setSettingsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const updateSetting = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
     const newSettings = { ...settings, [key]: value };
+    const saveId = ++latestSettingsSaveRef.current;
+    settingsChangedRef.current = true;
+    pendingSettingsPatchesRef.current = { ...pendingSettingsPatchesRef.current, [key]: value };
     setSettings(newSettings);
-    localStorage.setItem('meowstic-settings', JSON.stringify(newSettings));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setSaved(false);
+    setSettingsError(null);
+    settingsSaveQueueRef.current = settingsSaveQueueRef.current.then(async () => {
+      const pendingPatch = { ...pendingSettingsPatchesRef.current };
+      if (Object.keys(pendingPatch).length === 0) {
+        if (saveId === latestSettingsSaveRef.current) {
+          setSaved(true);
+          window.setTimeout(() => {
+            if (saveId === latestSettingsSaveRef.current) setSaved(false);
+          }, 2000);
+        }
+        return;
+      }
+
+      try {
+        await updateUserSettings(pendingPatch);
+        for (const patchKey of Object.keys(pendingPatch) as Array<keyof AppSettings>) {
+          if (Object.is(pendingSettingsPatchesRef.current[patchKey], pendingPatch[patchKey])) {
+            delete pendingSettingsPatchesRef.current[patchKey];
+          }
+        }
+        if (Object.keys(pendingSettingsPatchesRef.current).length === 0) {
+          setSettingsError(null);
+        }
+        if (Object.keys(pendingSettingsPatchesRef.current).length === 0 && saveId === latestSettingsSaveRef.current) {
+          setSaved(true);
+          window.setTimeout(() => {
+            if (saveId === latestSettingsSaveRef.current) setSaved(false);
+          }, 2000);
+        }
+      } catch (error) {
+        setSettingsError(error instanceof Error ? error.message : "Failed to save settings");
+      }
+    });
   };
 
+  if (settingsLoading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center gap-2 bg-background" aria-busy="true">
+        <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        <span className="text-sm text-muted-foreground">Loading settings…</span>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background flex flex-col" data-testid="settings-page">
@@ -206,6 +250,7 @@ export default function SettingsPage() {
               Saved
             </Badge>
           )}
+          {settingsError && <p role="alert" className="text-sm text-destructive">{settingsError}</p>}
         </div>
       </header>
 
@@ -220,25 +265,30 @@ export default function SettingsPage() {
               </div>
               
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label htmlFor="model-toggle" className="font-medium">Flash Mode</Label>
-                    <p className="text-sm text-muted-foreground">
-                      {settings.model === "flash" 
-                        ? "Gemini 2.5 Flash - Fast and efficient" 
-                        : "Gemini 3 Pro - Maximum capability (default)"}
-                    </p>
+                <RadioGroup
+                  aria-label="AI model"
+                  value={settings.model}
+                  onValueChange={(value) => {
+                    if (value === "pro" || value === "flash") updateSetting("model", value);
+                  }}
+                  className="grid gap-3 sm:grid-cols-2"
+                  data-testid="radio-model"
+                >
+                  <div className="flex items-start gap-3 rounded-md border bg-background p-4">
+                    <RadioGroupItem value="pro" id="model-pro" />
+                    <div>
+                      <Label htmlFor="model-pro" className="font-medium">Gemini Pro</Label>
+                      <p className="text-sm text-muted-foreground">Maximum capability and reasoning.</p>
+                    </div>
                   </div>
-                  <Switch
-                    id="model-toggle"
-                    data-testid="toggle-model"
-                    checked={settings.model === "flash"}
-                    onCheckedChange={(checked) => updateSetting('model', checked ? "flash" : "pro")}
-                  />
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Toggle on for faster responses with Gemini Flash. Toggle off for Gemini 3's advanced reasoning.
-                </p>
+                  <div className="flex items-start gap-3 rounded-md border bg-background p-4">
+                    <RadioGroupItem value="flash" id="model-flash" />
+                    <div>
+                      <Label htmlFor="model-flash" className="font-medium">Gemini Flash</Label>
+                      <p className="text-sm text-muted-foreground">Fast and efficient responses.</p>
+                    </div>
+                  </div>
+                </RadioGroup>
               </div>
             </section>
 
@@ -252,7 +302,11 @@ export default function SettingsPage() {
                 <Label htmlFor="theme-select">Theme</Label>
                 <Select 
                   value={settings.theme} 
-                  onValueChange={(value) => updateSetting('theme', value)}
+                  onValueChange={(value) => {
+                    if (value === "system" || value === "light" || value === "dark") {
+                      updateSetting("theme", value);
+                    }
+                  }}
                 >
                   <SelectTrigger id="theme-select" data-testid="select-theme">
                     <SelectValue placeholder="Select a theme" />
@@ -493,7 +547,9 @@ export default function SettingsPage() {
                         <Label htmlFor="tts-voice">Voice</Label>
                         <Select 
                           value={settings.ttsVoice} 
-                          onValueChange={(value) => updateSetting('ttsVoice', value)}
+                          onValueChange={(value) => {
+                            if (isApiVoice(value)) updateSetting("ttsVoice", value);
+                          }}
                         >
                           <SelectTrigger id="tts-voice" data-testid="select-tts-voice">
                             <SelectValue placeholder="Select a voice" />
@@ -551,16 +607,16 @@ export default function SettingsPage() {
                 <h2 className="text-xl font-semibold">Notifications</h2>
               </div>
               
-              <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
                 <div>
                   <Label htmlFor="notifications-toggle" className="font-medium">Enable Notifications</Label>
                   <p className="text-sm text-muted-foreground">Get notified about important updates</p>
                 </div>
-                <Switch 
+                <Checkbox
                   id="notifications-toggle"
                   checked={settings.notifications}
-                  onCheckedChange={(checked) => updateSetting('notifications', checked)}
-                  data-testid="switch-notifications"
+                  onCheckedChange={(checked) => updateSetting('notifications', checked === true)}
+                  data-testid="checkbox-notifications"
                 />
               </div>
             </section>
@@ -677,15 +733,30 @@ export default function SettingsPage() {
                 </p>
 
                 <div className="space-y-3">
-                  <div className="flex justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <Label htmlFor="conversation-turns">Conversation Turns to Reattach</Label>
-                    <span className="text-sm text-muted-foreground font-mono">{settings.knowledgeConversationTurns}</span>
+                    <Input
+                      id="conversation-turns"
+                      type="number"
+                      min={1}
+                      max={200}
+                      step={1}
+                      value={settings.knowledgeConversationTurns}
+                      onChange={(event) => {
+                        const value = event.currentTarget.valueAsNumber;
+                        if (Number.isInteger(value) && value >= 1 && value <= 200) {
+                          updateSetting("knowledgeConversationTurns", value);
+                        }
+                      }}
+                      className="w-24"
+                      data-testid="input-conversation-turns"
+                    />
                   </div>
                   <Slider
-                    id="conversation-turns"
-                    min={10}
+                    aria-label="Conversation turns to reattach"
+                    min={1}
                     max={200}
-                    step={10}
+                    step={1}
                     value={[settings.knowledgeConversationTurns]}
                     onValueChange={([value]) => updateSetting('knowledgeConversationTurns', value)}
                     data-testid="slider-conversation-turns"

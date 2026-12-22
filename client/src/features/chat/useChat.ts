@@ -4,6 +4,7 @@ import { useTTS } from "@/contexts/tts-context";
 import { playSound } from "@/lib/soundboard";
 import { StreamingSentenceSplitter } from "./streamingSpeech";
 import { getRecentClientErrors, reportClientError } from "@/lib/client-error-reporter";
+import { getModelPreference } from "@/lib/user-settings";
 
 interface Attachment {
   id: string;
@@ -220,10 +221,7 @@ export function useChat({
       setMessages((prev) => [...prev, tempUserMessage]);
       setIsLoading(true);
 
-      const storedSettings = localStorage.getItem("meowstic-settings");
-      const modelMode = storedSettings
-        ? JSON.parse(storedSettings).model
-        : "pro";
+      const modelMode = await getModelPreference();
 
       const abortController = new AbortController();
       abortControllerRef.current = abortController;
