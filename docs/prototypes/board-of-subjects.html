@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Board of Subjects — Dec 20 night</title>
+<style>
+body{margin:0;background:#0b0e13;color:#e8edf5;font-family:system-ui,sans-serif;padding:24px}
+h1{font-size:34px;margin:0 0 4px}.sub{color:#9fb0c3;font-size:17px;margin-bottom:18px}
+.eye{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle,#ff3b30 0 18%,#7a0d08 35%,#1a1a1a 70%);display:inline-block;vertical-align:-14px;margin-right:14px;box-shadow:0 0 24px #ff3b3055}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:#151b26;border:1px solid #2a3648;border-radius:16px;padding:18px}
+.card.pinned{border-color:#ffb340;box-shadow:0 0 0 1px #ffb34055}
+.card.pruned{opacity:.35}.card.pruned h2{text-decoration:line-through}
+h2{font-size:21px;margin:8px 0}.card p{font-size:16px;line-height:1.45;color:#c6d2e2}
+.chip{display:inline-block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:99px;background:#24344c;color:#bcd3f2}
+.chip.wait{background:#4c3a18;color:#ffd48a}.chip.done{background:#173d2a;color:#8fe3b6}.chip.you{background:#4c1d2e;color:#ffb3c8}
+button{background:#24344c;color:#e8edf5;border:0;border-radius:10px;padding:9px 14px;font-size:15px;margin-right:8px;cursor:pointer}
+button:hover{background:#304663}.foot{color:#8fa1b8;margin-top:22px;font-size:15px;line-height:1.5}
+</style></head><body>
+<h1><span class="eye"></span>Board of Subjects</h1>
+<div class="sub">Sunday night, Dec 20 — tonight's threads, pinned and prunable. Prototype only: pin/prune clicks live in this page, nothing is wired into Galatea yet.</div>
+<div class="grid" id="grid"></div>
+<p class="foot">How you described it: cards stay up while the conversation scrolls, blurbs underneath, untouched threads prune, important ones pin (by you or by weight), wall segments file as context under the right card. HAL's terminals, except useful.<br>
+Process you set tonight: first pass answer what's answerable and bullet the rest; issues get made in batch at the weekly summary, not on every mention.</p>
+<script>
+const cards=[
+["Native Galatea extension","done","Settled tonight, in your words: Muse's extension is a walled garden. Native Galatea's extension → her node process on your machine → Meowstik. That's the route to tab context, reading-mode redirect, chat download. No port 9222, no relaunch.",1],
+["Board of subjects (this page)","you","Side panel beside the scrolling conversation. This is the exhibit version — I design the board, Copilot wires it into Meowstik when you say so.",1],
+["Roy Batty capture","done","Ideas lost like tears in rain unless recorded and sorted later. Capture is the core; acting now is icing. Gold candidates to their own file.",1],
+["Screen-context metadata","you","Gemini knew your open document and canvas changes per send. Galatea gets the same via her extension reporting active tab / visible text with each turn.",0],
+["Kiosk Desktop Commander","wait","Still offline. Waiting on 30 seconds at that terminal (Deskflow clipboard is why paste failed, not you). Then: SSH keys, self-restarting agent, morning page on the upper screen.",0],
+["GitHub AI credits / billing","wait","Credits out again. The $60 budget bump needs your click in GitHub billing — I can stage the page so the click is the only step. Say go.",0],
+["Concept list triage","you","Dec 18–20 retro list is built and deduped. Garbage / good / revisit whenever you're up for it — or leave it captured.",0],
+["Which-Copilot install page","you","Saved as a tracked item so it isn't lost. Draft it next, or leave it.",0],
+["Mention → Copilot builds it (#262)","wait","Filed and assigned tonight as a test of the loop on itself. Credits exhausted may queue the draft PR; silence doesn't disprove it.",0],
+["AI Stack suspension","wait","Meowstik is safe on its own project (meowstik-cbb27). Suspended AI Stack appeal waits on your gcloud reauth on the iMac. No appeal sent.",0],
+["meowstik.com grace period","wait","Expired this morning, transfer not submitted, no payment authorized. Grace-period call is yours.",0],
+["Morning page prototype","done","Built tonight, kept as prototype per your choice — not made living/refreshing yet. Goes on the kiosk upper screen once Desktop Commander is back.",0],
+];
+const grid=document.getElementById('grid');
+cards.forEach(([t,s,b,p])=>{
+ const d=document.createElement('div');d.className='card'+(p?' pinned':'');
+ d.innerHTML=`<span class="chip ${s}">${{done:'settled',wait:'waiting',you:'your call'}[s]}</span><h2>${t}</h2><p>${b}</p>
+ <button data-a="pin">${p?'📌 Pinned':'Pin'}</button><button data-a="prune">Prune</button>`;
+ d.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{
+   if(btn.dataset.a==='pin'){d.classList.toggle('pinned');btn.textContent=d.classList.contains('pinned')?'📌 Pinned':'Pin';}
+   else{d.classList.toggle('pruned');btn.textContent=d.classList.contains('pruned')?'Restore':'Prune';}
+ });
+ grid.appendChild(d);
+});
+</script></body></html>
