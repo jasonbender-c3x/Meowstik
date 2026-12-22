@@ -76,6 +76,11 @@ Gemini declarations in `server/gemini-tools.ts` and dispatches calls through
 `server/services/tool-dispatcher.ts`. It does not currently request a JIT
 prediction or inject a JIT-filtered manifest.
 
+Read to Me sends narration text to `/api/speech/tts`. The client decodes the
+returned audio and uses the AudioContext playback clock and decoded duration to
+estimate word timing from syllable counts. No alignment timestamps are returned
+by the provider or sent to the server.
+
 ---
 
 ## Directory Structure
