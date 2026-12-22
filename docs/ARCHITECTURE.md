@@ -71,10 +71,20 @@ sequenceDiagram
     S-->>C: SSE: done
 ```
 
-The JIT endpoints are separate from this chat path: the chat handler uses the
-Gemini declarations in `server/gemini-tools.ts` and dispatches calls through
-`server/services/tool-dispatcher.ts`. It does not currently request a JIT
-prediction or inject a JIT-filtered manifest.
+The chat handler selects request-scoped declarations through
+`getJitToolDeclarations` in `server/gemini-tools-guest.ts` and dispatches calls
+through `server/services/tool-dispatcher.ts`. The separate `/api/jit/*`
+endpoints also expose predictions and compressed manifests.
+
+## Domain Search Flow
+
+Authenticated users can submit a domain to `POST /api/domains/search` from the
+`/domains` page. The server validates and normalizes the name, queries public
+RDAP registration data, and—when `GODADDY_API_TOKEN` is configured—requests
+GoDaddy availability, valuation, and available alternatives. Provider failures
+are reported independently so RDAP results remain useful when GoDaddy is
+unavailable. The `domain_search` Gemini/JIT tool uses the same service; neither
+path registers domains or exposes RDAP registrant contact data.
 
 ---
 

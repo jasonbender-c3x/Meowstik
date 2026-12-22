@@ -17,6 +17,7 @@
 
 import { storage } from "../storage";
 import { webSearch } from "../integrations/web-search";
+import { searchDomain } from "../integrations/domain-search";
 import { structuredLLMResponseSchema, type ToolCall } from "@shared/schema";
 import * as chromecast from "./chromecast-service";
 import * as camera from "./camera-service";
@@ -126,6 +127,7 @@ export class ToolDispatcher {
 
       switch (toolCall.type as any) {
         case "web_search": result = await this.executeWebSearch(toolCall); break;
+        case "domain_search": result = await this.executeDomainSearch(toolCall); break;
         case "notebooklm_initialize":
         case "notebooklm_auth_status":
         case "notebooklm_manual_login":
@@ -638,6 +640,11 @@ export class ToolDispatcher {
   // Placeholder implementations for basic tools
   private async executeWebSearch(toolCall: ToolCall) { return webSearch(toolCall.parameters as any); }
 
+  private async executeDomainSearch(toolCall: ToolCall) {
+    const { domain } = toolCall.parameters as { domain?: string };
+    if (!domain?.trim()) throw new Error("A domain explicitly supplied by the user is required.");
+    return searchDomain(domain);
+  }
 
   private async executeIonosDomainAvailability(toolCall: ToolCall) {
     const { domain } = toolCall.parameters as { domain?: string };

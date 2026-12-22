@@ -656,6 +656,22 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   </Button>
                 </Link>
 
+                <Link href="/domains">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/domains" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Domain Search" : undefined}
+                    data-testid="button-domains"
+                  >
+                    <Search className="h-4 w-4" />
+                    {!effectiveCollapsed && "Domain Search"}
+                  </Button>
+                </Link>
+
                 <Link href="/snapshots">
                   <Button
                     variant="ghost"
