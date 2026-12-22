@@ -26,9 +26,9 @@ browser's Web Speech API.
 
 Synthesis itself needs no network connection after Piper and its model are
 installed. The local endpoint accepts up to 5,000 characters per request and
-returns WAV audio. Missing models, unavailable Piper, and synthesis failures
-fall back to browser speech. The model is optional and is not downloaded or
-bundled by Meowstik.
+returns WAV audio, with a limit of 30 synthesis requests per minute per client.
+Missing models, unavailable Piper, and synthesis failures fall back to browser
+speech. The model is optional and is not downloaded or bundled by Meowstik.
 
 The configured server executes the model, so use this integration with a
 trusted, self-hosted server on the desktop whose CPU should do the work. A

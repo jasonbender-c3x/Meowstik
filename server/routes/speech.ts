@@ -1,10 +1,18 @@
 
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { asyncHandler, badRequest } from "./middleware";
 import { isAuthenticated } from "../googleAuth";
 import { LocalTtsError, synthesizeLocalSpeech } from "../integrations/local-tts";
 
 const router = Router();
+const localTtsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many local TTS requests" },
+});
 
 router.get(
   "/status",
@@ -71,6 +79,7 @@ router.post("/generate", generateTTS);
 router.post(
   "/local",
   isAuthenticated,
+  localTtsLimiter,
   asyncHandler(async (req, res) => {
     const text = req.body?.text;
     if (typeof text !== "string" || !text.trim()) {
