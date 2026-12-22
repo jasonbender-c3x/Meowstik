@@ -1125,7 +1125,7 @@ export async function registerRoutes(
 
               if (cleanUtterance.trim()) {
                 // Always write spoken text to the chat window
-                res.write(`data: ${JSON.stringify({ text: cleanUtterance, speechText: true })}
+                res.write(`data: ${JSON.stringify({ text: cleanUtterance + "\n\n", speechText: true })}
 
 `);
                 sendChatContent += cleanUtterance + "\n\n";

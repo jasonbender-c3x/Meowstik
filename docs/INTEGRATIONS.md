@@ -146,7 +146,7 @@ The speech settings page can preview either provider without changing the chat
 default. ElevenLabs preview and chat generation require an authenticated
 session; guests retain Google speech. The server calls the ElevenLabs REST API
 directly and does not send its API key to the browser. Provider errors do not
-silently switch providers.
+silently switch cloud providers; chat may fall back to browser speech.
 
 ---
 
