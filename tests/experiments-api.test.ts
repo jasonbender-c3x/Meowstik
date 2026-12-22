@@ -37,6 +37,7 @@ describe("experiments API", () => {
     if (!address || typeof address === "string") throw new Error("Test server did not start");
     baseUrl = `http://127.0.0.1:${address.port}/experiments`;
     const response = await fetch(`${baseUrl}/csrf-token`, { headers: { "x-user-id": "user-1" } });
+    expect(response.headers.get("cache-control")).toBe("no-store");
     cookie = response.headers.get("set-cookie")!.split(";")[0];
     ({ csrfToken } = await response.json());
   });

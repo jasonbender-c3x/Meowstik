@@ -28,6 +28,7 @@ router.use((req, res, next) => {
 router.use(getCsrfProtection() as any);
 
 router.get("/csrf-token", (req, res) => {
+  res.set("Cache-Control", "no-store");
   res.json({ csrfToken: (req as any).csrfToken() });
 });
 
