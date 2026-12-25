@@ -75,6 +75,7 @@ CHROME_URL="http://localhost:$PORT"
 if command -v google-chrome >/dev/null 2>&1; then
     echo "🌐 MEOW: Opening Meowstik in Chrome..."
     nohup google-chrome \
+        --ozone-platform=x11 \
         --new-window "$CHROME_URL" \
         > "$LOG_DIR/chrome.log" 2>&1 &
 else
