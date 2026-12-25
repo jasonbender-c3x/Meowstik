@@ -125,3 +125,4 @@ curl -X POST http://localhost:5000/api/chats \
 | TTS not working | Verify `GOOGLE_SERVICE_ACCOUNT_JSON` is valid JSON, or use OAuth fallback |
 | SQLite error on startup | Delete `data/*.db` and restart — DB auto-recreates |
 | Port 5000 in use | Set `PORT=5001` in `.env` |
+| Chrome opens without a visible window | Launch Chrome with `--ozone-platform=x11`; `meow.sh` and the user Start Menu entries include this workaround |

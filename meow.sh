@@ -31,7 +31,7 @@ LOG_DIR="${MEOW_LOG_DIR:-$HOME/logs}"
 PORT="${PORT:-5000}"
 FRONTEND_PORT="${FRONTEND_PORT:-5173}"
 
-mkdir -p "$LOG_DIR"
+sudo mkdir -p "$LOG_DIR"
 touch "$LOG_DIR/server.log"
 
 echo "🐱 MEOW: Waking up Meowstik..."
@@ -75,6 +75,7 @@ CHROME_URL="http://localhost:$PORT"
 if command -v google-chrome >/dev/null 2>&1; then
     echo "🌐 MEOW: Opening Meowstik in Chrome..."
     nohup google-chrome \
+        --ozone-platform=x11 \
         --new-window "$CHROME_URL" \
         > "$LOG_DIR/chrome.log" 2>&1 &
 else

@@ -18,7 +18,7 @@
         "dev"
       ],
       "env": {
-        "NOTEBOOKLM_HEADLESS": "true"
+        "NOTEBOOKLM_HEADLESS": "false"
       }
     }
   },

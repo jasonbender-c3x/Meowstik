@@ -4,22 +4,9 @@ import { chromium, Browser, BrowserContext, Page } from "playwright";
 import { z } from "zod";
 import * as fs from "fs";
 import * as path from "path";
-import { execSync } from "child_process";
+import { getBrowserExecutablePath } from "../services/browser-executable";
 
 const router = Router();
-
-function getChromiumExecutablePath(): string | undefined {
-  if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH) {
-    return process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
-  }
-  try {
-    const chromiumPath = execSync("which chromium", { encoding: "utf-8" }).trim();
-    if (chromiumPath && fs.existsSync(chromiumPath)) {
-      return chromiumPath;
-    }
-  } catch {}
-  return undefined;
-}
 
 const SCREENSHOTS_DIR = path.join(process.cwd(), ".local", "playwright-screenshots");
 
@@ -88,7 +75,7 @@ async function getOrCreateSession(sessionId: string, headless: boolean = true): 
   
   const browser = await chromium.launch({ 
     headless,
-    executablePath: getChromiumExecutablePath(),
+    executablePath: getBrowserExecutablePath(),
     args: ['--no-sandbox', '--disable-setuid-sandbox']
   });
   const context = await browser.newContext({

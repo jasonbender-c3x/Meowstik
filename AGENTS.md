@@ -51,3 +51,18 @@ git diff --check
 ```
 
 Do not commit unless explicitly requested.
+
+## Commands
+
+- `pnpm run dev` — run the development task
+
+## Code Map
+
+- `src/` — application source
+- `docs/` — project documentation
+- `servers/` — packages
+
+## Conventions
+
+- Use ES module `import` and `export` syntax.
+- Name test files with the `.test.tsx` suffix.
