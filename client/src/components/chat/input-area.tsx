@@ -68,7 +68,7 @@ import { Mic, MicOff, Send, Paperclip, Monitor, X, Camera, PawPrint, Folder } fr
  */
 import { useVoice } from "@/hooks/use-voice";
 import { useTTS } from "@/contexts/tts-context";
-import { detectMagicPhraseEvents } from "@/features/chat/magicPhrases";
+import { detectMagicPhraseEvents, stripMagicPhraseCommands } from "@/features/chat/magicPhrases";
 
 /**
  * Toast notifications for user feedback
@@ -371,36 +371,46 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
       
       // If auto-screenshot mode is on, capture screenshot
       if (autoScreenshotMode) {
+        let stream: MediaStream | null = null;
         try {
-          const stream = await navigator.mediaDevices.getDisplayMedia({
+          stream = await navigator.mediaDevices.getDisplayMedia({
             video: { displaySurface: "monitor" } as MediaTrackConstraints
           });
           const video = document.createElement("video");
           video.srcObject = stream;
           await video.play();
+          if (!video.videoWidth || !video.videoHeight) {
+            throw new Error("Screen capture did not provide a frame");
+          }
           const canvas = document.createElement("canvas");
           canvas.width = video.videoWidth;
           canvas.height = video.videoHeight;
           const ctx = canvas.getContext("2d");
-          if (ctx) {
-            ctx.drawImage(video, 0, 0);
-            const rawDataUrl = canvas.toDataURL("image/png");
-            stream.getTracks().forEach(track => track.stop());
-            const compressed = await compressImage(rawDataUrl);
-            finalAttachments.push({
-              id: `auto-screenshot-${Date.now()}`,
-              filename: `screenshot-${Date.now()}.jpg`,
-              type: "screenshot",
-              mimeType: compressed.mimeType,
-              size: compressed.size,
-              dataUrl: compressed.dataUrl,
-              preview: compressed.dataUrl
-            });
+          if (!ctx) {
+            throw new Error("Could not get canvas context");
           }
-        } catch (error: any) {
-          if (error.name !== "AbortError") {
-            toast({ title: "Auto-screenshot failed", variant: "destructive" });
-          }
+          ctx.drawImage(video, 0, 0);
+          const rawDataUrl = canvas.toDataURL("image/png");
+          const compressed = await compressImage(rawDataUrl);
+          finalAttachments.push({
+            id: `auto-screenshot-${Date.now()}`,
+            filename: `screenshot-${Date.now()}.jpg`,
+            type: "screenshot",
+            mimeType: compressed.mimeType,
+            size: compressed.size,
+            dataUrl: compressed.dataUrl,
+            preview: compressed.dataUrl
+          });
+        } catch {
+          setInput(message);
+          toast({
+            title: "Auto-screenshot failed",
+            description: "The message was not sent. Try sending again after allowing screen capture.",
+            variant: "destructive"
+          });
+          return;
+        } finally {
+          stream?.getTracks().forEach(track => track.stop());
         }
       }
       
@@ -425,13 +435,17 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
     const insertionPosition = position !== null && position <= input.length ? position : input.length;
     const updatedInput = input.slice(0, insertionPosition) + newText + input.slice(insertionPosition);
     const updatedCursorPosition = insertionPosition + newText.length;
-    const sendEvent = detectMagicPhraseEvents(transcript).find(event => event.type === "send");
+    const phraseEvents = detectMagicPhraseEvents(transcript);
+    const sendEvent = phraseEvents.find(event => event.type === "send");
 
     lastTranscriptLengthRef.current = transcript.length;
 
     if (sendEvent?.type === "send" && !isLoading) {
       const start = insertionStart ?? 0;
-      const message = updatedInput.slice(0, start) + sendEvent.message + updatedInput.slice(updatedCursorPosition);
+      const dictatedDraft = updatedInput.slice(start, updatedCursorPosition);
+      const message = updatedInput.slice(0, start)
+        + stripMagicPhraseCommands(dictatedDraft, phraseEvents)
+        + updatedInput.slice(updatedCursorPosition);
       void handleSend(message);
       return;
     }
@@ -971,6 +985,9 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
             value={input}
             onChange={(e) => {
               setInput(e.target.value);
+              if (voiceInsertionStartRef.current !== null) {
+                cursorPositionRef.current = e.target.selectionStart;
+              }
               // Clear ghost text when user starts typing
               if (ghostText !== null) {
                 setGhostText(null);
@@ -1038,7 +1055,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
                     ? "text-amber-500 bg-amber-500/10 hover:bg-amber-500/20 ring-1 ring-amber-500/20" 
                     : "text-muted-foreground hover:text-primary hover:bg-primary/10"
                 )}
-                title={autoScreenshotMode ? "Auto-screenshot: ON" : "Auto-screenshot: OFF"}
+                title={autoScreenshotMode ? "Auto-screenshot: ON (send is blocked if capture fails)" : "Auto-screenshot: OFF"}
               >
                 <Monitor className="h-5 w-5" />
               </Button>

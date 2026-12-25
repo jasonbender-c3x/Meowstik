@@ -7,12 +7,12 @@ const SEND_PHRASES = ["send it", "send"];
 
 function matchesPhraseAtStart(text: string, phrase: string): boolean {
   return text.startsWith(phrase)
-    && (text.length === phrase.length || /^[\s,;:!?]/.test(text[phrase.length] ?? ""));
+    && (text.length === phrase.length || /^[\s.,;:!?]/.test(text[phrase.length] ?? ""));
 }
 
 function matchesPhraseAtEnd(text: string, phrase: string): boolean {
   const phraseStart = text.length - phrase.length;
-  return phraseStart === 0 || /[\s,;:!?]/.test(text[phraseStart - 1] ?? "");
+  return phraseStart === 0 || /[\s.,;:!?]/.test(text[phraseStart - 1] ?? "");
 }
 
 export function detectMagicPhraseEvents(transcript: string): MagicPhraseEvent[] {
@@ -31,11 +31,37 @@ export function detectMagicPhraseEvents(transcript: string): MagicPhraseEvent[] 
   if (sendPhrase) {
     let message = phraseText.slice(0, phraseText.length - sendPhrase.length).trim();
     if (wakePhrase) {
-      message = message.slice(wakePhrase.length).replace(/^[\s,;:!?]+/, "").trim();
+      message = message.slice(wakePhrase.length).replace(/^[\s.,;:!?]+/, "").trim();
     }
     message = message.replace(/[.,!?;:]+$/, "").trim();
     events.push({ type: "send", phrase: sendPhrase, message });
   }
 
   return events;
+}
+
+export function stripMagicPhraseCommands(message: string, events: MagicPhraseEvent[]): string {
+  let cleanedMessage = message.trim();
+  const wakePhrase = events.find(event => event.type === "wake");
+  if (wakePhrase?.type === "wake"
+    && matchesPhraseAtStart(cleanedMessage.toLowerCase(), wakePhrase.phrase)) {
+    cleanedMessage = cleanedMessage.slice(wakePhrase.phrase.length)
+      .replace(/^[\s.,;:!?]+/, "")
+      .trim();
+  }
+
+  const sendPhrase = events.find(event => event.type === "send");
+  if (sendPhrase?.type === "send") {
+    const phraseText = cleanedMessage.replace(/[.!?]+$/, "");
+    const normalizedMessage = phraseText.toLowerCase();
+    if (normalizedMessage.endsWith(sendPhrase.phrase)
+      && matchesPhraseAtEnd(normalizedMessage, sendPhrase.phrase)) {
+      cleanedMessage = phraseText
+        .slice(0, phraseText.length - sendPhrase.phrase.length)
+        .replace(/[\s.,!?;:]+$/, "")
+        .trim();
+    }
+  }
+
+  return cleanedMessage;
 }
