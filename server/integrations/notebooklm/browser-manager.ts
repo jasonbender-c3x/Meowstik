@@ -7,6 +7,7 @@ import { chromium, Browser, Page, BrowserContext } from 'playwright';
 import { LaunchOptions } from './types.js';
 import path from 'path';
 import fs from 'fs/promises';
+import { getBrowserExecutablePath } from '../../services/browser-executable';
 
 export class BrowserManager {
   private browser: Browser | null = null;
@@ -34,6 +35,7 @@ export class BrowserManager {
     
     const launchOptions: any = {
       headless: this.options.headless,
+      executablePath: getBrowserExecutablePath(),
       args: this.options.args || [
         '--no-sandbox',
         '--disable-setuid-sandbox',

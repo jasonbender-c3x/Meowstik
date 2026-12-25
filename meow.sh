@@ -31,7 +31,7 @@ LOG_DIR="${MEOW_LOG_DIR:-$HOME/logs}"
 PORT="${PORT:-5000}"
 FRONTEND_PORT="${FRONTEND_PORT:-5173}"
 
-mkdir -p "$LOG_DIR"
+sudo mkdir -p "$LOG_DIR"
 touch "$LOG_DIR/server.log"
 
 echo "🐱 MEOW: Waking up Meowstik..."

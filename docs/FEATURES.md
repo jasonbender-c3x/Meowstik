@@ -292,6 +292,7 @@ Real-time voice conversation using Gemini's Live API:
 - Microphone input with silence detection
 - Streaming bidirectional audio
 - Low-latency responses
+- Replacing a session ID closes its existing headed browser before launching a new one
 - Available at `/live` route
 
 ---

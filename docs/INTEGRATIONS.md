@@ -78,6 +78,25 @@ and [Drive change tracking](https://developers.google.com/workspace/drive/api/gu
 
 ---
 
+## NotebookLM
+
+NotebookLM uses a persistent headed Playwright profile for user-assisted Google
+authentication. The repository MCP configurations set `NOTEBOOKLM_HEADLESS=false`
+so `notebooklm_manual_login` opens the Google sign-in flow in Chrome. Direct
+server launches should set the same variable when interactive authentication is
+needed.
+
+## Local browser sessions
+
+Native sessions and the Playwright automation route use Playwright, while the
+Puppeteer MCP server uses Puppeteer. All local browser launchers discover
+`google-chrome`, `google-chrome-stable`, `chromium`, or `chromium-browser` (in
+that order, validating that the binary can start before selecting it). Set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` when a specific Playwright browser binary
+is required.
+
+---
+
 ## Google Cloud TTS — Chirp3-HD
 
 **See [TTS.md](./TTS.md) for full documentation.**
