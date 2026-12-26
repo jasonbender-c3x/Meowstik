@@ -13,6 +13,7 @@
 import { sanitizeForSpeech } from "@/features/chat/streamingSpeech";
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { sanitizeTextForTTS, type VerbosityMode } from "@shared/tts";
+import { playLocalFirst, requestLocalSpeech } from "@/lib/local-tts";
 // Re-exported so existing imports from this module keep working.
 // VerbosityMode is defined once, in shared/tts.ts.
 export type { VerbosityMode };
@@ -93,6 +94,10 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const activeLocalSynthesisControllerRef = useRef<AbortController | null>(null);
+  const activeLocalAudioCleanupRef = useRef<(() => void) | null>(null);
+  const speechGenerationRef = useRef(0);
+  const localSpeechQueueRef = useRef<Promise<void>>(Promise.resolve());
   
   const isSupported = true;
 
@@ -252,21 +257,81 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   }, []); // Only run on mount
 
   // Register an external HD audio element so stopSpeaking can halt it
-  const registerHDAudio = useCallback((audio: HTMLAudioElement | null) => {
+  const registerHDAudio = useCallback((
+    audio: HTMLAudioElement | null,
+    updateState = true,
+  ) => {
     // Stop any previous audio first
     if (audioRef.current && audioRef.current !== audio) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
     audioRef.current = audio;
-    if (audio) {
+    if (audio && updateState) {
       setIsSpeaking(true);
       setIsPaused(false);
-    } else {
+    } else if (!audio && updateState) {
       // Clear speaking state when audio is unregistered (ended/error)
       setIsSpeaking(false);
     }
   }, []);
+
+  const synthesizeLocalSpeech = useCallback(async (text: string) => {
+    const controller = new AbortController();
+    activeLocalSynthesisControllerRef.current = controller;
+    try {
+      return await requestLocalSpeech(text, controller.signal);
+    } finally {
+      if (activeLocalSynthesisControllerRef.current === controller) {
+        activeLocalSynthesisControllerRef.current = null;
+      }
+    }
+  }, []);
+
+  const playLocalAudio = useCallback((
+    audioBase64: string,
+    mimeType: string,
+    generation: number,
+  ): Promise<boolean> => {
+    let audioUrl: string | null = null;
+    try {
+      const bytes = Uint8Array.from(atob(audioBase64), (character) => character.charCodeAt(0));
+      audioUrl = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+      const objectUrl = audioUrl;
+      const audio = new Audio(objectUrl);
+      registerHDAudio(audio);
+
+      return new Promise<boolean>((resolve) => {
+        let settled = false;
+        const finish = (played: boolean) => {
+          if (settled) return;
+          settled = true;
+          audio.onended = null;
+          audio.onerror = null;
+          if (activeLocalAudioCleanupRef.current === cancel) {
+            activeLocalAudioCleanupRef.current = null;
+          }
+          if (audioRef.current === audio) {
+            registerHDAudio(null, generation === speechGenerationRef.current);
+          }
+          URL.revokeObjectURL(objectUrl);
+          resolve(played && generation === speechGenerationRef.current);
+        };
+        const cancel = () => {
+          audio.pause();
+          audio.currentTime = 0;
+          finish(false);
+        };
+        activeLocalAudioCleanupRef.current = cancel;
+        audio.onended = () => finish(true);
+        audio.onerror = () => finish(false);
+        void audio.play().catch(() => finish(false));
+      });
+    } catch {
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      return Promise.resolve(false);
+    }
+  }, [registerHDAudio]);
 
   const queuedUtterancesRef = useRef(0);
 
@@ -301,7 +366,12 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const stopSpeaking = useCallback(() => {
+  const stopSpeaking = useCallback((updateState = true) => {
+    speechGenerationRef.current += 1;
+    activeLocalSynthesisControllerRef.current?.abort();
+    activeLocalSynthesisControllerRef.current = null;
+    activeLocalAudioCleanupRef.current?.();
+    activeLocalAudioCleanupRef.current = null;
     queuedUtterancesRef.current = 0;
     if (audioRef.current) {
       audioRef.current.pause();
@@ -315,10 +385,14 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
-    setIsSpeaking(false);
-    setIsPaused(false);
-    setIsUsingBrowserTTS(false);
+    if (updateState) {
+      setIsSpeaking(false);
+      setIsPaused(false);
+      setIsUsingBrowserTTS(false);
+    }
   }, []);
+
+  useEffect(() => () => stopSpeaking(false), [stopSpeaking]);
 
   const setVerbosityMode = useCallback((mode: VerbosityMode) => {
     setVerbosityModeState(mode);
@@ -358,10 +432,12 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     setIsMuted(!isMuted);
   }, [isMuted, setIsMuted]);
 
-  const speakWithBrowserTTS = useCallback((cleanText: string) => {
+  const speakWithBrowserTTS = useCallback((cleanText: string): Promise<void> => new Promise((resolve) => {
+    const generation = speechGenerationRef.current;
     if (!("speechSynthesis" in window)) {
       setIsSpeaking(false);
       setIsUsingBrowserTTS(false);
+      resolve();
       return;
     }
     
@@ -373,18 +449,34 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     utterance.volume = 1;
     utterance.lang = "en-US";
     
-    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onstart = () => {
+      if (generation === speechGenerationRef.current) setIsSpeaking(true);
+    };
     utterance.onend = () => {
-      setIsSpeaking(false);
-      setIsUsingBrowserTTS(false);
+      if (generation === speechGenerationRef.current) {
+        setIsSpeaking(false);
+        setIsUsingBrowserTTS(false);
+      }
+      resolve();
     };
     utterance.onerror = () => {
-      setIsSpeaking(false);
-      setIsUsingBrowserTTS(false);
+      if (generation === speechGenerationRef.current) {
+        setIsSpeaking(false);
+        setIsUsingBrowserTTS(false);
+      }
+      resolve();
     };
     
-    window.speechSynthesis.speak(utterance);
-  }, []);
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      if (generation === speechGenerationRef.current) {
+        setIsSpeaking(false);
+        setIsUsingBrowserTTS(false);
+      }
+      resolve();
+    }
+  }), []);
 
   const speak = useCallback(async (text: string) => {
     console.log("[TTS Context] speak() called, isMuted:", isMuted, "verbosityMode:", verbosityMode);
@@ -408,35 +500,50 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     }
     
     console.log("[TTS Context] Speaking:", cleanText.substring(0, 50) + "...");
-    speakWithBrowserTTS(cleanText);
-  }, [isMuted, verbosityMode, stopSpeaking, speakWithBrowserTTS]);
+    const generation = speechGenerationRef.current;
+    const localAudio = await synthesizeLocalSpeech(cleanText);
+    if (generation !== speechGenerationRef.current) return;
+    await playLocalFirst(
+      localAudio,
+      (audio) => playLocalAudio(audio.audioBase64, audio.mimeType, generation),
+      () => generation === speechGenerationRef.current
+        ? speakWithBrowserTTS(cleanText)
+        : Promise.resolve(),
+    );
+  }, [isMuted, verbosityMode, stopSpeaking, speakWithBrowserTTS, synthesizeLocalSpeech, playLocalAudio]);
 
   const enqueueSpeech = useCallback((text: string) => {
-    if (isMuted || verbosityMode === "mute" || !("speechSynthesis" in window)) return;
+    if (isMuted || verbosityMode === "mute") return;
     const cleanText = sanitizeForSpeech(text);
     if (!cleanText) return;
 
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-    utterance.rate = 1.1;
-    utterance.pitch = 1;
-    utterance.volume = 1;
-    utterance.lang = "en-US";
-
-    const finish = () => {
+    const generation = speechGenerationRef.current;
+    queuedUtterancesRef.current += 1;
+    const speakQueuedText = async () => {
+      if (generation !== speechGenerationRef.current) return;
+      const localAudio = await synthesizeLocalSpeech(cleanText);
+      if (generation !== speechGenerationRef.current) return;
+      await playLocalFirst(
+        localAudio,
+        (audio) => playLocalAudio(audio.audioBase64, audio.mimeType, generation),
+        () => generation === speechGenerationRef.current
+          ? speakWithBrowserTTS(cleanText)
+          : Promise.resolve(),
+      );
+    };
+    const finishQueuedText = () => {
+      if (generation !== speechGenerationRef.current) return;
       queuedUtterancesRef.current = Math.max(0, queuedUtterancesRef.current - 1);
       if (queuedUtterancesRef.current === 0) {
         setIsSpeaking(false);
         setIsUsingBrowserTTS(false);
       }
     };
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = finish;
-    utterance.onerror = finish;
-
-    queuedUtterancesRef.current += 1;
-    setIsUsingBrowserTTS(true);
-    window.speechSynthesis.speak(utterance);
-  }, [isMuted, verbosityMode]);
+    localSpeechQueueRef.current = localSpeechQueueRef.current
+      .then(speakQueuedText, speakQueuedText)
+      .catch(() => undefined)
+      .then(finishQueuedText);
+  }, [isMuted, verbosityMode, synthesizeLocalSpeech, playLocalAudio, speakWithBrowserTTS]);
 
   return (
     <TTSContext.Provider

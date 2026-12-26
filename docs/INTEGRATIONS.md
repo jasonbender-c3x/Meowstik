@@ -115,6 +115,16 @@ Alternatively, set `GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
 
 ---
 
+## Piper — Optional Local TTS Fallback
+
+Piper is an optional CPU-based fallback for client-side speech, not a
+replacement for Google Cloud Chirp 3 HD. Install Piper and a voice on the
+machine running Meowstik, then set `PIPER_MODEL_PATH` to the voice's `.onnx`
+file. `PIPER_EXECUTABLE` can override the default `piper` executable on `PATH`.
+See [TTS.md](./TTS.md) for setup and offline behavior.
+
+---
+
 ## Google Gemini AI
 
 **Required:**
