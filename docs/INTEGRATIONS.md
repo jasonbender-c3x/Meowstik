@@ -325,3 +325,32 @@ RESIDENTIAL_PROXY_PASSWORD=password
 **Library:** `passport`, `passport-google-oauth20`, `express-session`
 
 Sessions are stored server-side. The `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` vars above drive this. No separate config needed.
+
+---
+
+## Domain Search — GoDaddy and RDAP
+
+Configure the optional GoDaddy API token as a server-side secret:
+
+```env
+GODADDY_API_TOKEN=your_godaddy_api_token
+```
+
+The token is sent only by the server in an Authorization header. The domain-search
+page and `domain_search` tool use GoDaddy's v3 endpoints for single-domain
+availability and available-domain suggestions, plus the v1 Domain Valuation
+endpoint for GoValue estimates and suggested Afternic list prices. Valuation
+access is subscription-based and all GoDaddy features remain unavailable when
+the token or required account access is absent.
+
+GoDaddy's valuation/list-price response is not a live seller asking price or a
+guaranteed Buy Now offer. Its documented Aftermarket API is restricted to
+allowlisted reseller partners and does not provide a general public marketplace
+lookup here; users can follow the broker and Afternic links to check a domain's
+current sale status. Alternative-domain availability and registration prices are
+indicative and should be confirmed at checkout.
+
+Registrar and expiration data are looked up through the public RDAP bootstrap
+service at `https://rdap.org`. Registry responses may omit dates or redact
+registrant details; the application displays no registrant contact data. RDAP
+data is registration expiration information, not a guaranteed renewal reminder.

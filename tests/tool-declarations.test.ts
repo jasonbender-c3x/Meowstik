@@ -57,4 +57,16 @@ describe("implicit turn termination tool declarations", () => {
     expect(names).not.toContain("gmail_send");
     expect(names.length).toBeLessThan(geminiFunctionDeclarations.length);
   });
+
+  it("selects the read-only domain search tool for domain lookup requests", async () => {
+    const result = await jitToolProtocol.selectToolDeclarations(
+      "Check example.com WHOIS expiration and suggest available domains",
+      geminiFunctionDeclarations,
+    );
+    const names = result.declarations.map((declaration) => declaration.name);
+
+    expect(result.prediction.categories).toContain("domains");
+    expect(names).toContain("domain_search");
+    expect(names).not.toContain("ionos_dns_delete_record");
+  });
 });

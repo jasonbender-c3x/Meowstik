@@ -341,15 +341,29 @@ Make arbitrary HTTP requests from within a conversation:
 
 ---
 
-## ◐ JIT tool-context API
+## ◐ Domain Search
 
-**Status: Implemented as separate API; not wired into chat**
+**Status: Active** — available at `/domains` for authenticated users.
+
+- RDAP lookup displays the registrar and registry expiration date when published.
+- Optional GoDaddy API access checks domain availability, estimates domain value, and suggests available alternatives with indicative registration and renewal prices.
+- The suggested Afternic list price is an estimate, not a live seller asking price or guaranteed Buy Now offer. Broker links let users pursue a private sale; RDAP registrant contact data is not exposed.
+- The read-only `domain_search` Gemini/JIT tool exposes the same lookup. Searches never register or purchase domains.
+
+GoDaddy features require the server-side `GODADDY_API_TOKEN`; RDAP lookup does not. See [INTEGRATIONS.md](./INTEGRATIONS.md#domain-search--godaddy-and-rdap) for provider access and data limitations.
+
+---
+
+## ✅ JIT tool-context API
+
+**Status: Active**
 
 `server/services/jit-tool-protocol.ts` predicts tool categories from keywords,
 falling back to Gemini prediction when no keyword matches and a Gemini API key is
-available. `/api/jit/predict` returns predictions and `/api/jit/context` returns
-a compressed category-filtered manifest. The ordinary chat path instead uses
-the declarations in `server/gemini-tools.ts` and the tool dispatcher.
+available. Authenticated chat requests use request-scoped tool declarations;
+`/api/jit/predict` and `/api/jit/context` also expose predictions and compressed
+category-filtered manifests. Domain lookups are available in the `domains`
+category.
 
 ---
 
