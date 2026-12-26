@@ -48,9 +48,11 @@ UI at `/voice-lab` for previewing all available voices in real time. Users can:
 
 The chat microphone checks finalized speech transcripts locally for wake phrases
 (`"Hey Meowstik"` / `"Hey Meowstic"`) and send phrases (`"send"` / `"send it"`).
-A send phrase submits the recognized message hands-free and is omitted from the
-message text. This prototype does not record or upload MP3 audio and does not
-provide cloud speaker diarization.
+A send phrase at the end submits the current editable draft hands-free and is
+omitted from the message text; periods are accepted as phrase boundaries. If
+auto-screenshot is enabled, a message is not sent unless screen capture succeeds,
+and a failed capture keeps the draft available for retry. This prototype does
+not record or upload MP3 audio and does not provide cloud speaker diarization.
 
 ---
 
