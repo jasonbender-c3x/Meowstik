@@ -121,6 +121,7 @@ import DeploymentsPage from "@/pages/deployments";
 import NetworkingPage from "@/pages/networking";
 import SnapshotsPage from "@/pages/snapshots";
 import PersonalityPacksPage from "@/pages/personality-packs";
+import ExperimentsPage from "@/pages/experiments";
 
 import { TTSProvider } from "@/contexts/tts-context";
 import { LocalDriveProvider } from "@/contexts/LocalDriveContext";
@@ -187,6 +188,10 @@ function Router() {
       
       <Route path="/music">
         {() => <ProtectedRoute><MusicGenerationPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/experiments">
+        {() => <ProtectedRoute><ExperimentsPage /></ProtectedRoute>}
       </Route>
       
       <Route path="/speech">{() => { window.location.href = '/voice-lab'; return null; }}</Route>

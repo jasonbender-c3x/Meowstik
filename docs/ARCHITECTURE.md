@@ -76,6 +76,14 @@ Gemini declarations in `server/gemini-tools.ts` and dispatches calls through
 `server/services/tool-dispatcher.ts`. It does not currently request a JIT
 prediction or inject a JIT-filtered manifest.
 
+The experiments arena is separate from chat: the browser sends one authenticated,
+CSRF-protected and rate-limited request per turn to `/api/experiments/turn`.
+The experiment CSRF token endpoint is excluded from the service-worker cache.
+The server validates bounded prompt and transcript data and calls Vertex AI
+without tools, chat history, or persistent experiment storage. The browser
+alternates the two configurations and stops after the requested turn limit or
+when the user stops it; an already submitted provider request may still finish.
+
 ---
 
 ## Directory Structure
