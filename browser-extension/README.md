@@ -39,6 +39,27 @@ To check the JavaScript files with TypeScript without emitting build output, run
 3. Enter your server URL (default: `wss://your-app-url.com`)
 4. Click "Connect"
 
+### Gemini hands-free
+
+Sign in to Gemini and the configured Meowstik server in Chrome. On
+`https://gemini.google.com/`, open an idle chat with an empty composer and
+select **Start hands-free request**. Allow microphone access if prompted, speak,
+and finish dictation using Gemini's microphone control. The extension sends the
+dictated request once and reads the completed response using Meowstik's speech
+service. Select **@desktop commander** before starting only when the request
+needs local computer interaction. Cancel stops the pending automation; it cannot
+undo a submission already made or stop Gemini's microphone. Stop the microphone
+in Gemini if it is still recording after cancellation or timeout.
+
+The extension does not send extra prompts or bypass Gemini authentication,
+provider limits, or safeguards. Gemini Canvas uploads and iterative edits remain
+user-controlled in Gemini. The extension relies on Gemini's English-labelled
+controls and response markup; if those change, it may time out rather than
+submit or speak. If Gemini submits dictation itself, the extension will not
+submit it again and cannot add the optional mention after the fact. Speech
+requires access to the configured server and its TTS service; responses over
+20,000 characters are not sent to speech. See `gemini.md` for the behavior.
+
 ## Keyboard Shortcuts
 
 - `Ctrl+Shift+M` (Cmd+Shift+M on Mac): Open popup
