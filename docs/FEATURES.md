@@ -223,6 +223,7 @@ Gemini-powered vision automation that analyzes screenshots to control the deskto
 - Takes a screenshot, analyzes it, determines where to click
 - Works without explicit coordinates — just describe what to do
 - Tools: `computer_screenshot` → `computer_click` / `computer_type` / `computer_key` / `computer_scroll`
+- Playwright kiosk touch input converts submitted page coordinates into an absolute mouse move and left click.
 
 ---
 
