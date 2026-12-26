@@ -18,9 +18,7 @@
  * - prompts/core-directives.md - Fundamental behavior rules
  * - prompts/personality.md - Character and communication style
  * - prompts/tools.md - Tool definitions and implementation
- * - logs/Short_Term_Memory.md - Persistent user-defined memory
- * - logs/cache.md - Thoughts forward from last turn (auto-loaded)
- * - logs/STM_APPEND.md - Append content (auto-processed and deleted)
+ * Changing memory, recall, and runtime metadata are included in user context.
  *
  * INPUT SOURCES:
  * - User typed text
@@ -51,6 +49,7 @@ import * as path from "path";
  */
 export interface ComposedPrompt {
   systemPrompt: string;
+  userContext: string;
   userMessage: string;
   attachments: ComposedAttachment[];
   conversationHistory: ConversationTurn[];
@@ -393,12 +392,8 @@ These steps are mandatory before sending your final response.
    * Generate system prompt with custom branding
    * @param agentName - Custom agent name (defaults to "Meowstik")
    * @param displayName - Custom display name (defaults to "Meowstik AI")
-   * @param options - Optional configuration for memory and content inclusion
-   * @param options.userId - User ID to load to-do list for
-   * @param options.includeMemory - Include Short_Term_Memory.md (default: true)
-   * @param options.includeCache - Include cache.md from last turn (default: true)
-   * @param options.includeTodos - Include to-do list (default: true)
-   * @param options.memoryMaxLines - Maximum lines from memory to include (default: 100)
+   * @param options - Optional configuration; changing context is not included here
+   * @param options.userId - User ID for the active agent configuration
    * @param options.forceReload - Force reload of memory files from disk (default: false)
    * @param options.verbosityMode - User's verbosity setting
    */
@@ -418,11 +413,6 @@ These steps are mandatory before sending your final response.
   ): Promise<string> {
     // Default options
     const userId = options?.userId;
-    const recallSection = options?.recallSection?.trim();
-    const includeMemory = options?.includeMemory !== false; // Default true
-    const includeCache = options?.includeCache !== false; // Default true
-    const includeTodos = options?.includeTodos !== false; // Default true
-    const memoryMaxLines = options?.memoryMaxLines || 100; // Default 100 lines
     const forceReload = options?.forceReload || false;
     const verbosityMode = options?.verbosityMode || "normal";
 
@@ -432,15 +422,12 @@ These steps are mandatory before sending your final response.
       this.promptsLoaded = false;
       this.loadPrompts();
     }
-    this.refreshExecutionAttention(path.join(process.cwd(), "logs"));
-
     // Inject branding into core directives and personality
     const brandedCoreDirectives = this.applyBrandingToText(this.coreDirectives, agentName);
     const brandedPersonality = this.applyBrandingToText(this.personality, agentName);
 
     const components: string[] = [
       `# Agent Identity\nYou are ${displayName}, referred to as ${agentName}.\n`,
-      formatEnvironmentMetadata(), // Add environment metadata
       brandedCoreDirectives,
       brandedPersonality,
       this.tools,
@@ -465,8 +452,27 @@ These steps are mandatory before sending your final response.
       }
     }
 
+    // Append mandatory final instructions
+    components.push(this.getFinalInstructions());
+
+    return components.join("\n\n---\n\n");
+  }
+
+  private async getUserContext(options: {
+    userId?: string;
+    recallSection?: string;
+    includeMemory?: boolean;
+    includeCache?: boolean;
+    includeTodos?: boolean;
+    memoryMaxLines?: number;
+  }): Promise<string> {
+    const { userId } = options;
+    const components = [formatEnvironmentMetadata()];
+    const memoryMaxLines = options.memoryMaxLines || 100;
+    this.refreshExecutionAttention(path.join(process.cwd(), "logs"));
+
     // Conditionally include Short_Term_Memory with truncation
-    if (includeMemory && this.shortTermMemory.trim()) {
+    if (options.includeMemory !== false && this.shortTermMemory.trim()) {
       const memoryLines = this.shortTermMemory.split('\n');
       let truncatedMemory = this.shortTermMemory;
       
@@ -481,22 +487,20 @@ These steps are mandatory before sending your final response.
       components.push(truncatedMemory);
     }
 
-    // Keep execution details out of the system prompt. Surface only a compact
-    // signal when a previous execution needs attention.
     if (this.executionAttentionRequired) {
       components.push("# Execution Attention\nError in previous execution logs requires attention. Review the latest tool results and address the failure before continuing.");
     }
 
     // Conditionally include to-do list
-    if (includeTodos && userId) {
+    if (options.includeTodos !== false && userId) {
       const todoContent = await this.loadTodoList(userId);
       if (todoContent.trim()) {
         components.push(todoContent);
       }
     }
 
-    if (recallSection) {
-      components.push(recallSection);
+    if (options.recallSection?.trim()) {
+      components.push(options.recallSection.trim());
     }
 
     // Include family member context if recognized
@@ -506,18 +510,15 @@ These steps are mandatory before sending your final response.
     }
 
     // Conditionally include cache from last turn
-    if (includeCache && this.cache.trim()) {
+    if (options.includeCache !== false && this.cache.trim()) {
       components.push(`# Thoughts Forward (from last turn)\n\n${this.cache}`);
     }
-
-    // Append mandatory final instructions
-    components.push(this.getFinalInstructions());
 
     return components.join("\n\n---\n\n");
   }
 
   /**
-   * Alias for getSystemPrompt to support the usage in routes.ts
+   * Alias for getSystemPrompt
    * @param options - Configuration for content inclusion
    */
   public async buildSystemPrompt(options?: {
@@ -555,18 +556,14 @@ These steps are mandatory before sending your final response.
     const brandedPersonality = this.applyBrandingToText(this.personality, agentName);
     
     const identity = `# Agent Identity\nYou are ${displayName}, referred to as ${agentName}.\n`;
-    const envMetadata = formatEnvironmentMetadata();
     const finalInstructions = this.getFinalInstructions();
 
     const components = [
       { name: "Agent Identity", content: identity },
-      { name: "Environment Metadata", content: envMetadata },
       { name: "Core Directives", fileName: "prime-directive", content: brandedCoreDirectives },
       { name: "Personality", fileName: "personality", content: brandedPersonality },
       { name: "Tools", fileName: "tools", content: this.tools },
       { name: "Verbosity", content: this.loadVerbosityInstructions(verbosityMode) },
-      { name: "Short-Term Memory", fileName: "short-term-memory", content: this.shortTermMemory || "(empty)" },
-      { name: "Cache (Last Turn)", fileName: "cache", content: this.cache || "(empty)" },
       { name: "Final Instructions", content: finalInstructions },
     ];
 
@@ -656,6 +653,7 @@ You can analyze data, read and write files, search the web, and interact with Go
    * @param options.history - Optional array of previous messages for context
    * @param options.chatId - Chat identifier
    * @param options.userId - User identifier for data isolation
+   * @param options.dynamicContext - Per-request context that must stay out of system instructions
    * @returns Complete composed prompt ready for LLM processing
    * 
    * @note This method signature replaces the previous `compose(draft: Draft, history: Message[])`.
@@ -669,6 +667,7 @@ You can analyze data, read and write files, search the web, and interact with Go
     chatId: string;
     userId?: string;
     verbosityMode?: string;
+    dynamicContext?: string;
   }): Promise<ComposedPrompt> {
     // Fetch user branding if userId is provided
     let agentName = DEFAULT_AGENT_NAME;
@@ -692,12 +691,15 @@ You can analyze data, read and write files, search the web, and interact with Go
       attachments: options.attachments ?? [],
     });
 
-    let systemPrompt = await this.getSystemPrompt(agentName, displayName, {
+    const systemPrompt = await this.getSystemPrompt(agentName, displayName, {
       userId: options.userId,
-      recallSection,
       forceReload: true,
       verbosityMode: options.verbosityMode,
     });
+    const baseUserContext = await this.getUserContext({ userId: options.userId, recallSection });
+    const userContext = [baseUserContext, options.dynamicContext?.trim()]
+      .filter((section): section is string => Boolean(section))
+      .join("\n\n---\n\n");
 
     // Process attachments into composed format
     const composedAttachments: ComposedAttachment[] = [];
@@ -740,6 +742,7 @@ You can analyze data, read and write files, search the web, and interact with Go
 
     return {
       systemPrompt,
+      userContext,
       userMessage,
       attachments: composedAttachments,
       conversationHistory,

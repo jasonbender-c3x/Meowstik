@@ -204,11 +204,12 @@ manifest rather than a reduced general-only tool list.
 
 ## Prompt Assembly
 
-The system prompt is assembled dynamically per request by `server/services/prompt-composer.ts`:
+`server/services/prompt-composer.ts` separates system instructions from changing request context:
 
-1. Agent identity, environment metadata, core directives, personality, and tool instructions
+1. System instructions: agent identity, core directives, personality, tool and verbosity instructions
 2. The active user's default/active user-agent personality and prompt overrides, when configured
-3. Conversation history and processed attachments for the current request
+3. User-side context: environment and current time, memory, execution attention, to-dos, recall, family context, and thoughts forward
+4. Conversation history, client errors, and attachments remain in message contents, not system instructions
 
 Branding is applied to the core directives and personality text; tool instructions
 are inserted without branding so repository-specific tool identifiers remain fixed.
@@ -258,7 +259,7 @@ Meowstik has **two distinct memory layers** that serve different purposes:
 **Location:** `logs/Short_Term_Memory.md`  
 **Managed by:** `server/services/prompt-composer.ts`
 
-This is a human-readable markdown file that is loaded verbatim into the system prompt on every turn. The AI can write to it (and other `logs/` files) to persist context across sessions.
+This is a human-readable markdown file loaded into user-side context on each turn, with long files truncated to recent lines. The AI can write to it (and other `logs/` files) to persist context across sessions.
 
 ```
 logs/
@@ -271,7 +272,7 @@ logs/
 **How it works:**
 1. On each request, `prompt-composer.ts` reads `Short_Term_Memory.md`
 2. If `STM_APPEND.md` exists, its contents are appended to `Short_Term_Memory.md` and it is deleted
-3. Both the memory and cache are included in the assembled system prompt
+3. Both the memory and cache are included in user-side context
 
 **What the AI stores here:** user preferences, ongoing tasks, names, facts the user wants remembered, session continuity notes.
 

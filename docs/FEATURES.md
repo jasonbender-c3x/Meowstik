@@ -72,7 +72,7 @@ The AI uses style tags embedded in text to control TTS tone. See [TTS.md](./TTS.
 
 **Status: Active**
 
-Persistent memory stored in `logs/Short_Term_Memory.md` and managed by `server/services/prompt-composer.ts`. Injected into the system prompt on every turn so the AI always has session context.
+Persistent memory stored in `logs/Short_Term_Memory.md` and managed by `server/services/prompt-composer.ts`. Included in user-side context on every turn so the AI has session context without changing the system prompt.
 
 - AI appends to `logs/STM_APPEND.md`; `prompt-composer.ts` auto-merges it into the main memory file
 - `logs/cache.md` holds "thoughts forward" from the previous turn
