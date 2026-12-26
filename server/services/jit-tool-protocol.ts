@@ -270,6 +270,7 @@ const ALWAYS_AVAILABLE_TOOLS = new Set([
   "get",
   "put",
   "append",
+  "say",
   "web_search",
 ]);
 

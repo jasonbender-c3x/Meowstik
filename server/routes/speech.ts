@@ -30,9 +30,9 @@ router.post(
 );
 
 const generateTTS = asyncHandler(async (req, res) => {
-  const { text, speakers, voice, model } = req.body;
+  const { text, speakers, voice, provider } = req.body;
   
-  if (!text) {
+  if (typeof text !== "string" || !text.trim()) {
     throw badRequest("text is required");
   }
   
@@ -47,13 +47,17 @@ const generateTTS = asyncHandler(async (req, res) => {
     speakersList = [{ voice: "Kore" }];
   }
   
-  // Google Chirp 3 HD is the sole supported TTS provider.
-  const { generateMultiSpeakerAudio } = await import("../integrations/expressive-tts");
-  const result = await generateMultiSpeakerAudio({
-    text,
-    speakers: speakersList,
-    model: model || "flash"
-  });
+  const { selectTTSProvider, synthesizeSpeech } = await import("../integrations/voice-synthesis");
+  let selectedProvider;
+  try {
+    const authenticated = !!(req as any).authStatus?.isAuthenticated;
+    selectedProvider = selectTTSProvider(provider ?? (authenticated ? undefined : "google"), authenticated);
+  } catch (error) {
+    res.status((req as any).authStatus?.isAuthenticated ? 400 : 401).json({ error: (error as Error).message });
+    return;
+  }
+  const { parseVoiceStyle } = await import("../services/style-parser");
+  const result = await synthesizeSpeech(parseVoiceStyle(text), speakersList[0]?.voice, selectedProvider);
   
   if (!result.success) {
     res.status(400).json({ error: result.error });

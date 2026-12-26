@@ -258,18 +258,33 @@ GITHUB_TOKEN=ghp_your_personal_access_token
 
 ---
 
-## ElevenLabs TTS (Optional Fallback)
+## ElevenLabs TTS (Optional)
 
-**Not the primary TTS.** Used only when `TTS_PROVIDER=elevenlabs`.
+Google remains the default. To use ElevenLabs for authenticated chat speech,
+set the following server-side environment variables and restart the server:
 
 ```env
-ELEVENLABS_API_KEY=your_key
+ELEVENLABS_API_KEY=<server-side API key>
 TTS_PROVIDER=elevenlabs
+ELEVENLABS_VOICE_DEFAULT=<voice ID>
+ELEVENLABS_VOICE_WARM=<voice ID>
+ELEVENLABS_VOICE_PROFESSIONAL=<voice ID>
+ELEVENLABS_VOICE_COMEDIC=<voice ID>
 ```
 
-**Location:** `server/integrations/elevenlabs-tts.ts`
+Only the key and default voice are required. The optional persona IDs fall
+back to the default. Warm/calm/empathetic, professional/serious/news, and
+cheerful/excited/dramatic/triumphant style tags select their corresponding
+persona. Explicit Puck/Fenrir and Charon/Orus `say` voices select comedic and
+professional personas respectively; other non-default voices select warm.
+Use voice IDs available to your ElevenLabs account, with permission for their
+intended use. Text is sent to ElevenLabs and usage may incur charges.
 
-**Library:** `@elevenlabs/elevenlabs-js`
+The speech settings page can preview either provider without changing the chat
+default. ElevenLabs preview and chat generation require an authenticated
+session; guests retain Google speech. The server calls the ElevenLabs REST API
+directly and does not send its API key to the browser. Provider errors do not
+silently switch cloud providers; chat may fall back to browser speech.
 
 ---
 

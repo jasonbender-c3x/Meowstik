@@ -270,6 +270,7 @@ export function useChat({
       let buffer = "";
       let streamMetadata: any = null;
       let speechEventsReceived = 0;
+      let serverSpeech = false;
       let cleanContentForTTS = "";
 
       const audioQueue: Array<{
@@ -333,6 +334,7 @@ export function useChat({
       const enqueueStreamed = (sentences: string[]) => {
         if (
           speechEventsReceived > 0 ||
+          serverSpeech ||
           isStaleGeneration() ||
           !shouldPlayHDAudio()
         ) {
@@ -393,9 +395,11 @@ export function useChat({
                 continue;
               }
 
+              if (data.serverSpeech) serverSpeech = true;
+
               if (data.text) {
                 aiMessageContent += data.text;
-                enqueueStreamed(speechSplitter.push(data.text));
+                if (!data.speechText) enqueueStreamed(speechSplitter.push(data.text));
                 setMessages((prev) =>
                   upsertTempAIMessage(
                     prev,

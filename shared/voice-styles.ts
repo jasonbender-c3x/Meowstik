@@ -3,7 +3,7 @@
  * Maps abstract styles to concrete parameters for the TTS provider.
  *
  * The voice is Google Chirp 3 HD (see server/integrations/expressive-tts.ts).
- * There is no other TTS provider: ElevenLabs was removed wholesale.
+ * An optional ElevenLabs adapter also uses these styles to select personas.
  */
 
 export enum VoiceStyle {

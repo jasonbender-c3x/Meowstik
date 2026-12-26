@@ -843,7 +843,12 @@ export async function registerRoutes(
         authStatus.isAuthenticated,
         userMsgText,
       );
-      const toolDeclarations = jitResult.declarations;
+      const toolDeclarations = useVoice
+        ? jitResult.declarations
+        : jitResult.declarations.filter((tool) => tool.name !== "say");
+      if (useVoice && authStatus.isAuthenticated && process.env.TTS_PROVIDER === "elevenlabs") {
+        res.write(`data: ${JSON.stringify({ serverSpeech: true })}\n\n`);
+      }
       
       console.log(
         `[Routes] Auth Status: ${authStatus.isAuthenticated ? "AUTHENTICATED" : "GUEST"} - ` +
@@ -1120,7 +1125,7 @@ export async function registerRoutes(
 
               if (cleanUtterance.trim()) {
                 // Always write spoken text to the chat window
-                res.write(`data: ${JSON.stringify({ text: cleanUtterance })}
+                res.write(`data: ${JSON.stringify({ text: cleanUtterance + "\n\n", speechText: true })}
 
 `);
                 sendChatContent += cleanUtterance + "\n\n";
@@ -1129,15 +1134,19 @@ export async function registerRoutes(
                 const ttsText = sanitizeTextForTTS(cleanUtterance, verbosityMode);
                 if (ttsText && (verbosityMode !== "low" || !speechDelivered)) {
                   try {
-                    const provider = process.env.TTS_PROVIDER || "google";
+                    const { selectTTSProvider, synthesizeSpeech } = await import("./integrations/voice-synthesis");
+                    const provider = selectTTSProvider(
+                      authStatus.isAuthenticated ? undefined : "google",
+                      authStatus.isAuthenticated,
+                    );
                     let ttsResult;
                     let utteranceDelivered = true;
                     const parsedSpeech = parseVoiceStyle(utterance || "");
                     for (const chunk of splitTextForTTS(ttsText)) {
-                      const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
-                      ttsResult = await generateSingleSpeakerAudio(
+                      ttsResult = await synthesizeSpeech(
                         { style: parsedSpeech.style, cleanText: chunk },
-                        voice || DEFAULT_TTS_VOICE,
+                        voice,
+                        provider,
                       );
                       if (ttsResult.audioBase64) {
                         speechDelivered = true;
@@ -1156,6 +1165,7 @@ export async function registerRoutes(
                       } else {
                         utteranceDelivered = false;
                         console.warn(`[Routes][SAY] TTS returned no audio: ${ttsResult.error}`);
+                        res.write(`data: ${JSON.stringify({ speech: { utterance: chunk, audioGenerated: false } })}\n\n`);
                       }
                     }
                     if (utteranceDelivered) spokenUtterances.push(cleanUtterance);
@@ -1611,11 +1621,16 @@ export async function registerRoutes(
         try {
           let ttsResult;
           const fallbackSpeech = parseVoiceStyle(remainingContent);
+          const { selectTTSProvider, synthesizeSpeech } = await import("./integrations/voice-synthesis");
+          const provider = selectTTSProvider(
+            authStatus.isAuthenticated ? undefined : "google",
+            authStatus.isAuthenticated,
+          );
           for (const chunk of splitTextForTTS(ttsText)) {
-            const { generateSingleSpeakerAudio, DEFAULT_TTS_VOICE } = await import("./integrations/expressive-tts");
-            ttsResult = await generateSingleSpeakerAudio(
+            ttsResult = await synthesizeSpeech(
               { style: fallbackSpeech.style, cleanText: chunk },
-              DEFAULT_TTS_VOICE,
+              undefined,
+              provider,
             );
 
             if (ttsResult.audioBase64) {
