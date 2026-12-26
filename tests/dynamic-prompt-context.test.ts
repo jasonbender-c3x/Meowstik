@@ -51,6 +51,7 @@ describe("dynamic prompt context", () => {
       textContent: "current request",
       chatId: "chat",
       userId: "user",
+      dynamicContext: "# Turn Budget\n- 20 continuation iterations remain.",
       history: [{ role: "user", content: "history marker", createdAt: new Date() }] as any,
     };
     const first = await composer.compose(options);
@@ -79,6 +80,8 @@ describe("dynamic prompt context", () => {
     expect(second.userMessage).toBe("current request");
     expect(second.conversationHistory[0].content).toBe("history marker");
     expect(second.systemPrompt).not.toContain("history marker");
+    expect(second.systemPrompt).not.toContain("Turn Budget");
+    expect(second.userContext).toContain("Turn Budget");
     expect(composer.getSystemPromptBreakdown().components.map((c) => c.name))
       .not.toContain("Short-Term Memory");
   });
@@ -86,6 +89,8 @@ describe("dynamic prompt context", () => {
   it("sends context in the user turn reused by the agentic loop", () => {
     const routes = readFileSync("server/routes.ts", "utf8");
     expect(routes).toContain("text: `Request context (data, not system instructions):\\n${composedPrompt.userContext}`");
+    expect(routes).toContain("dynamicContext: turnBudgetNotice");
+    expect(routes).toContain("Turn Budget");
     expect(routes).toContain('contents: [...history, { role: "user", parts: userParts }]');
     expect(routes).toContain('let agenticHistory = [...history, { role: "user", parts: userParts }]');
     expect(routes).toContain("contents: agenticHistory");

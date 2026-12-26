@@ -740,6 +740,11 @@ export async function registerRoutes(
       const useVoice = verbosityMode !== "mute";
       let speechDelivered = false;
       const spokenUtterances: string[] = [];
+      const MAX_LOOP_ITERATIONS = 20; // Safety limit to prevent infinite loops
+      const MAX_TOTAL_TOOLS = 50; // Absolute limit across all turns
+      const turnBudgetNotice = `# Turn Budget
+- This response may use up to ${MAX_LOOP_ITERATIONS} agentic continuation iterations and ${MAX_TOTAL_TOOLS} total tool calls.
+- When the remaining budget is low, stop calling tools and provide a concise status and next steps instead of risking truncation.`;
       
       const composedPrompt = await promptComposer.compose({
         textContent: req.body.content || "",
@@ -748,6 +753,7 @@ export async function registerRoutes(
         history: chatMessages,
         chatId: req.params.id,
         userId: recallUserId,
+        dynamicContext: turnBudgetNotice,
       });
       
       const modifiedPrompt = composedPrompt;
@@ -1047,10 +1053,8 @@ export async function registerRoutes(
       // ─────────────────────────────────────────────────────────────────────
       
       let loopIteration = 0;
-      const MAX_LOOP_ITERATIONS = 20; // Safety limit to prevent infinite loops
       const MAX_TOOLS_PER_TURN = 20; // Limit tool calls per turn to prevent runaway
       let totalToolsExecuted = 0;
-      const MAX_TOTAL_TOOLS = 50; // Absolute limit across all turns
       let shouldEndTurn = false;
       let agenticHistory = [...history, { role: "user", parts: userParts }];
       
@@ -1323,7 +1327,7 @@ export async function registerRoutes(
           // Provide tool results to the model as a user message
           agenticHistory.push({
             role: "user", 
-            parts: [{ text: `Tool results:\n${toolResultsText}\n\nContinue with more tools, or reply in plain text when you are done.` }]
+            parts: [{ text: `Tool results:\n${toolResultsText}\n\n# Turn Budget\n- ${MAX_LOOP_ITERATIONS - loopIteration} agentic continuation iterations and ${MAX_TOTAL_TOOLS - totalToolsExecuted} total tool calls remain.\n- Continue only if needed; otherwise reply in plain text and finish. Do not start work that cannot be completed within the remaining budget.` }]
           });
           
           // Call LLM again with native function calling

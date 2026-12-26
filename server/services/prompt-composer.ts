@@ -653,6 +653,7 @@ You can analyze data, read and write files, search the web, and interact with Go
    * @param options.history - Optional array of previous messages for context
    * @param options.chatId - Chat identifier
    * @param options.userId - User identifier for data isolation
+   * @param options.dynamicContext - Per-request context that must stay out of system instructions
    * @returns Complete composed prompt ready for LLM processing
    * 
    * @note This method signature replaces the previous `compose(draft: Draft, history: Message[])`.
@@ -666,6 +667,7 @@ You can analyze data, read and write files, search the web, and interact with Go
     chatId: string;
     userId?: string;
     verbosityMode?: string;
+    dynamicContext?: string;
   }): Promise<ComposedPrompt> {
     // Fetch user branding if userId is provided
     let agentName = DEFAULT_AGENT_NAME;
@@ -694,7 +696,10 @@ You can analyze data, read and write files, search the web, and interact with Go
       forceReload: true,
       verbosityMode: options.verbosityMode,
     });
-    const userContext = await this.getUserContext({ userId: options.userId, recallSection });
+    const baseUserContext = await this.getUserContext({ userId: options.userId, recallSection });
+    const userContext = [baseUserContext, options.dynamicContext?.trim()]
+      .filter((section): section is string => Boolean(section))
+      .join("\n\n---\n\n");
 
     // Process attachments into composed format
     const composedAttachments: ComposedAttachment[] = [];
