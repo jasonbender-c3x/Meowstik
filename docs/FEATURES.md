@@ -4,6 +4,17 @@ Current feature set of Meowstik as it exists today.
 
 ---
 
+## Thought buckets
+
+Signed-in users can open **Thought buckets** from the chat sidebar, submit a wall
+of text, and search the resulting itemized thoughts by item, bucket, or original
+message. Each item expands to the original submitted message. The classifier
+uses the seed domains and may suggest new ones; it can make mistakes.
+Submission sends the text to Vertex AI. It does not process chat automatically
+or create GitHub issues; the user reviews and triages items.
+
+---
+
 ## ✅ Chat & Agentic Loop
 
 **Status: Active**

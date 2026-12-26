@@ -1,5 +1,11 @@
 # Architecture
 
+Thought bucket capture is an explicit, authenticated `/api/thoughts` flow.
+Submitted text is sent to Vertex AI for itemization, then the original source
+and owner-scoped bucket items are stored together in SQLite. The list only
+joins sources belonging to the current user; it does not create GitHub issues.
+Apply schema updates with `pnpm run db:push` before using the feature.
+
 Meowstik uses a hub-and-spoke architecture. The **server** is the single orchestration point — it runs the AI inference pipeline, dispatches tool calls, manages state, and coordinates all connected agents.
 
 ---

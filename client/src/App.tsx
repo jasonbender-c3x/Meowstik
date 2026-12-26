@@ -92,6 +92,7 @@ import MarkdownPlaygroundPage from "@/pages/markdown-playground";
 import EvolutionPage from "@/pages/evolution";
 import TaskQueuePage from "@/pages/task-queue";
 import TodosPage from "@/pages/todos";
+import ThoughtsPage from "@/pages/thoughts";
 import SchedulesPage from "@/pages/schedules";
 import BrowserPage from "@/pages/browser";
 import DatabaseExplorerPage from "@/pages/database-explorer";
@@ -273,6 +274,10 @@ function Router() {
 
       <Route path="/todos">
         {() => <ProtectedRoute><TodosPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/thoughts">
+        {() => <ProtectedRoute><ThoughtsPage /></ProtectedRoute>}
       </Route>
       
       <Route path="/schedules">

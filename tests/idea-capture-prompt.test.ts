@@ -25,18 +25,15 @@ describe("Meowstik idea capture prompt", () => {
     expect(prompt).toContain("`jasonbender-c3x/Meowstik`");
   });
 
-  it("directs automatic capture, deduplication, and asynchronous evaluation", () => {
-    expect(section).toContain("without waiting to be asked");
+  it("directs faithful capture and human triage before publishing", () => {
     expect(section).toContain("Transcribe the idea faithfully");
-    expect(section).toContain("Create an issue");
-    expect(section).toContain("add a comment");
-    expect(section).toContain("Avoid duplicate issues and repeated comments");
-    expect(section).toContain("value, feasibility, and whether it should be implemented");
+    expect(section).toContain("human triage");
+    expect(section).toContain("without the user's approval");
+    expect(section).toContain("avoid duplicates");
   });
 
   it("requires honest reporting and protects private information", () => {
-    expect(section).toContain("do not claim the idea was recorded");
+    expect(section).toContain("do not claim a conversational idea was recorded");
     expect(section).toContain("Do not publish secrets or unrelated private conversation");
-    expect(section).toContain("respect a request not to post an idea");
   });
 });
