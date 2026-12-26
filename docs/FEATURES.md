@@ -51,7 +51,9 @@ The chat microphone checks finalized speech transcripts locally for wake phrases
 A send phrase at the end submits the current editable draft hands-free and is
 omitted from the message text; periods are accepted as phrase boundaries. If
 auto-screenshot is enabled, a message is not sent unless screen capture succeeds,
-and a failed capture keeps the draft available for retry. This prototype does
+and a failed capture keeps the draft available for retry without overwriting edits
+made while capture was pending. Edits during dictation remain in the submitted
+draft even if they change the dictated text or its position. This prototype does
 not record or upload MP3 audio and does not provide cloud speaker diarization.
 
 ---
