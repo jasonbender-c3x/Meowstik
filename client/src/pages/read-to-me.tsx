@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
   ArrowLeft,
@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { useTTS } from "@/contexts/tts-context";
+import { estimateWordTimings, wordAtTime, type TimedWord } from "@/features/chat/speechTiming";
 
 interface ReadToMeResult {
   url: string;
@@ -34,7 +35,14 @@ export default function ReadToMePage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ReadToMeResult | null>(null);
   const [isGeneratingAudio, setIsGeneratingAudio] = useState(false);
+  const [activeWord, setActiveWord] = useState<TimedWord | null>(null);
+  const narrationRef = useRef(0);
   const { isSpeaking, stopSpeaking, unlockAudio, playAudioBase64 } = useTTS();
+
+  useEffect(() => () => {
+    narrationRef.current++;
+    stopSpeaking();
+  }, [stopSpeaking]);
 
   const summarizePage = useCallback(async () => {
     const trimmedUrl = url.trim();
@@ -42,6 +50,10 @@ export default function ReadToMePage() {
       return;
     }
 
+    narrationRef.current++;
+    stopSpeaking();
+    setActiveWord(null);
+    setIsGeneratingAudio(false);
     setStatus("loading");
     setError(null);
     setResult(null);
@@ -66,7 +78,7 @@ export default function ReadToMePage() {
       setStatus("error");
       setError(err instanceof Error ? err.message : "Unknown error");
     }
-  }, [url]);
+  }, [url, stopSpeaking]);
 
   const readSummary = useCallback(async () => {
     if (!result) {
@@ -74,10 +86,13 @@ export default function ReadToMePage() {
     }
 
     if (isSpeaking) {
+      narrationRef.current++;
       stopSpeaking();
+      setActiveWord(null);
       return;
     }
 
+    const narrationId = ++narrationRef.current;
     setIsGeneratingAudio(true);
     setError(null);
 
@@ -95,18 +110,32 @@ export default function ReadToMePage() {
       });
 
       const data = await response.json();
+      if (narrationId !== narrationRef.current) return;
       if (!response.ok || !data.audioBase64) {
         throw new Error(data.error || "Failed to generate speech");
       }
 
-      const played = await playAudioBase64(data.audioBase64, data.mimeType);
+      let timings: TimedWord[] | undefined;
+      const played = await playAudioBase64(data.audioBase64, data.mimeType, (time, duration) => {
+        if (narrationId !== narrationRef.current) return;
+        setIsGeneratingAudio(false);
+        timings ??= estimateWordTimings(result.narrationText, duration);
+        const word = wordAtTime(timings, time);
+        setActiveWord((current) => current?.start === word?.start ? current : word);
+      });
+      if (narrationId !== narrationRef.current) return;
       if (!played) {
         throw new Error("Audio playback is still locked. Click the button again after interacting with the page.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown audio error");
+      if (narrationId === narrationRef.current) {
+        setError(err instanceof Error ? err.message : "Unknown audio error");
+      }
     } finally {
-      setIsGeneratingAudio(false);
+      if (narrationId === narrationRef.current) {
+        setIsGeneratingAudio(false);
+        setActiveWord(null);
+      }
     }
   }, [isSpeaking, playAudioBase64, result, stopSpeaking, unlockAudio]);
 
@@ -246,6 +275,19 @@ export default function ReadToMePage() {
                         </div>
                       </div>
                     ) : null}
+
+                    <div className="space-y-2">
+                      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Narration</h2>
+                      <p className="whitespace-pre-wrap text-sm leading-6" data-testid="text-read-to-me-narration">
+                        {activeWord ? (
+                          <>
+                            {result.narrationText.slice(0, activeWord.start)}
+                            <mark aria-current="true">{result.narrationText.slice(activeWord.start, activeWord.end)}</mark>
+                            {result.narrationText.slice(activeWord.end)}
+                          </>
+                        ) : result.narrationText}
+                      </p>
+                    </div>
 
                     <div className="space-y-2">
                       <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Extract preview</h2>
