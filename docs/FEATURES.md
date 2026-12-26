@@ -40,6 +40,16 @@ UI at `/voice-lab` for previewing all available voices in real time. Users can:
 - Set their preferred default voice
 - Preferences persisted per-user in `user_branding` table
 
+## ✅ File-Backed Settings
+
+**Status: Active**
+
+The Settings dashboard reads and saves its validated preferences to a separate
+JSON file for each authenticated user. Supported choices and numeric limits are
+defined by the server; clients cannot select file paths or write arbitrary
+configuration keys. Existing browser preferences are migrated only after the
+server confirms they were saved.
+
 ---
 
 ## ◐ Voice Magic Phrases

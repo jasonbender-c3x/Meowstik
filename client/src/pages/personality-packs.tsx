@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { ArrowLeft, Download, Search, ShoppingBag, Upload } from "lucide-react";
 import { personalityPackSchema, type PersonalityPack } from "@shared/personality-packs";
+import { userSettingsPatchSchema } from "@shared/user-settings";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { getUserSettings, updateUserSettings } from "@/lib/user-settings";
 
 export default function PersonalityPacksPage() {
   const [packs, setPacks] = useState<PersonalityPack[]>([]);
@@ -67,17 +69,19 @@ export default function PersonalityPacksPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not install this pack.");
 
-      let settings: Record<string, unknown> = {};
-      try {
-        settings = JSON.parse(localStorage.getItem("meowstic-settings") ?? "{}");
-      } catch {
-        localStorage.removeItem("meowstic-settings");
+      const voicePatch = userSettingsPatchSchema.safeParse({ ttsVoice: pack.voiceConfiguration.voice });
+      if (!voicePatch.success) {
+        setStatus(`${pack.name} is installed, but its voice is not supported as a default voice.`);
+        return;
       }
-      localStorage.setItem(
-        "meowstic-settings",
-        JSON.stringify({ ...settings, ttsVoice: pack.voiceConfiguration.voice }),
-      );
-      setStatus(`${pack.name} is installed on your default agent.`);
+
+      try {
+        await getUserSettings();
+        await updateUserSettings(voicePatch.data);
+        setStatus(`${pack.name} is installed on your default agent.`);
+      } catch {
+        setStatus(`${pack.name} is installed, but its settings could not be saved.`);
+      }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not install this pack.");
     } finally {
