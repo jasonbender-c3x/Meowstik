@@ -6,18 +6,17 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 import { Slider } from "@/components/ui/slider";
-import { 
-  ArrowLeft, 
-  Loader2, 
-  Download, 
-  Trash2, 
-  Pencil, 
-  Eraser, 
-  Square, 
-  Circle, 
-  Type,
+import {
+  ArrowLeft,
+  Loader2,
+  Download,
+  Trash2,
+  Pencil,
+  Eraser,
+  Square,
+  Circle,
   Undo2,
   Redo2,
   Sparkles,
@@ -25,8 +24,7 @@ import {
   Paintbrush,
   ZoomIn,
   ZoomOut,
-  Move,
-  RotateCcw
+  Move
 } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
@@ -69,25 +67,25 @@ export default function ImageGenerationPage() {
   const { toast } = useToast();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  
+
   const [prompt, setPrompt] = useState("");
   const [negativePrompt, setNegativePrompt] = useState("");
   const [style, setStyle] = useState<Style>("photorealistic");
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("1:1");
-  
+
   const [tool, setTool] = useState<Tool>("pencil");
   const [color, setColor] = useState("#000000");
   const [brushSize, setBrushSize] = useState(5);
-  
+
   const [isDrawing, setIsDrawing] = useState(false);
   const [lastPos, setLastPos] = useState<{ x: number; y: number } | null>(null);
-  
+
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
-  
+
   const [history, setHistory] = useState<HistoryState[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
-  
+
   const [zoom, setZoom] = useState(1);
   const [editPrompt, setEditPrompt] = useState("");
   const [isEditing, setIsEditing] = useState(false);
@@ -109,7 +107,7 @@ export default function ImageGenerationPage() {
     if (ctx) {
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, width, height);
-      
+
       if (generatedImage) {
         const img = new Image();
         img.onload = () => {
@@ -118,8 +116,9 @@ export default function ImageGenerationPage() {
         img.src = generatedImage;
       }
     }
-    
+
     saveToHistory();
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [aspectRatio]);
 
   const saveToHistory = useCallback(() => {
@@ -135,7 +134,7 @@ export default function ImageGenerationPage() {
 
   const undo = useCallback(() => {
     if (historyIndex <= 0) return;
-    
+
     const newIndex = historyIndex - 1;
     const state = history[newIndex];
     if (state?.imageData) {
@@ -155,7 +154,7 @@ export default function ImageGenerationPage() {
 
   const redo = useCallback(() => {
     if (historyIndex >= history.length - 1) return;
-    
+
     const newIndex = historyIndex + 1;
     const state = history[newIndex];
     if (state?.imageData) {
@@ -176,11 +175,11 @@ export default function ImageGenerationPage() {
   const getMousePos = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
-    
+
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
-    
+
     return {
       x: (e.clientX - rect.left) * scaleX,
       y: (e.clientY - rect.top) * scaleY
@@ -189,7 +188,7 @@ export default function ImageGenerationPage() {
 
   const startDrawing = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     if (tool === "select") return;
-    
+
     const pos = getMousePos(e);
     setIsDrawing(true);
     setLastPos(pos);
@@ -205,7 +204,7 @@ export default function ImageGenerationPage() {
 
   const draw = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!isDrawing || !lastPos) return;
-    
+
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
@@ -242,7 +241,7 @@ export default function ImageGenerationPage() {
     const ctx = canvas?.getContext("2d");
     if (canvas && ctx && lastPos) {
       const pos = getMousePos(e);
-      
+
       if (tool === "rectangle") {
         ctx.strokeStyle = color;
         ctx.lineWidth = brushSize;
@@ -252,7 +251,7 @@ export default function ImageGenerationPage() {
         const radiusY = Math.abs(pos.y - lastPos.y) / 2;
         const centerX = Math.min(lastPos.x, pos.x) + radiusX;
         const centerY = Math.min(lastPos.y, pos.y) + radiusY;
-        
+
         ctx.strokeStyle = color;
         ctx.lineWidth = brushSize;
         ctx.beginPath();
@@ -301,7 +300,7 @@ export default function ImageGenerationPage() {
       });
 
       const data = await response.json();
-      
+
       if (!response.ok) {
         throw new Error(data.error || "Failed to generate image");
       }
@@ -353,20 +352,20 @@ export default function ImageGenerationPage() {
       const maxDim = 1024;
       let width = canvas.width;
       let height = canvas.height;
-      
+
       if (width > maxDim || height > maxDim) {
         const scale = Math.min(maxDim / width, maxDim / height);
         width = Math.round(width * scale);
         height = Math.round(height * scale);
       }
-      
+
       tempCanvas.width = width;
       tempCanvas.height = height;
       const tempCtx = tempCanvas.getContext("2d");
       if (tempCtx) {
         tempCtx.drawImage(canvas, 0, 0, width, height);
       }
-      
+
       const imageData = tempCanvas.toDataURL("image/jpeg", 0.85);
       const base64 = imageData.split(",")[1];
 
@@ -381,7 +380,7 @@ export default function ImageGenerationPage() {
       });
 
       const data = await response.json();
-      
+
       if (!response.ok) {
         throw new Error(data.error || "Failed to edit image");
       }
@@ -458,27 +457,27 @@ export default function ImageGenerationPage() {
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-base font-semibold">Canvas</h3>
                     <div className="flex items-center gap-1">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={undo}
                         disabled={historyIndex <= 0}
                         data-testid="button-undo"
                       >
                         <Undo2 className="h-4 w-4" />
                       </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={redo}
                         disabled={historyIndex >= history.length - 1}
                         data-testid="button-redo"
                       >
                         <Redo2 className="h-4 w-4" />
                       </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={() => setZoom(z => Math.max(0.5, z - 0.25))}
                         data-testid="button-zoom-out"
                       >
@@ -487,25 +486,25 @@ export default function ImageGenerationPage() {
                       <span className="text-xs text-muted-foreground w-10 text-center">
                         {Math.round(zoom * 100)}%
                       </span>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={() => setZoom(z => Math.min(2, z + 0.25))}
                         data-testid="button-zoom-in"
                       >
                         <ZoomIn className="h-4 w-4" />
                       </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={clearCanvas}
                         data-testid="button-clear"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={downloadImage}
                         data-testid="button-download"
                       >
@@ -569,9 +568,9 @@ export default function ImageGenerationPage() {
                       >
                         <Circle className="h-4 w-4" />
                       </Button>
-                      
+
                       <div className="border-t border-border my-2" />
-                      
+
                       <div className="space-y-2">
                         <Label className="text-xs">Size</Label>
                         <Slider
@@ -584,9 +583,9 @@ export default function ImageGenerationPage() {
                           data-testid="slider-brush-size"
                         />
                       </div>
-                      
+
                       <div className="border-t border-border my-2" />
-                      
+
                       <div className="grid grid-cols-3 gap-1">
                         {COLORS.map((c) => (
                           <button
@@ -601,7 +600,7 @@ export default function ImageGenerationPage() {
                           />
                         ))}
                       </div>
-                      
+
                       <Input
                         type="color"
                         value={color}
@@ -610,8 +609,8 @@ export default function ImageGenerationPage() {
                         data-testid="input-color-picker"
                       />
                     </div>
-                    
-                    <div 
+
+                    <div
                       ref={containerRef}
                       className="flex-1 flex items-center justify-center bg-muted/50 rounded-lg overflow-auto p-4"
                     >
@@ -620,7 +619,7 @@ export default function ImageGenerationPage() {
                         width={canvasWidth}
                         height={canvasHeight}
                         className="bg-white shadow-lg cursor-crosshair"
-                        style={{ 
+                        style={{
                           transform: `scale(${zoom})`,
                           transformOrigin: "center center",
                           maxWidth: "100%",
@@ -635,7 +634,7 @@ export default function ImageGenerationPage() {
                     </div>
                   </div>
                 </div>
-                
+
                 <div className="border border-border rounded-lg bg-muted/20 p-6">
                   <div className="mb-4">
                     <h3 className="text-base font-semibold flex items-center gap-2 mb-1">
@@ -655,7 +654,7 @@ export default function ImageGenerationPage() {
                       rows={2}
                       data-testid="input-edit-prompt"
                     />
-                    <Button 
+                    <Button
                       onClick={editWithAI}
                       disabled={isEditing || !editPrompt.trim()}
                       data-testid="button-edit-ai"
@@ -669,7 +668,7 @@ export default function ImageGenerationPage() {
                   </div>
                 </div>
               </div>
-              
+
               <div className="space-y-4">
                 <div className="border border-border rounded-lg bg-muted/20 p-6 space-y-4">
                   <div>
@@ -692,7 +691,7 @@ export default function ImageGenerationPage() {
                       data-testid="input-prompt"
                     />
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label htmlFor="negative-prompt">Negative Prompt (Optional)</Label>
                     <Input
@@ -703,7 +702,7 @@ export default function ImageGenerationPage() {
                       data-testid="input-negative-prompt"
                     />
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label>Style</Label>
                     <Select value={style} onValueChange={(v) => setStyle(v as Style)}>
@@ -719,7 +718,7 @@ export default function ImageGenerationPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label>Aspect Ratio</Label>
                     <Select value={aspectRatio} onValueChange={(v) => setAspectRatio(v as AspectRatio)}>
@@ -735,8 +734,8 @@ export default function ImageGenerationPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  
-                  <Button 
+
+                  <Button
                     onClick={generateImage}
                     disabled={isGenerating || !prompt.trim()}
                     className="w-full"
@@ -755,7 +754,7 @@ export default function ImageGenerationPage() {
                     )}
                   </Button>
                 </div>
-                
+
                 <div className="border border-border rounded-lg bg-muted/20 p-6">
                   <h3 className="text-base font-semibold mb-4">Canvas Info</h3>
                   <div className="text-sm text-muted-foreground space-y-2">

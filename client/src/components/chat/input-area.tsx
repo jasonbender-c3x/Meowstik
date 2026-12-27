@@ -61,7 +61,7 @@ import { Button } from "@/components/ui/button";
  * - X: Remove attachment button
  * - Folder: Directory picker button
  */
-import { Mic, MicOff, Send, Paperclip, Monitor, X, Camera, PawPrint, Folder } from "lucide-react";
+import { Mic, MicOff, Send, Paperclip, Monitor, X, Camera, Folder } from "lucide-react";
 
 /**
  * Voice hook for speech-to-text functionality
@@ -99,7 +99,7 @@ import { openFilePicker, openDirectoryPicker, readFileAsDataURL, isFileSystemAcc
 /**
  * Compress an image using Canvas API
  * Resizes large images and converts to JPEG at specified quality
- * 
+ *
  * @param dataUrl - The original image data URL
  * @param maxWidth - Maximum width (default 2048px)
  * @param maxHeight - Maximum height (default 2048px)
@@ -116,41 +116,41 @@ async function compressImage(
     const img = new window.Image();
     img.onload = () => {
       let { width, height } = img;
-      
+
       // Calculate new dimensions maintaining aspect ratio
       if (width > maxWidth || height > maxHeight) {
         const ratio = Math.min(maxWidth / width, maxHeight / height);
         width = Math.round(width * ratio);
         height = Math.round(height * ratio);
       }
-      
+
       // Create canvas and draw resized image
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
-      
+
       const ctx = canvas.getContext("2d");
       if (!ctx) {
         reject(new Error("Could not get canvas context"));
         return;
       }
-      
+
       ctx.drawImage(img, 0, 0, width, height);
-      
+
       // Convert to JPEG
       const compressedDataUrl = canvas.toDataURL("image/jpeg", quality);
-      
+
       // Calculate approximate size from base64
       const base64Length = compressedDataUrl.split(",")[1]?.length || 0;
       const size = Math.round((base64Length * 3) / 4);
-      
+
       resolve({
         dataUrl: compressedDataUrl,
         size,
         mimeType: "image/jpeg"
       });
     };
-    
+
     img.onerror = () => reject(new Error("Failed to load image"));
     img.src = dataUrl;
   });
@@ -175,7 +175,7 @@ interface Attachment {
 
 /**
  * Props for the ChatInputArea component
- * 
+ *
  * @property {(message: string, attachments: Attachment[]) => void} onSend - Callback when user sends a message
  * @property {boolean} isLoading - Whether AI is processing (disables input)
  * @property {string[]} promptHistory - Array of previous user prompts for up-arrow navigation
@@ -194,24 +194,24 @@ interface InputAreaProps {
 
 /**
  * ChatInputArea Component - Message Input Interface
- * 
+ *
  * A sophisticated input component for the chat interface that provides:
- * 
+ *
  * Features:
  * - Auto-resizing textarea (grows up to 200px)
  * - Enter to send (Shift+Enter for newline)
  * - Placeholder action buttons (image, file, voice)
  * - Animated send button with loading state
  * - Disabled state during AI response
- * 
+ *
  * Auto-Resize Logic:
  * 1. Reset height to "auto" to get true scrollHeight
  * 2. Set height to scrollHeight (actual content height)
  * 3. CSS max-height prevents infinite growth
- * 
+ *
  * @param {InputAreaProps} props - Component properties
  * @returns {JSX.Element} The chat input area
- * 
+ *
  * @example
  * <ChatInputArea
  *   onSend={(message) => handleSendMessage(message)}
@@ -278,14 +278,14 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
   /**
    * Voice-to-text hook for speech recognition
    */
-  const { 
-    isListening, 
-    transcript, 
-    isSupported: isVoiceSupported, 
-    startListening, 
+  const {
+    isListening,
+    transcript,
+    isSupported: isVoiceSupported,
+    startListening,
     stopListening,
     resetTranscript,
-    error: voiceError 
+    error: voiceError
   } = useVoice({ continuous: true, interimResults: true });
   const {
     isSpeaking: isTtsSpeaking,
@@ -317,13 +317,13 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
 
   /**
    * Effect: Auto-resize textarea based on content
-   * 
+   *
    * How it works:
    * 1. Reset height to "auto" to allow shrinking
    * 2. Read scrollHeight (actual content height)
    * 3. Set height to scrollHeight
    * 4. CSS max-height (200px) prevents unlimited growth
-   * 
+   *
    * Triggers on every input change for responsive resizing.
    */
   useEffect(() => {
@@ -368,7 +368,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
         stopVoiceInput(false);
       }
       const finalAttachments = [...attachments];
-      
+
       // If auto-screenshot mode is on, capture screenshot
       if (autoScreenshotMode) {
         let stream: MediaStream | null = null;
@@ -413,7 +413,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
           stream?.getTracks().forEach(track => track.stop());
         }
       }
-      
+
       onSend(message, finalAttachments);
       setInput("");
       setAttachments([]);
@@ -465,30 +465,30 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
     if (isListening) {
       stopVoiceInput();
     }
-    
+
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: { displaySurface: "monitor" } as MediaTrackConstraints
       });
-      
+
       const video = document.createElement("video");
       video.srcObject = stream;
       await video.play();
-      
+
       const canvas = document.createElement("canvas");
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
-      
+
       const ctx = canvas.getContext("2d");
       if (ctx) {
         ctx.drawImage(video, 0, 0);
         const rawDataUrl = canvas.toDataURL("image/png");
         stream.getTracks().forEach(track => track.stop());
-        
+
         let finalDataUrl = rawDataUrl;
         let finalSize = 0;
         let finalMimeType = "image/png";
-        
+
         try {
           const compressed = await compressImage(rawDataUrl);
           finalDataUrl = compressed.dataUrl;
@@ -500,7 +500,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
           const blob = await response.blob();
           finalSize = blob.size;
         }
-        
+
         const filename = `screenshot-${Date.now()}.jpg`;
         const screenshotAttachment: Attachment = {
           id: `screenshot-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -511,7 +511,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
           dataUrl: finalDataUrl,
           preview: finalDataUrl
         };
-        
+
         const allAttachments = [...attachments, screenshotAttachment];
         onSend(input, allAttachments);
         setInput("");
@@ -552,13 +552,13 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
         reader.onload = (event) => resolve(event.target?.result as string);
         reader.readAsDataURL(file);
       });
-      
+
       const isImage = file.type.startsWith("image/");
-      
+
       let finalDataUrl = dataUrl;
       let finalSize = file.size;
       let finalMimeType = file.type;
-      
+
       // Compress images to reduce size
       if (isImage) {
         try {
@@ -570,7 +570,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
           console.error("Image compression failed, using original:", error);
         }
       }
-      
+
       const attachment: Attachment = {
         id: `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         filename: file.name,
@@ -580,7 +580,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
         dataUrl: finalDataUrl,
         preview: isImage ? finalDataUrl : undefined
       };
-      
+
       setAttachments(prev => [...prev, attachment]);
     }
 
@@ -614,11 +614,11 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
       for (const file of files) {
         const dataUrl = await readFileAsDataURL(file);
         const isImage = file.type.startsWith("image/");
-        
+
         let finalDataUrl = dataUrl;
         let finalSize = file.size;
         let finalMimeType = file.type;
-        
+
         // Compress images to reduce size
         if (isImage) {
           try {
@@ -630,7 +630,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
             console.error("Image compression failed, using original:", error);
           }
         }
-        
+
         const attachment: Attachment = {
           id: `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
           filename: file.name,
@@ -640,7 +640,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
           dataUrl: finalDataUrl,
           preview: isImage ? finalDataUrl : undefined
         };
-        
+
         setAttachments(prev => [...prev, attachment]);
       }
 
@@ -676,11 +676,11 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
         const { file, path } = entry;
         const dataUrl = await readFileAsDataURL(file);
         const isImage = file.type.startsWith("image/");
-        
+
         let finalDataUrl = dataUrl;
         let finalSize = file.size;
         let finalMimeType = file.type;
-        
+
         // Compress images to reduce size
         if (isImage) {
           try {
@@ -692,7 +692,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
             console.error("Image compression failed, using original:", error);
           }
         }
-        
+
         const attachment: Attachment = {
           id: `file-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
           filename: path, // Use full path to preserve directory structure
@@ -702,7 +702,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
           dataUrl: finalDataUrl,
           preview: isImage ? finalDataUrl : undefined
         };
-        
+
         setAttachments(prev => [...prev, attachment]);
         fileCount++;
       }
@@ -723,7 +723,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
 
   /**
    * Handle keyboard events in textarea
-   * 
+   *
    * Implements:
    * - Enter: Send message (default)
    * - Shift+Enter: Insert newline (browser default)
@@ -731,7 +731,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    * - ArrowDown: Navigate to next prompt in history
    * - Tab: Activate ghost text (make it editable)
    * - Escape: Clear ghost text
-   * 
+   *
    * @param {React.KeyboardEvent} e - Keyboard event
    */
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -811,15 +811,15 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
       }
       // Clear any stale transcript from previous session
       resetTranscript();
-      
+
       // Save cursor position before starting
       const cursorPos = textareaRef.current?.selectionStart ?? input.length;
       cursorPositionRef.current = cursorPos;
       voiceInsertionStartRef.current = cursorPos;
-      
+
       // Reset transcript tracker for fresh session
       lastTranscriptLengthRef.current = 0;
-      
+
       // Always start fresh (don't use append mode to avoid stale data)
       startListening(false);
     }
@@ -830,79 +830,10 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    * Uses the Screen Capture API to capture the user's screen
    * Compresses the screenshot before adding
    */
-  const handleScreenCapture = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { displaySurface: "monitor" } as MediaTrackConstraints
-      });
-      
-      const video = document.createElement("video");
-      video.srcObject = stream;
-      await video.play();
-      
-      const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.drawImage(video, 0, 0);
-        
-        const rawDataUrl = canvas.toDataURL("image/png");
-        
-        stream.getTracks().forEach(track => track.stop());
-        
-        // Compress the screenshot
-        let finalDataUrl = rawDataUrl;
-        let finalSize = 0;
-        let finalMimeType = "image/png";
-        
-        try {
-          const compressed = await compressImage(rawDataUrl);
-          finalDataUrl = compressed.dataUrl;
-          finalSize = compressed.size;
-          finalMimeType = compressed.mimeType;
-        } catch (error) {
-          console.error("Screenshot compression failed, using original:", error);
-          const response = await fetch(rawDataUrl);
-          const blob = await response.blob();
-          finalSize = blob.size;
-        }
-        
-        const filename = `screenshot-${Date.now()}.jpg`;
-        const attachment: Attachment = {
-          id: `screenshot-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          filename,
-          type: "screenshot",
-          mimeType: finalMimeType,
-          size: finalSize,
-          dataUrl: finalDataUrl,
-          preview: finalDataUrl
-        };
-        
-        setAttachments(prev => [...prev, attachment]);
-        
-        toast({
-          title: "Screenshot Attached",
-          description: "Your screenshot has been added to the message"
-        });
-      }
-    } catch (error: any) {
-      if (error.name !== "AbortError") {
-        toast({
-          title: "Capture Failed",
-          description: "Unable to capture screen. Please try again.",
-          variant: "destructive"
-        });
-      }
-    }
-  };
 
   // ===========================================================================
   // RENDER
   // ===========================================================================
-
-  const hasContent = input.trim() || attachments.length > 0;
 
   return (
     <div className="w-full max-w-4xl mx-auto px-2 pb-4">
@@ -1015,10 +946,10 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
               >
                 <Paperclip className="h-5 w-5" />
               </Button>
-              
-              <Button 
-                variant="ghost" 
-                size="icon" 
+
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={handleDirectoryPicker}
                 className="h-10 w-10 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
                 data-testid="button-folder-attach"
@@ -1034,8 +965,8 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
                 disabled={false}
                 className={cn(
                   "h-10 w-10 rounded-full transition-all duration-300",
-                  isListening 
-                    ? "text-red-500 bg-red-500/10 hover:bg-red-500/20 animate-pulse" 
+                  isListening
+                    ? "text-red-500 bg-red-500/10 hover:bg-red-500/20 animate-pulse"
                     : "text-muted-foreground hover:text-primary hover:bg-primary/10",
                   isTtsSpeaking && "text-amber-500"
                 )}
@@ -1051,8 +982,8 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
                 onClick={() => setAutoScreenshotMode(!autoScreenshotMode)}
                 className={cn(
                   "h-10 w-10 rounded-full transition-all duration-300",
-                  autoScreenshotMode 
-                    ? "text-amber-500 bg-amber-500/10 hover:bg-amber-500/20 ring-1 ring-amber-500/20" 
+                  autoScreenshotMode
+                    ? "text-amber-500 bg-amber-500/10 hover:bg-amber-500/20 ring-1 ring-amber-500/20"
                     : "text-muted-foreground hover:text-primary hover:bg-primary/10"
                 )}
                 title={autoScreenshotMode ? "Auto-screenshot: ON (send is blocked if capture fails)" : "Auto-screenshot: OFF"}
@@ -1062,7 +993,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
             </div>
 
             <div className="flex items-center gap-2">
-              <Button 
+              <Button
                 onClick={handleScreenshotSend}
                 disabled={isLoading}
                 variant="ghost"

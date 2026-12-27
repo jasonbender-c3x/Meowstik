@@ -32,6 +32,7 @@ export default function SpeechSettingsPage() {
   const audioRef = useRef<HTMLAudioElement>(null);
 
   const voices = GOOGLE_VOICES;
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   const voiceLabel = useMemo(() => voices.find(([id]) => id === voice)?.[1], [voice]);
 
   const generate = async (sampleText = text) => {
@@ -111,7 +112,7 @@ export default function SpeechSettingsPage() {
 
           <div className="rounded-2xl border bg-card/80 p-6 shadow-sm">
             <div className="mb-4 flex items-center gap-2"><Volume2 className="h-5 w-5 text-primary" /><h2 className="font-semibold">Preview player</h2></div>
-            {audioUrl ? <><audio ref={audioRef} src={audioUrl} controls className="w-full" /><div className="mt-4 flex gap-2"><Button variant="outline" className="flex-1" onClick={() => audioRef.current?.play()}><Play className="mr-2 h-4 w-4" />Play</Button><a className="flex-1" href={audioUrl} download={`speech-${voice}-${Date.now()}.mp3`}><Button variant="outline" className="w-full"><Download className="mr-2 h-4 w-4" />Download</Button></a></div></> : <div className="flex min-h-32 flex-col items-center justify-center rounded-lg border border-dashed text-center text-sm text-muted-foreground"><Square className="mb-2 h-5 w-5" />Your generated sample will appear here.</div>}
+            {audioUrl ? <><audio ref={audioRef} src={audioUrl} controls className="w-full"><track kind="captions" /></audio><div className="mt-4 flex gap-2"><Button variant="outline" className="flex-1" onClick={() => audioRef.current?.play()}><Play className="mr-2 h-4 w-4" />Play</Button><a className="flex-1" href={audioUrl} download={`speech-${voice}-${Date.now()}.mp3`}><Button variant="outline" className="w-full"><Download className="mr-2 h-4 w-4" />Download</Button></a></div></> : <div className="flex min-h-32 flex-col items-center justify-center rounded-lg border border-dashed text-center text-sm text-muted-foreground"><Square className="mb-2 h-5 w-5" />Your generated sample will appear here.</div>}
           </div>
         </aside>
       </main>

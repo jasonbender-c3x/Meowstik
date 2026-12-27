@@ -1,12 +1,12 @@
 
 /**
  * WORKSPACE - Integrated Chat, Editor, and Preview Layout
- * 
+ *
  * A unified workspace combining:
  * - Chat panel (left, adjustable from 1/3 screen)
  * - Monaco code editor (center)
  * - Live preview pane (right)
- * 
+ *
  * All panels are resizable using react-resizable-panels.
  */
 
@@ -16,12 +16,12 @@ import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/componen
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { 
-  Send, 
-  Moon, 
-  Sun, 
-  Plus, 
-  X, 
+import {
+  Send,
+  Moon,
+  Sun,
+  Plus,
+  X,
   Code2,
   MessageSquare,
   Eye,
@@ -86,21 +86,21 @@ export default function WorkspacePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [chatExpanded, setChatExpanded] = useState(true);
   const [previewExpanded, setPreviewExpanded] = useState(true);
-  
+
   const [files, setFiles] = useState<EditorFile[]>([
     { id: "1", filename: "index.html", code: defaultHtmlCode, language: "html", isSaved: true }
   ]);
   const [activeFileId, setActiveFileId] = useState("1");
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
-  
+
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  
+
   useEffect(() => {
     const createOrGetChat = async () => {
       try {
-        const response = await fetch("/api/chats", { 
+        const response = await fetch("/api/chats", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
@@ -134,11 +134,12 @@ export default function WorkspacePage() {
 
   useEffect(() => {
     updatePreview();
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [files]);
 
   const updatePreview = useCallback(() => {
     if (!iframeRef.current) return;
-    
+
     const htmlFile = files.find(f => f.language === 'html');
     if (htmlFile) {
       const doc = iframeRef.current.contentDocument;
@@ -152,7 +153,7 @@ export default function WorkspacePage() {
 
   const handleEditorChange = (value: string | undefined) => {
     if (!value || !activeFile) return;
-    setFiles(prev => prev.map(f => 
+    setFiles(prev => prev.map(f =>
       f.id === activeFileId ? { ...f, code: value, isSaved: false } : f
     ));
   };
@@ -201,7 +202,7 @@ export default function WorkspacePage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           content: inputMessage.trim(),
           context: `User is working in the code editor. Current file: ${activeFile?.filename || 'none'}. Code:\n${activeFile?.code?.slice(0, 1000) || 'empty'}`
         }),
@@ -227,7 +228,7 @@ export default function WorkspacePage() {
       let fullContent = "";
       let buffer = "";
 
-      while (true) {
+      while (reader) {
         const { done, value } = await reader.read();
         if (done) {
           console.log("✅ [SSE] Stream complete");
@@ -243,7 +244,7 @@ export default function WorkspacePage() {
         for (const line of lines) {
           const trimmedLine = line.trim();
           if (!trimmedLine) continue;
-          
+
           if (trimmedLine.startsWith("data: ")) {
             const data = trimmedLine.slice(6);
             if (data === "[DONE]") continue;
@@ -252,7 +253,7 @@ export default function WorkspacePage() {
               if (parsed.text) {
                 fullContent += parsed.text;
                 // Update the state with the incremental content
-                setMessages(prev => prev.map(m => 
+                setMessages(prev => prev.map(m =>
                   m.id === aiMessage.id ? { ...m, content: fullContent } : m
                 ));
               }
@@ -290,7 +291,7 @@ export default function WorkspacePage() {
               </div>
             </div>
           </div>
-          
+
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
@@ -336,9 +337,9 @@ export default function WorkspacePage() {
         <AnimatePresence>
           {chatExpanded && (
             <>
-              <ResizablePanel 
-                defaultSize={33} 
-                minSize={20} 
+              <ResizablePanel
+                defaultSize={33}
+                minSize={20}
                 maxSize={50}
                 className="flex flex-col"
               >
@@ -352,7 +353,7 @@ export default function WorkspacePage() {
                       Ask about your code
                     </p>
                   </div>
-                  
+
                   <ScrollArea className="flex-1 p-3">
                     <div className="space-y-3">
                       {chatError ? (
@@ -364,7 +365,7 @@ export default function WorkspacePage() {
                             className="mt-2"
                             onClick={() => {
                               setChatError(null);
-                              fetch("/api/chats", { 
+                              fetch("/api/chats", {
                                 method: "POST",
                                 headers: { "Content-Type": "application/json" },
                                 credentials: "include",
@@ -395,8 +396,8 @@ export default function WorkspacePage() {
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                             className={`p-3 rounded-lg text-sm ${
-                              msg.role === "user" 
-                                ? "bg-primary/10 ml-4" 
+                              msg.role === "user"
+                                ? "bg-primary/10 ml-4"
                                 : "bg-muted mr-4"
                             }`}
                           >
@@ -432,8 +433,8 @@ export default function WorkspacePage() {
                           }
                         }}
                       />
-                      <Button 
-                        size="icon" 
+                      <Button
+                        size="icon"
                         onClick={handleSendMessage}
                         disabled={isLoading || !currentChatId || !!chatError}
                         data-testid="button-send-chat"
@@ -469,7 +470,7 @@ export default function WorkspacePage() {
             </div>
             <div className="flex items-center gap-1 px-2 py-1.5 border-b bg-muted/50 overflow-x-auto flex-shrink-0">
               {files.map((file) => (
-                <div
+                <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
                   key={file.id}
                   className={`flex items-center gap-1 px-3 py-1.5 rounded-t text-sm cursor-pointer transition-colors ${
                     activeFileId === file.id
@@ -528,9 +529,9 @@ export default function WorkspacePage() {
           {previewExpanded && (
             <>
               <ResizableHandle withHandle />
-              <ResizablePanel 
-                defaultSize={33} 
-                minSize={20} 
+              <ResizablePanel
+                defaultSize={33}
+                minSize={20}
                 maxSize={50}
                 className="flex flex-col"
               >
@@ -544,7 +545,7 @@ export default function WorkspacePage() {
                       Live HTML preview
                     </p>
                   </div>
-                  
+
                   <div className="flex-1 bg-white">
                     <iframe
                       ref={iframeRef}

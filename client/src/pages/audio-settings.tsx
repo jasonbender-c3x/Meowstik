@@ -1,12 +1,12 @@
 
 import { useEffect, useState } from "react";
-import { useTTS, VerbosityMode } from "@/contexts/tts-context";
+import { useTTS } from "@/contexts/tts-context";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Play, Square, Volume2, Mic, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -33,13 +33,13 @@ const SSML_EXAMPLES = {
 };
 
 export default function AudioSettings() {
-  const { 
-    isMuted, toggleMuted, 
+  const {
+    isMuted, toggleMuted,
     verbosityMode, setVerbosityMode,
     speak, stopSpeaking, isSpeaking,
-    unlockAudio, isAudioUnlocked 
+    unlockAudio, isAudioUnlocked
   } = useTTS();
-  
+
   const [testText, setTestText] = useState(SSML_EXAMPLES.basic);
   const [selectedVoice, setSelectedVoice] = useState("Kore");
   const { toast } = useToast();
@@ -58,7 +58,7 @@ export default function AudioSettings() {
       toast({ title: "Audio Muted", description: "Unmute global audio to test speech.", variant: "destructive" });
       return;
     }
-    // Note: To support specific voice selection for testing, 
+    // Note: To support specific voice selection for testing,
     // we would need to update the speak() context method to accept a voice parameter.
     // For now, this uses the default browser TTS.
     speak(testText);
@@ -104,7 +104,7 @@ export default function AudioSettings() {
                 </div>
                 <Switch checked={!isMuted} onCheckedChange={toggleMuted} />
               </div>
-              
+
               <div className="space-y-4 pt-4 border-t">
                 <div className="flex justify-between">
                   <Label>Verbosity Level: <span className="font-bold uppercase text-primary ml-1">{verbosityMode}</span></Label>
@@ -116,14 +116,14 @@ export default function AudioSettings() {
                     const SLIDER_MAX = 100;
                     const NUM_MODES = 4;
                     const STEP = SLIDER_MAX / (NUM_MODES - 1); // 33.33
-                    
+
                     const modeIndex = ["mute", "low", "normal", "experimental"].indexOf(verbosityMode);
                     const sliderValue = modeIndex >= 0 ? modeIndex * STEP : 2 * STEP; // Default to "normal"
-                    
+
                     return (
-                      <Slider 
+                      <Slider
                         value={[sliderValue]}
-                        max={SLIDER_MAX} 
+                        max={SLIDER_MAX}
                         step={STEP}
                         onValueChange={(vals) => {
                           const v = vals[0];
@@ -154,8 +154,8 @@ export default function AudioSettings() {
                 <p className="text-sm text-muted-foreground mb-4">Choose the persona for your AI.</p>
                 <div className="grid grid-cols-1 gap-3">
                   {VOICES.map(voice => (
-                    <div 
-                      key={voice.id} 
+                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
+                      key={voice.id}
                       onClick={() => setSelectedVoice(voice.id)}
                       className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-all ${selectedVoice === voice.id ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted'}`}
                     >
@@ -188,14 +188,14 @@ export default function AudioSettings() {
                       <TabsTrigger value="whisper">Soft</TabsTrigger>
                     </TabsList>
                   </Tabs>
-                  
-                  <Textarea 
+
+                  <Textarea
                     value={testText}
                     onChange={(e) => setTestText(e.target.value)}
                     className="font-mono text-sm min-h-[150px] resize-none flex-1"
                     placeholder="Type text or SSML here..."
                   />
-                  
+
                   <div className="flex justify-between items-center bg-muted/50 p-3 rounded-md">
                     <div className="text-xs text-muted-foreground">
                       Current Voice: <span className="font-mono font-bold text-foreground">{selectedVoice}</span>
