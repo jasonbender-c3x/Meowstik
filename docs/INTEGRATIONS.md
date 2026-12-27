@@ -17,7 +17,7 @@ GOOGLE_REDIRECT_URI=http://localhost:5000/api/auth/google/callback
 1. Go to [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
 2. Create an OAuth 2.0 Client ID (Web Application)
 3. Add your redirect URI to the authorized list
-4. Enable APIs: Gmail, Calendar, Drive, Docs, Sheets, Tasks, People, Cloud Text-to-Speech
+4. Enable APIs: Gmail, Calendar, Drive, Docs, Sheets, Tasks, People, Cloud Search, Cloud Text-to-Speech
 
 **OAuth scopes requested:**
 - `email`, `profile` — basic identity
@@ -28,6 +28,7 @@ GOOGLE_REDIRECT_URI=http://localhost:5000/api/auth/google/callback
 - `spreadsheets` — Sheets read/write
 - `tasks` — Tasks access
 - `contacts` — Contacts read/write
+- `cloud_search.query` — query the user's Google Workspace search corpus
 - `cloud-platform` — for TTS fallback
 
 Tokens stored in the `google_oauth_tokens` table, refreshed automatically.
