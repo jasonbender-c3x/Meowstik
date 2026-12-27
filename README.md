@@ -5,6 +5,14 @@ assistant. The server owns chat, tools, authentication, persistence, browser
 automation, integrations, and local project controls; the React client is the
 authenticated UI.
 
+## Start here
+
+- [Documentation index](docs/README.md)
+- [Contribution guidance](CONTRIBUTING.md)
+- [Agent instructions](AGENTS.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Roadmap policy](docs/ROADMAP.md)
+
 ## Current architecture
 
 ```text
@@ -34,9 +42,7 @@ pnpm run dev
 ```
 
 The server defaults to `http://localhost:5000`. Configure secrets in `.env`
-or through the managed environment UI; never commit credentials. Google OAuth
-uses `/api/auth/google` and the callback configured by `GOOGLE_REDIRECT_URI`.
-`HOME_DEV_MODE=true` is available for local owner development.
+or through the managed environment UI; never commit credentials.
 
 Focused validation:
 
@@ -51,37 +57,15 @@ git diff --check
 ## Main capabilities
 
 - Streaming Gemini chat over SSE with multimodal attachments and tool calls.
-- Prompt Composer: modular directives, personality, tool guidance, current
+- Prompt Composer with modular directives, personality, tool guidance, current
   time, attachments, and bounded relevant recall.
-- Just-in-time tool declarations: stable core tools are always available;
-  domain declarations are selected from the request category.
+- Just-in-time tool declarations selected from the request category.
 - Native Playwright Live Mode with streamed browser frames and explicit
   user/AI handoff.
 - Chrome/Chromium extension for active-tab DOM actions, capture, analysis,
   side-panel chat, and voice control.
-- Google OAuth and Google Workspace operations (Gmail, Drive, Calendar, Docs,
-  Sheets, Tasks, and Contacts).
-- GitHub, Twilio SMS/voice, TTS, image/music generation, search, SSH, hardware,
-  and NotebookLM/MCP adapters.
-- Local project control pages for runtime, environment, logs, Git, publishing,
-  deployments, networking, snapshots, read-to-me, and prompt inspection.
+- Google Workspace, GitHub, Twilio, TTS, image/music generation, search, SSH,
+  hardware, and NotebookLM/MCP integrations.
 
-## Documentation
-
-Start at [docs/README.md](docs/README.md). The documentation map and
-contributor workflow are in [docs/local-development.md](docs/local-development.md).
-
-| Topic | Document |
-|---|---|
-| System design and request flow | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Current feature inventory | [docs/FEATURES.md](docs/FEATURES.md) |
-| Credentials and external services | [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) |
-| Local development and validation | [docs/local-development.md](docs/local-development.md) |
-| Verified migration history | [docs/CHANGELOG.md](docs/CHANGELOG.md) |
-| Gemini tools | [docs/TOOLS.md](docs/TOOLS.md) |
-| Browser automation setup | [docs/AGENTS.md](docs/AGENTS.md) |
-| AI contribution rules | [AGENTS.md](AGENTS.md) |
-
-Historical and exploratory material remains under `docs/historical/`,
-`docs/archive/`, `docs/core/`, and `docs/galatea/`; it is not an instruction to
-use deleted runtime paths.
+Historical and exploratory material remains under `docs/archive/` and
+`docs/historical/`; it is not an instruction to use deleted runtime paths.
