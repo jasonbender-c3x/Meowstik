@@ -117,4 +117,12 @@ describe("splitTextForTTS", () => {
   it("returns the whole text as one chunk when it fits", () => {
     expect(splitTextForTTS("Hello world")).toEqual(["Hello world"]);
   });
+
+  it("prefers sentence-sized chunks for short responses", () => {
+    expect(splitTextForTTS("First sentence. Second sentence! Third sentence?")).toEqual([
+      "First sentence.",
+      "Second sentence!",
+      "Third sentence?",
+    ]);
+  });
 });

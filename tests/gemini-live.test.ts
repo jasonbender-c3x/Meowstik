@@ -3,6 +3,9 @@ import { Modality } from "@google/genai";
 
 import {
   buildLiveSessionRequestConfig,
+  getLiveModelName,
+  LIVE_AUDIO_MODEL,
+  LIVE_GEMINI3_MODEL,
   getLiveCloseErrorMessage,
   isRetryableLiveClose,
   buildFunctionResponseMessage,
@@ -13,6 +16,17 @@ describe("buildLiveSessionRequestConfig", () => {
     const config = buildLiveSessionRequestConfig({
       voiceName: "Kore",
       systemInstruction: "You are helpful.",
+    });
+
+    describe("live model selection", () => {
+      it("uses the supported native-audio model by default", () => {
+        expect(getLiveModelName()).toBe(LIVE_AUDIO_MODEL);
+        expect(LIVE_AUDIO_MODEL).toBe("gemini-live-2.5-flash-native-audio");
+      });
+
+      it("keeps Gemini 3 opt-in", () => {
+        expect(getLiveModelName({ useGemini3: true })).toBe(LIVE_GEMINI3_MODEL);
+      });
     });
 
     expect(config.responseModalities).toEqual([Modality.AUDIO]);

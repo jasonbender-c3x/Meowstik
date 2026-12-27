@@ -3,7 +3,7 @@ import { Router } from "express";
 import * as fs from "fs";
 import * as path from "path";
 import { z } from "zod";
-import { getTrafficLog } from "../websocket-terminal";
+import { broadcastTerminalSpeech, getTrafficLog } from "../websocket-terminal";
 import { broadcastToTerminals, executeLocalCommand } from "../services/ssh-service";
 
 const router = Router();
@@ -74,6 +74,10 @@ router.post("/execute", async (req, res) => {
     }
     if (result.stderr) {
       appendToOutputFile(`[STDERR] ${result.stderr}`);
+    }
+
+    if (/^(?:env\s+)?gh(?:\s|$)/.test(trimmedCommand)) {
+      broadcastTerminalSpeech(result.stdout || result.stderr || `GitHub CLI exited with code ${result.exitCode}.`);
     }
 
     console.log(`[Terminal] Exit code: ${result.exitCode}`);

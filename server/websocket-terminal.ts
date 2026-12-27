@@ -50,7 +50,7 @@ export function getTrafficLog(limit = 100): TrafficLogEntry[] {
 }
 
 interface TerminalMessage {
-  type: 'output' | 'command' | 'status' | 'input' | 'resize' | 'pty_data' | 'start_shell' | 'stop_shell' | 'traffic';
+  type: 'output' | 'command' | 'status' | 'input' | 'resize' | 'pty_data' | 'start_shell' | 'stop_shell' | 'traffic' | 'copilot_speech' | 'terminal_speech';
   data: {
     type?: 'stdout' | 'stderr' | 'system' | 'command' | 'pty';
     content: string;
@@ -242,7 +242,10 @@ function handleConnection(ws: WebSocket, url: string): void {
           }
         } else {
           try {
-            await executeLocalCommand(command);
+            const result = await executeLocalCommand(command);
+            if (/^(?:env\s+)?gh(?:\s|$)/.test(command.trim())) {
+              broadcastTerminalSpeech(result.stdout || result.stderr || `GitHub CLI exited with code ${result.exitCode}.`);
+            }
           } catch (error: any) {
             sendToClient(ws, {
               type: 'output',
@@ -415,6 +418,41 @@ function broadcast(message: TerminalMessage): void {
       ws.send(messageStr);
     }
   }
+}
+
+export function broadcastCopilotSpeech(content: string): void {
+  broadcast({
+    type: 'copilot_speech',
+    data: {
+      type: 'system',
+      content,
+      source: 'copilot-sdk',
+      timestamp: new Date().toISOString(),
+    },
+  });
+}
+
+export function broadcastTerminalSpeech(content: string): void {
+  const normalized = content
+    .replace(/\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g, "")
+    .replace(/\r/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, 12_000);
+
+  if (!normalized) {
+    return;
+  }
+
+  broadcast({
+    type: 'terminal_speech',
+    data: {
+      type: 'system',
+      content: normalized,
+      source: 'terminal',
+      timestamp: new Date().toISOString(),
+    },
+  });
 }
 
 

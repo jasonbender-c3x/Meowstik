@@ -31,7 +31,21 @@ LOG_DIR="${MEOW_LOG_DIR:-$HOME/logs}"
 PORT="${PORT:-5000}"
 FRONTEND_PORT="${FRONTEND_PORT:-5173}"
 
-sudo mkdir -p "$LOG_DIR"
+if ! mkdir -p "$LOG_DIR" 2>/dev/null; then
+    if ! command -v sudo >/dev/null 2>&1; then
+        echo "❌ MEOW: Cannot create log directory $LOG_DIR and sudo is unavailable." >&2
+        exit 1
+    fi
+    sudo mkdir -p "$LOG_DIR"
+fi
+
+# A previous sudo run may have left the directory or log file owned by root.
+if [ ! -w "$LOG_DIR" ]; then
+    sudo chown "$(id -u):$(id -g)" "$LOG_DIR"
+fi
+if [ -e "$LOG_DIR/server.log" ] && [ ! -w "$LOG_DIR/server.log" ]; then
+    sudo chown "$(id -u):$(id -g)" "$LOG_DIR/server.log"
+fi
 touch "$LOG_DIR/server.log"
 
 echo "🐱 MEOW: Waking up Meowstik..."

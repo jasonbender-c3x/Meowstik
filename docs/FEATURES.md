@@ -15,6 +15,10 @@ The core loop: user sends a message → Gemini generates a response with optiona
 - Message attachments (images, files)
 - Tool call visibility (UI shows each tool executing with timing)
 - Structured response parsing
+- Turn-limit awareness: the configured conversation context size is sent with each request,
+  shown in the chat header, and the model receives remaining agentic-loop/tool budgets.
+  Near-limit responses prompt the model to stop safely and summarize rather than being
+  silently truncated.
 
 ---
 
@@ -28,6 +32,17 @@ High-quality voice output using Google's 2025 Chirp3-HD neural voices. See [TTS.
 - Expressive style tags: `[style: cheerful]`, `[style: sad]`, `[style: tense]`, etc.
 - Plain text input — no SSML required
 - `say` tool: AI can trigger voice output mid-conversation
+- Chat speech honors the Settings page Text-to-Speech toggle, API/browser mode, and selected API voice
+- Server-generated fallback speech is split into sentence-sized audio requests instead of one response-sized file
+- Browser chat clients advertise streamed TTS handling so the server fallback is not duplicated for ordinary text responses
+
+### GitHub CLI output speech
+
+Completed local `gh ...` command results can be read from the terminal command
+path instead of captured from screen pixels. Meowstik strips terminal control
+sequences, splits the result into speech-sized chunks, and sends it through the
+existing Chirp/API TTS path, with browser speech as the configured fallback.
+Interactive PTY key echo is intentionally excluded from speech.
 
 ---
 
@@ -294,6 +309,7 @@ Real-time voice conversation using Gemini's Live API:
 - Microphone input with silence detection
 - Streaming bidirectional audio
 - Low-latency responses
+- Uses Vertex AI's `gemini-live-2.5-flash-native-audio` model by default; Gemini 3 is opt-in for video-capable sessions
 - Replacing a session ID closes its existing headed browser before launching a new one
 - Available at `/live` route
 
