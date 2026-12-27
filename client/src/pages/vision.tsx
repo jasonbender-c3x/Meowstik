@@ -168,7 +168,7 @@ export default function VisionPage() {
               Vision
             </h1>
             <p className="text-sm text-muted-foreground">
-              Meowstik's long-term vision and roadmap
+              Meowstik&apos;s long-term vision and roadmap
             </p>
           </div>
         </div>
@@ -183,7 +183,7 @@ export default function VisionPage() {
                 {visionContent}
               </ReactMarkdown>
             </article>
-            
+
             <div className="border border-border rounded-lg bg-muted/20 p-6">
               <h3 className="text-lg font-semibold mb-6">Project Statistics</h3>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -209,7 +209,7 @@ export default function VisionPage() {
                 </div>
               </div>
             </div>
-            
+
             <div className="mt-8 text-center text-sm text-muted-foreground">
               <p>Last Updated: December 2025</p>
               <p>Ideas extracted from conversation history and vision documents</p>

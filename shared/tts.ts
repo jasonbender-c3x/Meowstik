@@ -87,32 +87,37 @@ export function sanitizeTextForTTS(text: string, verbosityMode: VerbosityMode = 
 }
 
 /**
- * Splits already-sanitized text into UTF-8-bounded chunks for TTS requests.
- * Chunk boundaries are word-safe; a single over-long word is split by
- * character. Every chunk carries the same ParsedSpeech.style — chunking
- * never re-parses the style.
+ * Splits already-sanitized text into sentence-sized, UTF-8-bounded chunks for
+ * TTS requests. Sentence boundaries are preferred so normal responses do not
+ * become one giant audio file; unusually long sentences are still split at
+ * word boundaries and, when necessary, by character.
  */
 export function splitTextForTTS(text: string, maxBytes = 4500): string[] {
   const encoder = new TextEncoder();
   const chunks: string[] = [];
-  let chunk = "";
-  for (const word of text.split(/\s+/)) {
-    if (!word) continue;
-    const candidate = chunk ? `${chunk} ${word}` : word;
-    if (encoder.encode(candidate).length <= maxBytes) {
-      chunk = candidate;
-      continue;
+  const sentences = text.match(/.*?(?:[.!?]+(?=\s|$)|$)/g)?.filter(Boolean) || [];
+
+  for (const sentence of sentences) {
+    let chunk = "";
+    for (const word of sentence.trim().split(/\s+/)) {
+      if (!word) continue;
+      const candidate = chunk ? `${chunk} ${word}` : word;
+      if (encoder.encode(candidate).length <= maxBytes) {
+        chunk = candidate;
+        continue;
+      }
+      if (chunk) chunks.push(chunk);
+      chunk = "";
+      for (const char of word) {
+        if (encoder.encode(chunk + char).length > maxBytes) {
+          if (chunk) chunks.push(chunk);
+          chunk = "";
+        }
+        chunk += char;
+      }
     }
     if (chunk) chunks.push(chunk);
-    chunk = "";
-    for (const char of word) {
-      if (encoder.encode(chunk + char).length > maxBytes) {
-        if (chunk) chunks.push(chunk);
-        chunk = "";
-      }
-      chunk += char;
-    }
   }
-  if (chunk) chunks.push(chunk);
+
   return chunks;
 }

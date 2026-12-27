@@ -29,6 +29,8 @@ import {
   X,
 } from "lucide-react";
 import { ScreenRecorder } from "@/components/ide/screen-recorder";
+import { useTTS } from "@/contexts/tts-context";
+import { splitTextForTTS } from "@shared/tts";
 
 interface EditorFile {
   id: string;
@@ -119,6 +121,7 @@ export function SideWorkbench({
   onCollapse,
   onSendToChat,
 }: SideWorkbenchProps) {
+  const { enqueueSpeech } = useTTS();
   const [files, setFiles] = useState<EditorFile[]>(() => [createNewFile()]);
   const [activeFileId, setActiveFileId] = useState("");
   const [theme, setTheme] = useState<"vs-dark" | "light">("vs-dark");
@@ -484,6 +487,16 @@ export function SideWorkbench({
       try {
         const message = JSON.parse(event.data);
 
+        if (message.type === "copilot_speech" || message.type === "terminal_speech") {
+          const content = message.data?.content;
+          if (typeof content === "string" && content.trim()) {
+            for (const chunk of splitTextForTTS(content, 1800)) {
+              enqueueSpeech(chunk);
+            }
+          }
+          return;
+        }
+
         if (message.type === "pty_data") {
           terminalRef.current?.write(message.data?.content || "");
           return;
@@ -528,7 +541,7 @@ export function SideWorkbench({
     };
 
     wsRef.current = ws;
-  }, [activeTab, startShell]);
+  }, [activeTab, enqueueSpeech, startShell]);
 
   useEffect(() => {
     connectTerminal();
@@ -667,7 +680,7 @@ export function SideWorkbench({
                   {!file.isSaved && <span className="mr-1 text-primary">●</span>}
                   {file.filename}
                 </span>
-                <span
+                <span tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
                   role="button"
                   onClick={(event) => {
                     event.stopPropagation();

@@ -6,21 +6,20 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { 
-  ArrowLeft, 
-  Brain, 
-  RefreshCw, 
-  Trash2, 
-  Clock, 
-  Wrench, 
-  Eye, 
-  MessageSquare, 
-  Settings, 
-  FileText, 
-  ChevronDown, 
-  ChevronUp, 
-  Copy, 
-  Check, 
+import {
+  ArrowLeft,
+  Brain,
+  RefreshCw,
+  Trash2,
+  Clock,
+  Wrench,
+  MessageSquare,
+  Settings,
+  FileText,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Check,
   Search,
   Loader2,
   Network,
@@ -106,8 +105,8 @@ export default function DebugPage() {
     setIsLoading(true);
     setDbError(null);
     try {
-      const endpoint = dataSource === "persistent" 
-        ? '/api/debug/llm/persistent' 
+      const endpoint = dataSource === "persistent"
+        ? '/api/debug/llm/persistent'
         : '/api/debug/llm';
       const response = await fetch(endpoint);
       if (response.ok) {
@@ -275,7 +274,7 @@ export default function DebugPage() {
                 data-testid="input-search"
               />
             </div>
-            
+
             {/* Data Source Toggle */}
             <div className="mt-3 flex items-center gap-2">
               <span className="text-xs text-muted-foreground">Source:</span>
@@ -298,7 +297,7 @@ export default function DebugPage() {
                 </Button>
               </div>
             </div>
-            
+
             <p className="text-xs text-muted-foreground mt-2">
               {filteredInteractions.length} of {interactions.length} interactions
             </p>

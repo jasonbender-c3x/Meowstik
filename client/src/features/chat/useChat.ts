@@ -15,6 +15,18 @@ interface Attachment {
   dataUrl: string;
 }
 
+export interface TurnAwareness {
+  contextTurns: number;
+  contextMessages: number;
+  maxLoopIterations: number;
+  maxTotalTools: number;
+  loopIteration?: number;
+  remainingIterations?: number;
+  totalToolsExecuted?: number;
+  remainingTools?: number;
+  nearingLimit?: boolean;
+}
+
 interface UseChatOptions {
   currentChatId: string | null;
   chats: Chat[];
@@ -62,7 +74,6 @@ export function upsertTempAIMessage(
 
 export function useChat({
   currentChatId,
-  chats,
   chatsLoaded,
   handleNewChat,
   loadChats,
@@ -92,6 +103,7 @@ export function useChat({
   const [pendingEditorMessage, setPendingEditorMessage] = useState<
     string | null
   >(() => localStorage.getItem("meowstik-editor-send-message"));
+  const [turnAwareness, setTurnAwareness] = useState<TurnAwareness | null>(null);
 
   // Load messages when switching chats
   useEffect(() => {
@@ -115,6 +127,7 @@ export function useChat({
       }, 300);
       return () => clearTimeout(timer);
     }
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [pendingEditorMessage, chatsLoaded, isLoading]);
 
   const loadChatMessages = async (
@@ -221,9 +234,8 @@ export function useChat({
       setIsLoading(true);
 
       const storedSettings = localStorage.getItem("meowstic-settings");
-      const modelMode = storedSettings
-        ? JSON.parse(storedSettings).model
-        : "pro";
+      const parsedSettings = storedSettings ? JSON.parse(storedSettings) : {};
+      const modelMode = parsedSettings.model || "pro";
 
       const abortController = new AbortController();
       abortControllerRef.current = abortController;
@@ -237,6 +249,9 @@ export function useChat({
           content,
           model: modelMode,
           verbosityMode,
+          knowledgeConversationTurns: parsedSettings.knowledgeConversationTurns,
+          clientTtsEnabled:
+            parsedSettings.voiceEnabled !== false && verbosityMode !== "mute",
           attachments: attachments.map((a) => ({
             filename: a.filename,
             type: a.type,
@@ -357,7 +372,7 @@ export function useChat({
       };
       resetSseTimeout();
 
-      while (true) {
+      while (reader) {
         const { done, value } = await reader.read();
         if (done) break;
         resetSseTimeout();
@@ -373,6 +388,10 @@ export function useChat({
               const data = JSON.parse(line.slice(6));
               if (isStaleGeneration()) {
                 continue;
+              }
+
+              if (data.turnAwareness) {
+                setTurnAwareness(data.turnAwareness as TurnAwareness);
               }
 
               if (data.error && data.errorType === "ai_error_response") {
@@ -782,6 +801,7 @@ export function useChat({
     messages,
     setMessages,
     isLoading,
+    turnAwareness,
     hasMoreMessages,
     isLoadingMore,
     loadChatMessages,

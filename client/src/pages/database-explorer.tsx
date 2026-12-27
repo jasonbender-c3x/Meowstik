@@ -2,20 +2,20 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
+
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { 
-  ArrowLeft, 
-  Database, 
-  Table2, 
-  RefreshCw, 
-  Loader2, 
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  ArrowLeft,
+  Database,
+  Table2,
+  RefreshCw,
+  Loader2,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
@@ -95,9 +95,9 @@ function CellValue({ value, columnName, recordId }: { value: unknown; columnName
 
   if (isUrl(value)) {
     return (
-      <a 
-        href={strValue} 
-        target="_blank" 
+      <a
+        href={strValue}
+        target="_blank"
         rel="noopener noreferrer"
         className="text-primary hover:underline flex items-center gap-1 max-w-xs truncate"
         onClick={(e) => e.stopPropagation()}
@@ -111,7 +111,7 @@ function CellValue({ value, columnName, recordId }: { value: unknown; columnName
 
   if (isUuid(value)) {
     return (
-      <code 
+      <button type="button"
         className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono text-primary cursor-pointer hover:bg-muted/80 transition-colors"
         onClick={(e) => {
           e.stopPropagation();
@@ -120,13 +120,13 @@ function CellValue({ value, columnName, recordId }: { value: unknown; columnName
         title={expanded ? "Click to collapse" : "Click to expand"}
       >
         {expanded ? strValue : `${strValue.slice(0, 5)}...`}
-      </code>
+      </button>
     );
   }
 
   if (isHash(value)) {
     return (
-      <code 
+      <button type="button"
         className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono text-primary cursor-pointer hover:bg-muted/80 transition-colors"
         onClick={(e) => {
           e.stopPropagation();
@@ -135,7 +135,7 @@ function CellValue({ value, columnName, recordId }: { value: unknown; columnName
         title={expanded ? "Click to collapse" : "Click to expand"}
       >
         {expanded ? strValue : `${strValue.slice(0, 5)}...`}
-      </code>
+      </button>
     );
   }
 
@@ -150,7 +150,7 @@ function CellValue({ value, columnName, recordId }: { value: unknown; columnName
   if (typeof value === "object") {
     const isTruncated = strValue.length > 50;
     return (
-      <code 
+      <button type="button"
         className={cn(
           "text-xs bg-muted px-1.5 py-0.5 rounded font-mono max-w-xs block",
           isTruncated && "cursor-pointer hover:bg-muted/80 transition-colors"
@@ -164,14 +164,14 @@ function CellValue({ value, columnName, recordId }: { value: unknown; columnName
         title={isTruncated ? (expanded ? "Click to collapse" : "Click to expand") : undefined}
       >
         {expanded ? strValue : `${strValue.slice(0, 50)}${isTruncated ? "..." : ""}`}
-      </code>
+      </button>
     );
   }
 
   const isTruncated = strValue.length > 100;
   const displayValue = isTruncated && !expanded ? strValue.slice(0, 100) + "..." : strValue;
   return (
-    <span 
+    <span role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
       className={cn(
         "max-w-xs block",
         isTruncated && "cursor-pointer hover:underline",
@@ -216,9 +216,9 @@ function RecordViewer({ record, tableName, onClose, onEdit, onDelete }: RecordVi
                 {value === null ? (
                   <span className="text-muted-foreground italic">null</span>
                 ) : isUrl(value) ? (
-                  <a 
-                    href={String(value)} 
-                    target="_blank" 
+                  <a
+                    href={String(value)}
+                    target="_blank"
                     rel="noopener noreferrer"
                     className="text-primary hover:underline flex items-center gap-1"
                   >
@@ -463,7 +463,7 @@ export default function DatabaseExplorerPage() {
 
   const handleBulkDelete = async () => {
     if (!selectedTable || selectedRows.size === 0) return;
-    
+
     const confirmed = window.confirm(`Delete ${selectedRows.size} selected records? This cannot be undone.`);
     if (!confirmed) return;
 
@@ -501,8 +501,8 @@ export default function DatabaseExplorerPage() {
   const filteredRows = useMemo(() => {
     if (!tableData || !searchQuery.trim()) return tableData?.rows || [];
     const query = searchQuery.toLowerCase();
-    return tableData.rows.filter(row => 
-      Object.values(row).some(val => 
+    return tableData.rows.filter(row =>
+      Object.values(row).some(val =>
         String(val).toLowerCase().includes(query)
       )
     );
@@ -571,9 +571,9 @@ export default function DatabaseExplorerPage() {
       // Note: For now, this is a placeholder since multer isn't installed
       // In production, you'd need to upload the file to the server first
       // For demo purposes, we'll show an informational message
-      
+
       setImportError("File upload requires multer middleware. To use import:\n1. Install multer: npm install multer @types/multer\n2. Update server/routes/database-admin.ts to handle file uploads\n3. Or use CLI: npm run db:import -- --file=path/to/file.sql");
-      
+
       // Uncomment this when multer is installed:
       // const formData = new FormData();
       // formData.append("file", importFile);
@@ -586,7 +586,7 @@ export default function DatabaseExplorerPage() {
       //   throw new Error(data.message || "Import failed");
       // }
       // setImportSuccess(true);
-      
+
     } catch (error) {
       setImportError(error instanceof Error ? error.message : "Import failed");
     } finally {
@@ -1092,13 +1092,13 @@ export default function DatabaseExplorerPage() {
               Export your database schema and/or data to a SQL file
             </DialogDescription>
           </DialogHeader>
-          
+
           <div className="space-y-4 py-4">
             <div className="flex items-center space-x-2">
               <Checkbox
                 id="include-schema"
                 checked={exportOptions.includeSchema}
-                onCheckedChange={(checked) => 
+                onCheckedChange={(checked) =>
                   setExportOptions({ ...exportOptions, includeSchema: !!checked })
                 }
                 data-testid="checkbox-export-schema"
@@ -1107,12 +1107,12 @@ export default function DatabaseExplorerPage() {
                 Include Schema (CREATE TABLE statements)
               </Label>
             </div>
-            
+
             <div className="flex items-center space-x-2">
               <Checkbox
                 id="include-data"
                 checked={exportOptions.includeData}
-                onCheckedChange={(checked) => 
+                onCheckedChange={(checked) =>
                   setExportOptions({ ...exportOptions, includeData: !!checked })
                 }
                 data-testid="checkbox-export-data"
@@ -1126,7 +1126,7 @@ export default function DatabaseExplorerPage() {
               <Label className="text-sm font-medium">Format</Label>
               <Tabs
                 value={exportOptions.format}
-                onValueChange={(value) => 
+                onValueChange={(value) =>
                   setExportOptions({ ...exportOptions, format: value as "sql" | "sql.gz" })
                 }
               >

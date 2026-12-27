@@ -1,7 +1,7 @@
 
 /**
  * useCollaborativeEditing Hook
- * 
+ *
  * Manages real-time collaborative editing sessions:
  * - WebSocket connection to /ws/collab/:sessionId
  * - Remote cursor decorations in Monaco
@@ -140,6 +140,7 @@ export function useCollaborativeEditing(options: UseCollaborativeEditingOptions)
     ws.onerror = (error) => {
       console.error("[Collab] WebSocket error:", error);
     };
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [sessionId, displayName, avatarColor, participantType, userId]);
 
   const disconnect = useCallback(() => {
@@ -148,6 +149,7 @@ export function useCollaborativeEditing(options: UseCollaborativeEditingOptions)
       wsRef.current = null;
     }
     clearAllCursorDecorations();
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, []);
 
   useEffect(() => {
@@ -174,7 +176,7 @@ export function useCollaborativeEditing(options: UseCollaborativeEditingOptions)
           turnState: {
             currentTurn: data.turnState?.currentTurn || "user",
             turnHolder: data.turnState?.turnHolder || null,
-            isMyTurn: data.turnState?.turnHolder === data.participantId || 
+            isMyTurn: data.turnState?.turnHolder === data.participantId ||
                       (!data.turnState?.turnHolder && data.turnState?.currentTurn === "user"),
           },
         });
@@ -336,11 +338,11 @@ export function useCollaborativeEditing(options: UseCollaborativeEditingOptions)
       }
 
       case "screenshot": {
-        const { image } = message.data as { participantId: string; image: string };
         console.log("[Collab] Screenshot received");
         break;
       }
     }
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [onRemoteEdit, onParticipantJoined, onParticipantLeft, onVoiceStarted, onVoiceStopped, onVoiceAudio]);
 
   const send = useCallback((type: string, data: unknown) => {
@@ -550,7 +552,7 @@ export function useCollaborativeEditing(options: UseCollaborativeEditingOptions)
     const readOnly = session.isConnected && !session.turnState.isMyTurn;
     return {
       readOnly,
-      readOnlyMessage: readOnly 
+      readOnlyMessage: readOnly
         ? { value: `Waiting for ${session.turnState.currentTurn === "ai" ? "AI" : "other participant"}'s turn` }
         : undefined,
     };

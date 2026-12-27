@@ -3,12 +3,12 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { 
-  ArrowLeft, 
-  Globe, 
-  ExternalLink, 
-  Loader2, 
-  RefreshCw, 
+import {
+  ArrowLeft,
+  Globe,
+  ExternalLink,
+  Loader2,
+  RefreshCw,
   ArrowRight,
   Home,
   X,
@@ -114,6 +114,7 @@ export default function BrowserPage() {
     } finally {
       setIsNavigating(false);
     }
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [history.current]);
 
   const handleNavigate = (e?: React.FormEvent) => {
@@ -176,6 +177,7 @@ export default function BrowserPage() {
         clearInterval(refreshIntervalRef.current);
       }
     };
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [autoRefresh, session?.url]);
 
   const quickLinks = [

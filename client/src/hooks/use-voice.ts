@@ -39,7 +39,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 
 /**
  * Configuration options for voice recognition
- * 
+ *
  * @property {string} [lang='en-US'] - Recognition language (BCP 47 format)
  * @property {boolean} [continuous=false] - Keep listening after results
  * @property {boolean} [interimResults=true] - Show results before finalized
@@ -57,41 +57,41 @@ interface VoiceOptions {
 interface UseVoiceReturn {
   /** Whether speech recognition is currently active */
   isListening: boolean;
-  
+
   /** Final transcribed text (accumulated) */
   transcript: string;
-  
+
   /** Current interim (non-final) transcription */
   interimTranscript: string;
-  
+
   /** Whether Web Speech API is available */
   isSupported: boolean;
-  
+
   /** Start speech recognition (optionally append to existing transcript) */
   startListening: (appendMode?: boolean) => void;
-  
+
   /** Stop speech recognition */
   stopListening: () => void;
-  
+
   /** Reset transcript state (clears all accumulated text) */
   resetTranscript: () => void;
-  
+
   /** Speak text aloud */
   speak: (text: string, options?: SpeakOptions) => void;
-  
+
   /** Stop current speech */
   stopSpeaking: () => void;
-  
+
   /** Whether currently speaking */
   isSpeaking: boolean;
-  
+
   /** Any error that occurred */
   error: string | null;
 }
 
 /**
  * Options for text-to-speech synthesis
- * 
+ *
  * @property {number} [rate=1] - Speech rate (0.1 to 10)
  * @property {number} [pitch=1] - Pitch (0 to 2)
  * @property {number} [volume=1] - Volume (0 to 1)
@@ -112,29 +112,29 @@ interface SpeakOptions {
 
 /**
  * useVoice - Voice Input/Output Hook
- * 
+ *
  * Provides a complete interface for speech recognition (STT) and
  * speech synthesis (TTS) using the Web Speech API.
- * 
+ *
  * Speech Recognition Flow:
  * ┌─────────────────────────────────────────────────────────────────┐
  * │  User speaks → SpeechRecognition API → onresult event          │
  * │                      ↓                                          │
  * │  interimTranscript (real-time) → transcript (final)            │
  * └─────────────────────────────────────────────────────────────────┘
- * 
+ *
  * Speech Synthesis Flow:
  * ┌─────────────────────────────────────────────────────────────────┐
  * │  speak(text) → SpeechSynthesisUtterance → Audio output         │
  * └─────────────────────────────────────────────────────────────────┘
- * 
+ *
  * @param {VoiceOptions} options - Configuration options
  * @returns {UseVoiceReturn} Voice state and control functions
- * 
+ *
  * @example
  * function VoiceInput() {
  *   const { isListening, transcript, startListening, stopListening, speak } = useVoice();
- *   
+ *
  *   return (
  *     <div>
  *       <button onClick={isListening ? stopListening : startListening}>
@@ -149,51 +149,51 @@ interface SpeakOptions {
 export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   // Destructure options with defaults
   const { lang = 'en-US', continuous = false, interimResults = true } = options;
-  
+
   // ===========================================================================
   // STATE
   // ===========================================================================
-  
+
   /** Whether speech recognition is active */
   const [isListening, setIsListening] = useState(false);
-  
+
   /** Accumulated final transcript */
   const [transcript, setTranscript] = useState('');
-  
+
   /** Current interim (partial) transcript */
   const [interimTranscript, setInterimTranscript] = useState('');
-  
+
   /** Whether text-to-speech is active */
   const [isSpeaking, setIsSpeaking] = useState(false);
-  
+
   /** Error message if any */
   const [error, setError] = useState<string | null>(null);
-  
+
   // ===========================================================================
   // REFS
   // ===========================================================================
-  
+
   /** Reference to SpeechRecognition instance */
   const recognitionRef = useRef<any>(null);
-  
+
   /** Reference to SpeechSynthesisUtterance instance */
   const synthesisRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   // ===========================================================================
   // BROWSER SUPPORT CHECK
   // ===========================================================================
-  
+
   /**
    * Check if Web Speech API is available
    * Supports both standard and webkit-prefixed versions
    */
-  const isSupported = typeof window !== 'undefined' && 
+  const isSupported = typeof window !== 'undefined' &&
     ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
 
   // ===========================================================================
   // SPEECH RECOGNITION SETUP
   // ===========================================================================
-  
+
   /**
    * Effect: Initialize SpeechRecognition instance
    * Sets up event handlers and configures recognition settings
@@ -205,7 +205,7 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
     // Get the SpeechRecognition constructor (with webkit fallback)
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const recognition = new SpeechRecognition();
-    
+
     // Configure recognition settings
     recognition.lang = lang;                    // Language for recognition
     recognition.continuous = continuous;        // Keep listening after results
@@ -292,7 +292,7 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   // ===========================================================================
   // SPEECH RECOGNITION CONTROLS
   // ===========================================================================
-  
+
   /**
    * Start speech recognition
    * If appendMode is true, keeps existing transcript and appends new speech
@@ -300,18 +300,18 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
    */
   const startListening = useCallback((appendMode: boolean = false) => {
     if (!recognitionRef.current) return;
-    
+
     // Reset state - only clear transcript if not in append mode
     if (!appendMode) {
       setTranscript('');
     }
     setInterimTranscript('');
     setError(null);
-    
+
     // Start listening
     try {
       recognitionRef.current.start();
-    } catch (e) {
+    } catch {
       setError('Failed to start speech recognition');
     }
   }, []);
@@ -339,10 +339,10 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   // ===========================================================================
   // SPEECH SYNTHESIS CONTROLS
   // ===========================================================================
-  
+
   /**
    * Speak text using text-to-speech
-   * 
+   *
    * @param {string} text - Text to speak
    * @param {SpeakOptions} speakOptions - Speech configuration
    */
@@ -358,13 +358,13 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
 
     // Create utterance with text
     const utterance = new SpeechSynthesisUtterance(text);
-    
+
     // Apply options with defaults
     utterance.rate = speakOptions.rate ?? 1;      // Speed (0.1-10)
     utterance.pitch = speakOptions.pitch ?? 1;    // Pitch (0-2)
     utterance.volume = speakOptions.volume ?? 1;  // Volume (0-1)
     utterance.lang = speakOptions.lang ?? lang;   // Language
-    
+
     // Apply specific voice if provided
     if (speakOptions.voice) {
       utterance.voice = speakOptions.voice;
@@ -396,7 +396,7 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   // ===========================================================================
   // RETURN HOOK VALUES
   // ===========================================================================
-  
+
   return {
     isListening,
     transcript,
@@ -418,12 +418,12 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
 
 /**
  * Get available speech synthesis voices
- * 
+ *
  * Returns a Promise because voices may not be immediately available.
  * Some browsers load voices asynchronously.
- * 
+ *
  * @returns {Promise<SpeechSynthesisVoice[]>} Array of available voices
- * 
+ *
  * @example
  * const voices = await getVoices();
  * const englishVoices = voices.filter(v => v.lang.startsWith('en'));

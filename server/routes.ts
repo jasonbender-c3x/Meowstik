@@ -651,7 +651,12 @@ export async function registerRoutes(
       // OPTIMIZATION: Only fetch a small recent window for immediate context.
       // RAG (in PromptComposer) handles retrieving relevant older context.
       // This prevents loading massive tool outputs that bloat token usage.
-      const RECENT_WINDOW = 25; // Last 25 messages for conversational flow
+      const DEFAULT_CONTEXT_TURNS = 50;
+      const requestedContextTurns = Number(req.body.knowledgeConversationTurns);
+      const contextTurns = Number.isFinite(requestedContextTurns)
+        ? Math.min(200, Math.max(10, Math.floor(requestedContextTurns)))
+        : DEFAULT_CONTEXT_TURNS;
+      const RECENT_WINDOW = contextTurns * 2; // Each turn normally has a user and model message
       const MAX_CONTENT_LENGTH = 2000; // Truncate long messages
       
       // Fetch only recent messages (not all history)
@@ -719,6 +724,14 @@ export async function registerRoutes(
       res.setHeader("Connection", "keep-alive"); // Keep connection open
       res.setHeader("X-Accel-Buffering", "no"); // Disable proxy buffering
       res.flushHeaders?.(); // Send headers immediately so chunks stream progressively
+      res.write(`data: ${JSON.stringify({
+        turnAwareness: {
+          contextTurns,
+          contextMessages: previousMessages.length,
+          maxLoopIterations: 20,
+          maxTotalTools: 50,
+        },
+      })}\n\n`);
 
       // ─────────────────────────────────────────────────────────────────────
       // STEP 3.5: Compose system prompt using PromptComposer
@@ -738,11 +751,13 @@ export async function registerRoutes(
       const verbosityMode: VerbosityMode = ["mute", "low", "normal", "experimental"].includes(req.body.verbosityMode)
         ? req.body.verbosityMode : "normal";
       const useVoice = verbosityMode !== "mute";
+      const clientHandlesTTS = req.body.clientTtsEnabled === true;
       let speechDelivered = false;
       const spokenUtterances: string[] = [];
       const MAX_LOOP_ITERATIONS = 20; // Safety limit to prevent infinite loops
       const MAX_TOTAL_TOOLS = 50; // Absolute limit across all turns
       const turnBudgetNotice = `# Turn Budget
+- The active conversation context includes up to ${contextTurns} conversation turns (${previousMessages.length} messages are currently attached).
 - This response may use up to ${MAX_LOOP_ITERATIONS} agentic continuation iterations and ${MAX_TOTAL_TOOLS} total tool calls.
 - When the remaining budget is low, stop calling tools and provide a concise status and next steps instead of risking truncation.`;
       
@@ -1056,6 +1071,7 @@ export async function registerRoutes(
       const MAX_TOOLS_PER_TURN = 20; // Limit tool calls per turn to prevent runaway
       let totalToolsExecuted = 0;
       let shouldEndTurn = false;
+      let limitAwarenessSent = false;
       let agenticHistory = [...history, { role: "user", parts: userParts }];
       
       // Helper function to execute tools and return results
@@ -1325,6 +1341,22 @@ export async function registerRoutes(
             .join("\n");
           
           // Provide tool results to the model as a user message
+          const remainingIterations = MAX_LOOP_ITERATIONS - loopIteration;
+          const remainingTools = MAX_TOTAL_TOOLS - totalToolsExecuted;
+          if (!limitAwarenessSent && (remainingIterations <= 5 || remainingTools <= 10)) {
+            limitAwarenessSent = true;
+            res.write(`data: ${JSON.stringify({
+              turnAwareness: {
+                contextTurns,
+                contextMessages: previousMessages.length,
+                loopIteration,
+                remainingIterations,
+                totalToolsExecuted,
+                remainingTools,
+                nearingLimit: true,
+              },
+            })}\n\n`);
+          }
           agenticHistory.push({
             role: "user", 
             parts: [{ text: `Tool results:\n${toolResultsText}\n\n# Turn Budget\n- ${MAX_LOOP_ITERATIONS - loopIteration} agentic continuation iterations and ${MAX_TOTAL_TOOLS - totalToolsExecuted} total tool calls remain.\n- Continue only if needed; otherwise reply in plain text and finish. Do not start work that cannot be completed within the remaining budget.` }]
@@ -1615,8 +1647,8 @@ export async function registerRoutes(
         remainingContent = remainingContent.replace(utterance, "");
       }
       const ttsText = sanitizeTextForTTS(remainingContent, verbosityMode);
-      if (useVoice && (verbosityMode !== "low" || !speechDelivered) && ttsText) {
-        console.log(`[Routes][TTS-Fallback] No streaming TTS or say tool, generating single fallback`);
+      if (useVoice && !clientHandlesTTS && (verbosityMode !== "low" || !speechDelivered) && ttsText) {
+        console.log(`[Routes][TTS-Fallback] Client did not advertise TTS handling; generating fallback audio`);
         try {
           let ttsResult;
           const fallbackSpeech = parseVoiceStyle(remainingContent);
