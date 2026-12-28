@@ -52,6 +52,8 @@ import { ToolActivityIndicator, updateToolActivity, type ToolActivity } from "@/
  * - Button: Consistent styled button component
  */
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import type { TurnAwareness } from "@/features/chat/useChat";
 
 /**
  * Lucide Icons - Used for visual elements
@@ -218,11 +220,14 @@ export default function Home() {
    * Includes verbosity mode for controlling what gets spoken
    */
   const {
-    speak,
     isSupported: isTTSSupported,
-    shouldPlayHDAudio, shouldPlayBrowserTTS, unlockAudio,
-    registerHDAudio, verbosityMode, playAudioBase64
+    shouldPlayHDAudio, unlockAudio,
+    enqueueAudio, verbosityMode
   } = useTTS();
+
+  // Turn/context awareness from the server (ported from ChatPage/useChat so
+  // the active "/" route shows the countdown badges too).
+  const [turnAwareness, setTurnAwareness] = useState<TurnAwareness | null>(null);
 
   /**
    * Authentication state from Replit Auth
@@ -521,7 +526,8 @@ export default function Home() {
       setIsLoading(true);
       // Get model preference from localStorage settings
       const storedSettings = localStorage.getItem('meowstic-settings');
-      const modelMode = storedSettings ? JSON.parse(storedSettings).model : 'pro';
+      const parsedSettings = storedSettings ? JSON.parse(storedSettings) : {};
+      const modelMode = parsedSettings.model || 'pro';
 
       // Create AbortController for this request
       const abortController = new AbortController();
@@ -536,6 +542,9 @@ export default function Home() {
           content,
           model: modelMode, // "pro" or "flash"
           verbosityMode: verbosityMode, // "mute", "low", "normal", "high", "demo-hd", "podcast"
+          knowledgeConversationTurns: parsedSettings.knowledgeConversationTurns,
+          clientTtsEnabled:
+            parsedSettings.voiceEnabled !== false && verbosityMode !== "mute",
           attachments: attachments.map(a => ({
             filename: a.filename,
             type: a.type,
@@ -570,45 +579,9 @@ export default function Home() {
       let aiMessageContent = '';
       let buffer = '';
       let streamMetadata: any = null;
-      let speechEventsReceived = 0;
-      let cleanContentForTTS = '';
 
-      // Audio playback queue for sequential playback of streaming TTS chunks
-      const audioQueue: Array<{ base64: string; mimeType: string; utterance: string }> = [];
-      let isPlayingAudio = false;
-
-      const playNextInQueue = async () => {
-        if (isPlayingAudio || audioQueue.length === 0) return;
-        isPlayingAudio = true;
-        const item = audioQueue.shift()!;
-        try {
-          const played = await playAudioBase64(item.base64, item.mimeType);
-          if (!played) {
-            console.warn('[TTS] AudioContext failed, trying HTML Audio');
-            try {
-              const audioBlob = new Blob(
-                [Uint8Array.from(atob(item.base64), c => c.charCodeAt(0))],
-                { type: item.mimeType }
-              );
-              const audioUrl = URL.createObjectURL(audioBlob);
-              const audio = new Audio(audioUrl);
-              audio.volume = 1.0;
-              registerHDAudio(audio);
-              await new Promise<void>((resolve, reject) => {
-                audio.onended = () => { URL.revokeObjectURL(audioUrl); registerHDAudio(null); resolve(); };
-                audio.onerror = () => { URL.revokeObjectURL(audioUrl); registerHDAudio(null); reject(new Error('Audio playback error')); };
-                audio.play().catch(reject);
-              });
-            } catch (fallbackErr) {
-              console.error('[TTS] All playback methods failed:', fallbackErr);
-            }
-          }
-        } catch (err) {
-          console.error('[TTS] Playback error:', err);
-        }
-        isPlayingAudio = false;
-        playNextInQueue();
-      };
+      // HD speech chunks go through the shared tts-context queue; there is
+      // no local queue and no generated fallback audio.
 
       // Read the stream until done
       // Safety: if the server drops the connection without sending "done",
@@ -655,6 +628,10 @@ export default function Home() {
                 setToolActivity((current) => current?.requestId === tempUserMessage.id
                   ? { ...current, activities: updateToolActivity(current.activities, activityEvent) }
                   : current);
+              }
+
+              if (data.turnAwareness) {
+                setTurnAwareness(data.turnAwareness as TurnAwareness);
               }
 
               // Handle AI error response (markdown error instead of JSON)
@@ -726,24 +703,14 @@ export default function Home() {
                   streaming?: boolean;
                   index?: number;
                 };
-                speechEventsReceived++;
                 const hdPermitted = shouldPlayHDAudio();
-                const browserTTSPermitted = shouldPlayBrowserTTS();
-
 
                 if (speechData.audioGenerated && speechData.audioBase64 && hdPermitted) {
-                  audioQueue.push({
-                    base64: speechData.audioBase64,
-                    mimeType: speechData.mimeType || 'audio/mpeg',
-                    utterance: speechData.utterance || '',
-                  });
-                  playNextInQueue();
-                } else if (speechData.audioGenerated === false && speechData.utterance) {
-                  // say tool explicitly failed: always attempt browser TTS so the
-                  // utterance is not silently lost, regardless of verbosity mode.
-                  speak(speechData.utterance);
-                } else if (browserTTSPermitted && speechData.utterance) {
-                  speak(speechData.utterance);
+                  enqueueAudio(speechData.audioBase64, speechData.mimeType || 'audio/mpeg');
+                } else if (speechData.audioGenerated === false) {
+                  // No fallback audio is generated; the utterance text is
+                  // already in the chat.
+                  console.warn('[TTS] Speech audio was not generated; not generating fallback audio');
                 }
               }
 
@@ -775,12 +742,9 @@ export default function Home() {
                     // Handle send_chat tool - extract content for TTS
                     if (toolResult.type === 'send_chat' && toolResult.success && toolResult.result) {
                       const { content } = toolResult.result as { content: string };
-                      // Track clean content for browser TTS (avoid speaking raw JSON)
                       // Note: Don't replace aiMessageContent here - send_chat content is already
                       // streamed via text events, so replacing would overwrite say/thinking content
-                      if (content) {
-                        cleanContentForTTS = content;
-                      }
+                      void content;
                     }
 
                     // Handle file_put tool - save to editor when destination is 'editor'
@@ -840,14 +804,8 @@ export default function Home() {
                       activity.status === "running" ? { ...activity, status: "interrupted" } : activity) }
                   : current);
 
-                // Only use browser TTS if NO speech events arrived (no HD audio or streaming TTS)
-                const textToSpeak = cleanContentForTTS || aiMessageContent;
-                const browserTTSPermitted = shouldPlayBrowserTTS();
-
-
-                if (textToSpeak && speechEventsReceived === 0 && browserTTSPermitted) {
-                  speak(textToSpeak);
-                }
+                // No fallback audio: if no speech events arrived, the reply
+                // text stands on its own.
 
                 // CRITICAL FIX: Replace temporary message with saved message from DB
                 // This avoids reloading ALL messages which could show stale data
@@ -1082,6 +1040,16 @@ export default function Home() {
                 </div>
                 <div className="flex items-center gap-1">
                   <LocalDriveButton />
+                  {turnAwareness && (
+                    <Badge
+                      variant={turnAwareness.nearingLimit ? "destructive" : "outline"}
+                      title={`Context: ${turnAwareness.contextMessages} messages from ${turnAwareness.contextTurns} configured turns`}
+                    >
+                      {turnAwareness.nearingLimit
+                        ? `${turnAwareness.remainingIterations ?? 0} loop turns left`
+                        : `${turnAwareness.contextMessages}/${turnAwareness.contextTurns * 2} context`}
+                    </Badge>
+                  )}
                   {errorCount > 0 && (
                     <Button
                       variant="ghost"
@@ -1102,6 +1070,16 @@ export default function Home() {
 
               {/* Desktop Header Controls */}
               <div className="hidden lg:flex absolute top-4 right-4 z-30 gap-2 items-center">
+                  {turnAwareness && (
+                    <Badge
+                      variant={turnAwareness.nearingLimit ? "destructive" : "outline"}
+                      title={`Context: ${turnAwareness.contextMessages} messages from ${turnAwareness.contextTurns} configured turns`}
+                    >
+                      {turnAwareness.nearingLimit
+                        ? `${turnAwareness.remainingIterations ?? 0} loop turns left`
+                        : `${turnAwareness.contextMessages}/${turnAwareness.contextTurns * 2} context`}
+                    </Badge>
+                  )}
                   <div className="flex items-center gap-1 rounded-full border bg-background/80 p-1 backdrop-blur">
                     <Button
                       variant={isWorkbenchOpen && workbenchTab === "editor" ? "secondary" : "ghost"}

@@ -18,17 +18,6 @@ describe("buildLiveSessionRequestConfig", () => {
       systemInstruction: "You are helpful.",
     });
 
-    describe("live model selection", () => {
-      it("uses the supported native-audio model by default", () => {
-        expect(getLiveModelName()).toBe(LIVE_AUDIO_MODEL);
-        expect(LIVE_AUDIO_MODEL).toBe("gemini-live-2.5-flash-native-audio");
-      });
-
-      it("keeps Gemini 3 opt-in", () => {
-        expect(getLiveModelName({ useGemini3: true })).toBe(LIVE_GEMINI3_MODEL);
-      });
-    });
-
     expect(config.responseModalities).toEqual([Modality.AUDIO]);
     expect(config.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Kore");
     expect(config.systemInstruction).toEqual({
@@ -53,6 +42,17 @@ describe("buildLiveSessionRequestConfig", () => {
 
     expect(config.systemInstruction.parts[0].text).toContain("You are helpful.");
     expect(config.systemInstruction.parts[0].text).toContain("computer_click");
+  });
+});
+
+describe("live model selection", () => {
+  it("uses the supported native-audio model by default", () => {
+    expect(getLiveModelName()).toBe(LIVE_AUDIO_MODEL);
+    expect(LIVE_AUDIO_MODEL).toBe("gemini-live-2.5-flash-native-audio");
+  });
+
+  it("keeps Gemini 3 opt-in", () => {
+    expect(getLiveModelName({ useGemini3: true })).toBe(LIVE_GEMINI3_MODEL);
   });
 });
 

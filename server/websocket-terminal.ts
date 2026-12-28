@@ -12,6 +12,7 @@ import type { IncomingMessage } from 'http';
 import type { Duplex } from 'stream';
 import * as pty from 'node-pty';
 import { addOutputListener, executeLocalCommand, executeSshCommand, isConnected, getActiveConnections } from './services/ssh-service';
+import { isSpeechSafeTerminalCommand, redactSensitiveTokens } from './services/terminal-speech-policy';
 
 // Traffic log for monitoring WebSocket activity
 interface TrafficLogEntry {
@@ -243,7 +244,7 @@ function handleConnection(ws: WebSocket, url: string): void {
         } else {
           try {
             const result = await executeLocalCommand(command);
-            if (/^(?:env\s+)?gh(?:\s|$)/.test(command.trim())) {
+            if (isSpeechSafeTerminalCommand(command)) {
               broadcastTerminalSpeech(result.stdout || result.stderr || `GitHub CLI exited with code ${result.exitCode}.`);
             }
           } catch (error: any) {
@@ -433,7 +434,9 @@ export function broadcastCopilotSpeech(content: string): void {
 }
 
 export function broadcastTerminalSpeech(content: string): void {
-  const normalized = content
+  // Defense in depth: redact sensitive tokens here so no caller can get a
+  // credential read aloud, even if it skipped the command policy check.
+  const normalized = redactSensitiveTokens(content)
     .replace(/\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g, "")
     .replace(/\r/g, "")
     .replace(/\n{3,}/g, "\n\n")
