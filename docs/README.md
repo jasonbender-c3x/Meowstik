@@ -22,6 +22,7 @@ see the code-linked references below rather than treating proposals as shipped b
 | [Contributing](../CONTRIBUTING.md) | Human contributor workflow |
 | [Personality curation](../prompts/README.md#curating-a-personality-pack-from-social-media) | Consent-based personality reference preparation |
 | [Copilot instructions](./copilot/index.md) | Repository-specific coding guidance |
+| [Agent skills / playbooks](./agent-skills/README.md) | Operational playbooks for AI agents: fleet, Meowstik development, safety, morning routines |
 
 Start with the quick start for setup. Older proposals, implementation notes, and
 superseded setup guides are retained under [archive/](./archive/),
