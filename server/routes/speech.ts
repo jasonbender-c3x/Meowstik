@@ -1,8 +1,18 @@
 
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { asyncHandler, badRequest } from "./middleware";
+import { isAuthenticated } from "../googleAuth";
+import { LocalTtsError, synthesizeLocalSpeech } from "../integrations/local-tts";
 
 const router = Router();
+const localTtsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many local TTS requests" },
+});
 
 router.get(
   "/status",
@@ -65,6 +75,34 @@ const generateTTS = asyncHandler(async (req, res) => {
 
 router.post("/tts", generateTTS);
 router.post("/generate", generateTTS);
+
+router.post(
+  "/local",
+  isAuthenticated,
+  localTtsLimiter,
+  asyncHandler(async (req, res) => {
+    const text = req.body?.text;
+    if (typeof text !== "string" || !text.trim()) {
+      throw badRequest("text is required");
+    }
+
+    const controller = new AbortController();
+    res.once("close", () => {
+      if (!res.writableEnded) controller.abort();
+    });
+
+    try {
+      const audio = await synthesizeLocalSpeech(text, controller.signal);
+      res.json({ audioBase64: audio.toString("base64"), mimeType: "audio/wav" });
+    } catch (error) {
+      if (error instanceof LocalTtsError) {
+        res.status(error.statusCode).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
 
 router.get(
   "/voices",

@@ -13,6 +13,7 @@
 import { sanitizeForSpeech } from "@/features/chat/streamingSpeech";
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { sanitizeTextForTTS, type VerbosityMode } from "@shared/tts";
+import { playLocalFirst, requestLocalSpeech } from "@/lib/local-tts";
 
 export type { VerbosityMode };
 
@@ -343,10 +344,27 @@ export function TTSProvider({ children }: { children: ReactNode }) {
               }
             }
           } else {
-            const browserPlayed = await speakWithBrowserTTS(item.content, settings, generation);
-            if (!isCurrent()) break;
-            if (!browserPlayed) {
-              console.error("[TTS] Browser playback is unavailable");
+            const abortController = new AbortController();
+            activeFetchAbortRef.current = abortController;
+            try {
+              const localAudio = await requestLocalSpeech(item.content, abortController.signal);
+              if (!isCurrent()) break;
+              await playLocalFirst(
+                localAudio,
+                (audio) => playAudioBase64(audio.audioBase64, audio.mimeType, undefined, generation),
+                async () => {
+                  if (!isCurrent()) return;
+                  const browserPlayed = await speakWithBrowserTTS(item.content, settings, generation);
+                  if (!browserPlayed && isCurrent()) {
+                    console.error("[TTS] Browser playback is unavailable");
+                  }
+                },
+              );
+              if (!isCurrent()) break;
+            } finally {
+              if (activeFetchAbortRef.current === abortController) {
+                activeFetchAbortRef.current = null;
+              }
             }
           }
         } else {

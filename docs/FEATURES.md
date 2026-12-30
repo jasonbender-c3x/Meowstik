@@ -64,6 +64,7 @@ High-quality voice output using Google's 2025 Chirp3-HD neural voices. See [TTS.
 - Expressive style tags: `[style: cheerful]`, `[style: sad]`, `[style: tense]`, etc.
 - Plain text input — no SSML required
 - `say` tool: AI can trigger voice output mid-conversation
+- Optional local Piper CPU synthesis for client fallback speech; Web Speech remains the fallback when Piper is unavailable
 - Read to Me shows its narration and approximately highlights the active word during generated audio playback. Timing is estimated from decoded audio duration and syllable counts, not provider timestamps or forced alignment; other speech surfaces do not yet highlight words.
 - Chat speech honors the Settings page Text-to-Speech toggle, API/browser mode, and selected API voice
 - Speech is split into sentence-sized audio requests instead of one response-sized file
