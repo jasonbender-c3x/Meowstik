@@ -17,6 +17,60 @@ calls can access shared machine resources and integration credentials, and may
 modify external data. IONOS uses the server-side `IONOS_PAT`; credentials and
 registry environment values are not returned by the inspector API.
 
+### Google Workspace MCP — opt-in, owner-bound chat adapter
+
+The `workspace-universal` entry in the repository's `.mcp.json` is for external
+MCP-capable development clients. It is not an application MCP registry entry:
+the application instead uses the disabled-by-default `google-workspace` entry
+in `mcp/registry.json`. The dispatcher can use this entry through
+`server/services/google-workspace-mcp.ts`, preserving existing Google tool names
+and schemas so no duplicate declarations are added.
+
+The current Google OAuth integration loads and caches tokens under the shared
+`default` database record (`server/integrations/google-auth.ts`); it is not
+isolated per signed-in Meowstik user. The MCP adapter does **not** use these
+credentials. An administrator must separately authorize the intended Workspace
+account against a supported HTTPS MCP endpoint and supply its access token as
+the server-only `GOOGLE_WORKSPACE_MCP_ACCESS_TOKEN`, with
+`GOOGLE_WORKSPACE_MCP_OWNER_ID` set to that account owner's Meowstik user ID.
+No automatic MCP OAuth acquisition or refresh flow is implemented.
+
+To opt in, configure a verified endpoint, set `enabled: true`, and populate
+`toolMappings` with administrator-approved legacy-to-remote tool names (for
+example, `gmail_read` mapped to a verified remote read operation). The mapping
+is an allowlist, not an inference from a server name. A mapped operation must
+appear in paginated discovery with the same input schema as its legacy tool,
+ignoring schema descriptions/titles. The adapter checks the authenticated,
+non-guest caller against the configured owner before discovery or execution.
+It never accepts arbitrary MCP names or registers every discovered tool.
+
+**Route integration requirement:** every authenticated chat call to
+`toolDispatcher.executeToolCall` must pass a fourth, server-derived argument:
+`{ userId: authStatus.userId, isAuthenticated: authStatus.isAuthenticated,
+isGuest: authStatus.isGuest }`. Never construct this context from a request body,
+tool arguments, or chat metadata. With complete opt-in configuration but no
+trusted caller context, Google calls fail closed instead of using shared
+credentials. Other dispatcher entry points must explicitly supply verified
+caller identity before they can use the adapter.
+
+With the registry entry disabled, legacy behavior is unchanged. With it enabled,
+missing owner/token configuration and unauthorized or absent callers fail
+closed. For the authenticated configured owner, unmapped operations, failed
+discovery, and absent/incompatible capabilities can use the native adapter
+**only** when `GOOGLE_WORKSPACE_MCP_LEGACY_FALLBACK=true`. Set this flag only after
+verifying that the legacy shared Google account belongs to the same configured
+owner and is authorized for the operation. Otherwise capabilities fail closed
+rather than falling back to another account. Once an MCP call
+has started, errors never trigger native replay, avoiding duplicate writes;
+upstream error diagnostics are redacted. No legacy declarations are globally
+suppressed and no new MCP tools are exposed to guests. The administrator is
+responsible for verifying that the token belongs to the configured owner and
+that approved remote operations have the intended semantics and least-privilege
+scopes. The checked-in endpoint is not evidence of live availability or support;
+no live Workspace endpoint was validated. Keep all tokens and secrets out of
+MCP JSON configuration. The admin inspector remains a separate interface and
+does not bypass this chat owner check or support this remote Workspace entry.
+
 ---
 
 ## Google — OAuth 2.0
@@ -47,6 +101,13 @@ GOOGLE_REDIRECT_URI=http://localhost:5000/api/auth/google/callback
 - `cloud-platform` — for TTS fallback
 
 Tokens stored in the `google_oauth_tokens` table, refreshed automatically.
+In the current implementation, the Google Workspace API client uses a shared
+`default` token record rather than a token scoped to each Meowstik user. Treat
+all Google-backed chat tools as operating on that configured account; do not
+assume the signed-in chat user is the owner of the Google account. This
+credential-isolation limitation is why the opt-in MCP adapter above uses
+separate credentials and supports only one explicitly configured owner, not
+general multi-user Workspace access.
 
 ### Google Docs simultaneous editing assessment
 

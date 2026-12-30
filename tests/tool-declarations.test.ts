@@ -7,7 +7,7 @@ import { jitToolProtocol } from "../server/services/jit-tool-protocol";
 
 describe("implicit turn termination tool declarations", () => {
   it("does not force Gemini into function-calling mode", () => {
-    const routes = readFileSync(resolve(process.cwd(), "server/routes.ts"), "utf8");
+    const routes = readFileSync(resolve(process.cwd(), "server/routes/chats.ts"), "utf8");
     expect(routes).not.toContain("FunctionCallingConfigMode.ANY");
     expect(routes.match(/FunctionCallingConfigMode\.AUTO/g)).toHaveLength(2);
   });
@@ -45,6 +45,48 @@ describe("implicit turn termination tool declarations", () => {
       "notebooklm_ask",
       "notebooklm_add_file_source",
       "notebooklm_close",
+    ]));
+  });
+
+  it("retains Google Workspace tools as fallback adapters", () => {
+    const names = geminiFunctionDeclarations.map((declaration) => declaration.name);
+    expect(names).toEqual(expect.arrayContaining([
+      "gmail_list",
+      "gmail_read",
+      "gmail_search",
+      "gmail_send",
+      "drive_list",
+      "drive_read",
+      "drive_search",
+      "drive_create",
+      "drive_update",
+      "drive_delete",
+      "calendar_list",
+      "calendar_events",
+      "calendar_create",
+      "calendar_update",
+      "calendar_delete",
+      "docs_read",
+      "docs_create",
+      "docs_append",
+      "docs_replace",
+      "sheets_read",
+      "sheets_write",
+      "sheets_append",
+      "sheets_create",
+      "sheets_clear",
+      "tasks_list",
+      "tasks_get",
+      "tasks_create",
+      "tasks_update",
+      "tasks_complete",
+      "tasks_delete",
+      "contacts_list",
+      "contacts_search",
+      "contacts_create",
+      "contacts_update",
+      "contacts_get",
+      "contacts_delete",
     ]));
   });
 

@@ -97,6 +97,37 @@ event and held only in the browser's per-chat, single-use, five-minute cache.
 On the next send, speech uses the existing TTS queue and is interrupted when
 response text or audio arrives; ordinary SSE and sentence streaming continue.
 
+Route registration is split by domain. `server/routes.ts` installs the
+non-blocking `checkAuthStatus` middleware before registering the chat, debug,
+and utility route groups; the modular API router is mounted afterward.
+`server/routes/chats.ts` owns chat CRUD, message metadata, and SSE handling.
+Context projection, Gemini stream collection, and message persistence with
+recall ingestion are factored into `chat-context.ts` and `chat-pipeline.ts`.
+Tool execution still sits in the SSE handler because it interleaves dispatcher
+calls with stream events, speech delivery, and continuation-loop state.
+
+`server/routes/debug.ts` owns client error reporting and debug/LLM endpoints.
+The persistent LLM list remains registered before the `:id` route, preserving
+its prior matching and access behavior. The otherwise-shadowed statistics
+endpoint is now registered before `:id` and requires an authenticated
+administrator, matching the MCP inspector's role check;
+no access policy was changed for the other debug handlers. Duplicate cleanup
+registration was removed while retaining the previously active `daysOld`
+parameter behavior.
+
+Google Workspace API mounts are grouped, in their original order, by
+`server/routes/workspace.ts`. JIT, codebase analysis, browser loading, and
+documentation serving are grouped in `server/routes/utility.ts`; their paths
+and registration order are unchanged.
+
+`checkAuthStatus` attaches a user ID but does not itself enforce resource
+ownership. Existing chat routes that address a chat by ID do not check that
+the chat belongs to the authenticated user. Guest chats have nullable owners
+and no per-session owner key, so this route split does not add incomplete
+ownership checks that would either break guest access or treat all guests as
+isolated. Do not interpret this refactor as establishing per-chat ownership
+authorization.
+
 ## Domain Search Flow
 
 Authenticated users can submit a domain to `POST /api/domains/search` from the
@@ -133,7 +164,14 @@ Web Speech when Piper is not configured or synthesis fails.
 Meowstik/
 ├── server/                     # Express backend (port 5000)
 │   ├── index.ts                # App entry point
-│   ├── routes.ts               # All HTTP routes (~2300 lines)
+│   ├── routes.ts               # Middleware and route-group registration
+│   ├── routes/                 # Domain route modules
+│   │   ├── chats.ts            # Chat CRUD and streaming
+│   │   ├── chat-context.ts     # Context window and Gemini history projection
+│   │   ├── chat-pipeline.ts    # Stream collection and persistence/recall stage
+│   │   ├── debug.ts            # Client errors and diagnostics
+│   │   ├── utility.ts          # JIT, codebase, browser, and docs endpoints
+│   │   └── workspace.ts        # Google Workspace API mounts
 │   ├── storage.ts              # Database abstraction (Drizzle ORM)
 │   ├── db.ts                   # SQLite connection
 │   ├── gemini-tools.ts         # Tool declarations for Gemini function calling
