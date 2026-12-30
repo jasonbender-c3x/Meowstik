@@ -30,7 +30,7 @@ export default function NotFound() {
               404 Not Found
             </h1>
             <p className="text-sm text-muted-foreground">
-              The page you're looking for doesn't exist
+              The page you&apos;re looking for doesn&apos;t exist
             </p>
           </div>
         </div>
@@ -49,7 +49,7 @@ export default function NotFound() {
 
           <div className="border border-border rounded-lg bg-muted/20 p-6 text-left mb-6">
             <p className="text-sm text-muted-foreground mb-3">
-              This page doesn't exist. Check the URL or navigate back to the main application.
+              This page doesn&apos;t exist. Check the URL or navigate back to the main application.
             </p>
             <ul className="text-sm text-muted-foreground space-y-2">
               <li>• Verify the URL is correct</li>

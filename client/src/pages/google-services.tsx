@@ -42,7 +42,7 @@ import { useState } from "react";
  * - useMutation: Handle data mutations (POST, PUT, DELETE)
  * - useQueryClient: Access query cache for invalidation
  */
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 
 /**
  * shadcn/ui Components
@@ -70,7 +70,7 @@ import { useToast } from "@/hooks/use-toast";
  * - Service icons for each Google service
  * - Action icons for buttons
  */
-import { 
+import {
   FolderOpen,      // Google Drive icon
   Mail,            // Gmail icon
   Calendar,        // Google Calendar icon
@@ -101,25 +101,22 @@ import { cn } from "@/lib/utils";
 
 /**
  * DrivePanel - Google Drive File Browser
- * 
+ *
  * Displays a list of files from Google Drive with search functionality.
- * 
+ *
  * Features:
  * - List recent files from Drive
  * - Search files by name
  * - Open files in Google Drive web interface
  * - Refresh file list
- * 
+ *
  * API Endpoints Used:
  * - GET /api/drive/files - List files
  * - GET /api/drive/search?q=query - Search files
- * 
+ *
  * @returns {JSX.Element} Drive panel component
  */
 function DrivePanel() {
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-  
   /**
    * Search query state
    * When empty, shows recent files; when filled, shows search results
@@ -159,9 +156,9 @@ function DrivePanel() {
           onChange={(e) => setSearchQuery(e.target.value)}
           className="flex-1"
         />
-        <Button 
-          data-testid="button-drive-refresh" 
-          variant="outline" 
+        <Button
+          data-testid="button-drive-refresh"
+          variant="outline"
           size="icon"
           onClick={() => refetch()}
           disabled={isLoading}
@@ -173,14 +170,14 @@ function DrivePanel() {
           )}
         </Button>
       </div>
-      
+
       {/* File Count Badge */}
       {displayFiles.length > 0 && (
         <div className="flex items-center gap-2">
           <Badge variant="outline">{displayFiles.length} files</Badge>
         </div>
       )}
-      
+
       {/* Scrollable File List */}
       <div className="space-y-2">
         {isLoading ? (
@@ -194,8 +191,8 @@ function DrivePanel() {
           </div>
         ) : (
           displayFiles.map((file: any) => (
-            <div 
-              key={file.id} 
+            <div
+              key={file.id}
               data-testid={`card-drive-file-${file.id}`}
               className="p-3 rounded-lg border border-border bg-card hover:bg-muted/50 transition-colors flex items-center justify-between"
             >
@@ -209,9 +206,9 @@ function DrivePanel() {
               {/* Open in Drive button */}
               {file.webViewLink && (
                 <a href={file.webViewLink} target="_blank" rel="noopener noreferrer" className="flex-shrink-0">
-                  <Button 
-                    data-testid={`button-open-drive-${file.id}`} 
-                    variant="ghost" 
+                  <Button
+                    data-testid={`button-open-drive-${file.id}`}
+                    variant="ghost"
                     size="icon"
                     className="h-8 w-8"
                   >
@@ -233,30 +230,30 @@ function DrivePanel() {
 
 /**
  * GmailPanel - Gmail Email Client
- * 
+ *
  * Displays emails and allows composing new messages.
- * 
+ *
  * Features:
  * - List recent emails
  * - View email subject, sender, and snippet
  * - Compose and send new emails
  * - Refresh email list
- * 
+ *
  * API Endpoints Used:
  * - GET /api/gmail/messages - List emails
  * - POST /api/gmail/messages - Send email
- * 
+ *
  * @returns {JSX.Element} Gmail panel component
  */
 function GmailPanel() {
   const { toast } = useToast();
-  
+
   /**
    * Compose mode state
    * When true, shows compose form; when false, shows email list
    */
   const [composing, setComposing] = useState(false);
-  
+
   /**
    * Email composition form state
    */
@@ -347,9 +344,9 @@ function GmailPanel() {
         <Button data-testid="button-gmail-compose" onClick={() => setComposing(true)}>
           <Plus className="h-4 w-4 mr-2" /> Compose
         </Button>
-        <Button 
-          data-testid="button-gmail-refresh" 
-          variant="outline" 
+        <Button
+          data-testid="button-gmail-refresh"
+          variant="outline"
           size="icon"
           onClick={() => refetch()}
           disabled={isLoading}
@@ -361,14 +358,14 @@ function GmailPanel() {
           )}
         </Button>
       </div>
-      
+
       {/* Email Count Badge */}
       {emails.length > 0 && (
         <div className="flex items-center gap-2">
           <Badge variant="outline">{emails.length} emails</Badge>
         </div>
       )}
-      
+
       {/* Email List */}
       <div className="space-y-2">
         {isLoading ? (
@@ -382,8 +379,8 @@ function GmailPanel() {
           </div>
         ) : (
           emails.map((email: any) => (
-            <div 
-              key={email.id} 
+            <div
+              key={email.id}
               data-testid={`card-gmail-email-${email.id}`}
               className="p-3 rounded-lg border border-border bg-card hover:bg-muted/50 transition-colors"
             >
@@ -404,30 +401,29 @@ function GmailPanel() {
 
 /**
  * CalendarPanel - Google Calendar Event Manager
- * 
+ *
  * Displays calendar events and allows creating new events.
- * 
+ *
  * Features:
  * - List upcoming events
  * - View event title and date/time
  * - Create new events with start/end times
  * - Refresh event list
- * 
+ *
  * API Endpoints Used:
  * - GET /api/calendar/events - List events
  * - POST /api/calendar/events - Create event
- * 
+ *
  * @returns {JSX.Element} Calendar panel component
  */
 function CalendarPanel() {
   const { toast } = useToast();
-  const queryClient = useQueryClient();
-  
+
   /**
    * Create mode state
    */
   const [creating, setCreating] = useState(false);
-  
+
   /**
    * Event creation form state
    */
@@ -517,9 +513,9 @@ function CalendarPanel() {
         <Button data-testid="button-calendar-new" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4 mr-2" /> New Event
         </Button>
-        <Button 
-          data-testid="button-calendar-refresh" 
-          variant="outline" 
+        <Button
+          data-testid="button-calendar-refresh"
+          variant="outline"
           size="icon"
           onClick={() => refetch()}
           disabled={isLoading}
@@ -531,14 +527,14 @@ function CalendarPanel() {
           )}
         </Button>
       </div>
-      
+
       {/* Event Count Badge */}
       {events.length > 0 && (
         <div className="flex items-center gap-2">
           <Badge variant="outline">{events.length} events</Badge>
         </div>
       )}
-      
+
       {/* Event List */}
       <div className="space-y-2">
         {isLoading ? (
@@ -552,8 +548,8 @@ function CalendarPanel() {
           </div>
         ) : (
           events.map((event: any) => (
-            <div 
-              key={event.id} 
+            <div
+              key={event.id}
               data-testid={`card-calendar-event-${event.id}`}
               className="p-3 rounded-lg border border-border bg-card hover:bg-muted/50 transition-colors"
             >
@@ -575,24 +571,24 @@ function CalendarPanel() {
 
 /**
  * DocsPanel - Google Docs Manager
- * 
+ *
  * Lists Google Docs and allows creating new documents.
- * 
+ *
  * Features:
  * - List recent Google Docs
  * - View document name and modification date
  * - Open documents in Google Docs web interface
  * - Create new documents
- * 
+ *
  * API Endpoints Used:
  * - GET /api/docs - List documents
  * - POST /api/docs - Create document
- * 
+ *
  * @returns {JSX.Element} Docs panel component
  */
 function DocsPanel() {
   const { toast } = useToast();
-  
+
   /**
    * Create mode and form state
    */
@@ -662,9 +658,9 @@ function DocsPanel() {
         <Button data-testid="button-docs-new" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4 mr-2" /> New Document
         </Button>
-        <Button 
-          data-testid="button-docs-refresh" 
-          variant="outline" 
+        <Button
+          data-testid="button-docs-refresh"
+          variant="outline"
           size="icon"
           onClick={() => refetch()}
           disabled={isLoading}
@@ -676,14 +672,14 @@ function DocsPanel() {
           )}
         </Button>
       </div>
-      
+
       {/* Document Count Badge */}
       {docs.length > 0 && (
         <div className="flex items-center gap-2">
           <Badge variant="outline">{docs.length} documents</Badge>
         </div>
       )}
-      
+
       {/* Document List */}
       <div className="space-y-2">
         {isLoading ? (
@@ -697,8 +693,8 @@ function DocsPanel() {
           </div>
         ) : (
           docs.map((doc: any) => (
-            <div 
-              key={doc.id} 
+            <div
+              key={doc.id}
               data-testid={`card-docs-doc-${doc.id}`}
               className="p-3 rounded-lg border border-border bg-card hover:bg-muted/50 transition-colors flex items-center justify-between"
             >
@@ -711,9 +707,9 @@ function DocsPanel() {
               {/* Open in Docs button */}
               {doc.webViewLink && (
                 <a href={doc.webViewLink} target="_blank" rel="noopener noreferrer" className="flex-shrink-0">
-                  <Button 
-                    data-testid={`button-open-doc-${doc.id}`} 
-                    variant="ghost" 
+                  <Button
+                    data-testid={`button-open-doc-${doc.id}`}
+                    variant="ghost"
                     size="icon"
                     className="h-8 w-8"
                   >
@@ -735,24 +731,24 @@ function DocsPanel() {
 
 /**
  * SheetsPanel - Google Sheets Manager
- * 
+ *
  * Lists Google Sheets and allows creating new spreadsheets.
- * 
+ *
  * Features:
  * - List recent Google Sheets
  * - View spreadsheet name and modification date
  * - Open spreadsheets in Google Sheets web interface
  * - Create new spreadsheets
- * 
+ *
  * API Endpoints Used:
  * - GET /api/sheets - List spreadsheets
  * - POST /api/sheets - Create spreadsheet
- * 
+ *
  * @returns {JSX.Element} Sheets panel component
  */
 function SheetsPanel() {
   const { toast } = useToast();
-  
+
   /**
    * Create mode and form state
    */
@@ -822,9 +818,9 @@ function SheetsPanel() {
         <Button data-testid="button-sheets-new" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4 mr-2" /> New Spreadsheet
         </Button>
-        <Button 
-          data-testid="button-sheets-refresh" 
-          variant="outline" 
+        <Button
+          data-testid="button-sheets-refresh"
+          variant="outline"
           size="icon"
           onClick={() => refetch()}
           disabled={isLoading}
@@ -836,14 +832,14 @@ function SheetsPanel() {
           )}
         </Button>
       </div>
-      
+
       {/* Spreadsheet Count Badge */}
       {sheets.length > 0 && (
         <div className="flex items-center gap-2">
           <Badge variant="outline">{sheets.length} spreadsheets</Badge>
         </div>
       )}
-      
+
       {/* Spreadsheet List */}
       <div className="space-y-2">
         {isLoading ? (
@@ -857,8 +853,8 @@ function SheetsPanel() {
           </div>
         ) : (
           sheets.map((sheet: any) => (
-            <div 
-              key={sheet.id} 
+            <div
+              key={sheet.id}
               data-testid={`card-sheets-sheet-${sheet.id}`}
               className="p-3 rounded-lg border border-border bg-card hover:bg-muted/50 transition-colors flex items-center justify-between"
             >
@@ -871,9 +867,9 @@ function SheetsPanel() {
               {/* Open in Sheets button */}
               {sheet.webViewLink && (
                 <a href={sheet.webViewLink} target="_blank" rel="noopener noreferrer" className="flex-shrink-0">
-                  <Button 
-                    data-testid={`button-open-sheet-${sheet.id}`} 
-                    variant="ghost" 
+                  <Button
+                    data-testid={`button-open-sheet-${sheet.id}`}
+                    variant="ghost"
                     size="icon"
                     className="h-8 w-8"
                   >
@@ -895,46 +891,41 @@ function SheetsPanel() {
 
 /**
  * TasksPanel - Google Tasks Manager
- * 
+ *
  * Manages Google Tasks with task list support.
- * 
+ *
  * Features:
  * - List tasks from default task list
  * - View task title and completion status
  * - Mark tasks as completed
  * - Create new tasks
  * - Refresh task list
- * 
+ *
  * API Endpoints Used:
  * - GET /api/tasks/lists - List task lists
  * - GET /api/tasks/lists/:listId/tasks - List tasks
  * - POST /api/tasks/lists/:listId/tasks - Create task
  * - POST /api/tasks/lists/:listId/tasks/:taskId/complete - Complete task
- * 
+ *
  * @returns {JSX.Element} Tasks panel component
  */
 function TasksPanel() {
   const { toast } = useToast();
-  
+
   /**
    * Create mode and form state
    */
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState('');
-  
+
   /**
    * Selected task list (defaults to @default)
    */
-  const [selectedList, setSelectedList] = useState<string>('@default');
+  const [selectedList] = useState<string>('@default');
 
   /**
    * Query: Fetch list of task lists
    */
-  const { data: taskLists = [], isLoading: listsLoading } = useQuery({
-    queryKey: ['/api/tasks/lists'],
-    queryFn: () => fetch('/api/tasks/lists').then(res => res.json()),
-  });
-
   /**
    * Query: Fetch tasks from selected list
    */
@@ -1010,9 +1001,9 @@ function TasksPanel() {
         <Button data-testid="button-tasks-new" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4 mr-2" /> New Task
         </Button>
-        <Button 
-          data-testid="button-tasks-refresh" 
-          variant="outline" 
+        <Button
+          data-testid="button-tasks-refresh"
+          variant="outline"
           size="icon"
           onClick={() => refetch()}
           disabled={tasksLoading}
@@ -1024,14 +1015,14 @@ function TasksPanel() {
           )}
         </Button>
       </div>
-      
+
       {/* Task Count Badge */}
       {tasks.length > 0 && (
         <div className="flex items-center gap-2">
           <Badge variant="outline">{tasks.length} tasks</Badge>
         </div>
       )}
-      
+
       {/* Task List */}
       <div className="space-y-2">
         {tasksLoading ? (
@@ -1045,8 +1036,8 @@ function TasksPanel() {
           </div>
         ) : (
           tasks.map((task: any) => (
-            <div 
-              key={task.id} 
+            <div
+              key={task.id}
               data-testid={`card-tasks-task-${task.id}`}
               className="p-3 rounded-lg border border-border bg-card hover:bg-muted/50 transition-colors flex items-center gap-3"
             >
@@ -1059,15 +1050,15 @@ function TasksPanel() {
                 onClick={() => completeMutation.mutate(task.id)}
                 disabled={task.status === 'completed'}
               >
-                <CheckSquare 
+                <CheckSquare
                   className={cn(
                     "h-4 w-4",
                     task.status === 'completed' ? 'text-green-500' : ''
-                  )} 
+                  )}
                 />
               </Button>
               {/* Task Title (strikethrough if completed) */}
-              <span 
+              <span
                 className={cn(
                   "flex-1",
                   task.status === 'completed' ? 'line-through text-muted-foreground' : ''

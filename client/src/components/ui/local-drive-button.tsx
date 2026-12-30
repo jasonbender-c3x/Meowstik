@@ -74,7 +74,7 @@ export function LocalDriveButton() {
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>Click to re-grant access to "{folderName}"</p>
+            <p>Click to re-grant access to &quot;{folderName}&quot;</p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>

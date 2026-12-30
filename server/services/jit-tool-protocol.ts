@@ -27,6 +27,7 @@ export type ToolCategory =
   | "contacts"
   | "queue"
   | "notebooklm"
+  | "domains"
   | "database"
   | "todo"
   | "sms"
@@ -139,6 +140,7 @@ const ALL_TOOLS: ToolDef[] = [
   { name: "search", params: "query:string, scope?", category: "search" },
   { name: "web_search", params: "query:string, maxTokens?, searchRecency?, domains?", category: "search" },
   { name: "google_search", params: "query:string, maxResults?", category: "search" },
+  { name: "domain_search", params: "domain:string", category: "domains" },
   
   // === HTTP CLIENT (3) ===
   { name: "http_get", params: "url:string, headers?:object, params?:object, timeout?:number", category: "search" },
@@ -260,6 +262,7 @@ const CATEGORY_KEYWORDS: Record<ToolCategory, string[]> = {
   contacts: ["contact", "person", "phone", "address", "people"],
   queue: ["queue", "batch", "parallel", "tasks"],
   notebooklm: ["notebooklm", "notebook", "source", "notebook question"],
+  domains: ["domain", "domains", "whois", "rdap", "domain search", "domain name", "domain availability", "aftermarket"],
   database: ["database", "sql", "sqlite", "table", "query the db"],
   todo: ["todo", "to-do", "to do", "task list", "checklist"],
   general: [],
@@ -317,6 +320,7 @@ const TOOL_CATEGORY_BY_NAME: Record<string, ToolCategory> = {
   notebooklm_ask: "notebooklm",
   notebooklm_add_file_source: "notebooklm",
   notebooklm_close: "notebooklm",
+  domain_search: "domains",
   db_tables: "database",
   db_query: "database",
   db_insert: "database",
