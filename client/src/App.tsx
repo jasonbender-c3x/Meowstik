@@ -129,6 +129,7 @@ import { TTSProvider } from "@/contexts/tts-context";
 import { LocalDriveProvider } from "@/contexts/LocalDriveContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/protected-route";
+import { FloatingCompanion } from "@/components/companion/FloatingCompanion";
 import { installClientErrorReporting } from "@/lib/client-error-reporter";
 
 // ============================================================================
@@ -415,6 +416,9 @@ function App() {
 
             {/* Router: Renders the appropriate page based on current URL */}
             <Router />
+
+            {/* Floating Cat Companion (#253): Draggable lip-synced avatar */}
+            <FloatingCompanion />
 
           </TooltipProvider>
         </LocalDriveProvider>

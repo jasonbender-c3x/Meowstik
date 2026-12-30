@@ -10,14 +10,24 @@
   <div id="app">
     <header class="header">
       <div class="logo">
-        <span class="logo-icon">🐱</span>
-        <span class="logo-text">Meowstik</span>
+        <button id="companion-avatar-mount" class="companion-avatar-btn" title="Click cat to test lip-sync"></button>
+        <div class="logo-meta">
+          <span class="logo-text">Meowstik</span>
+          <span class="companion-mode-pill" id="companion-mode-badge">Ready</span>
+        </div>
       </div>
       <div class="status" id="connection-status">
         <span class="status-dot disconnected"></span>
         <span class="status-text">Disconnected</span>
       </div>
     </header>
+    <div class="context-gate-bar">
+      <label class="context-gate-toggle">
+        <input type="checkbox" id="share-active-tab-toggle">
+        <span>Share active tab context</span>
+      </label>
+      <span class="context-gate-state" id="share-active-tab-state">Gated</span>
+    </div>
 
     <main class="main">
       <div class="tabs">
