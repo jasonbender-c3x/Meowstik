@@ -32,6 +32,9 @@ describe("next-turn small talk", () => {
     const splitter = new StreamingSentenceSplitter();
     const spoken = [...splitter.push("Answer. <next_turn_"), ...splitter.push("small_talk>[style: warm] Hidden. </next_turn_small_talk> More."), ...splitter.flush()];
     expect(spoken).toEqual(["Answer.", "More."]);
+    const unicode = new SmallTalkFilter();
+    expect(unicode.push(`İ${block} After.`) + unicode.flush()).toBe("İ After.");
+    expect(unicode.lines).toHaveLength(2);
   });
 
   it("isolates chats, consumes once, and discards stale or empty entries", () => {

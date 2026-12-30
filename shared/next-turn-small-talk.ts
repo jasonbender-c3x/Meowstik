@@ -23,8 +23,7 @@ export class SmallTalkFilter {
     let visible = "";
     while (this.buffer) {
       const marker = this.hidden ? CLOSE : OPEN;
-      const lower = this.buffer.toLowerCase();
-      const index = lower.indexOf(marker);
+      const index = new RegExp(marker, "i").exec(this.buffer)?.index ?? -1;
       if (index >= 0) {
         if (this.hidden) {
           this.block = (this.block + this.buffer.slice(0, index)).slice(0, 4096);
@@ -38,7 +37,7 @@ export class SmallTalkFilter {
         continue;
       }
       let keep = Math.min(this.buffer.length, marker.length - 1);
-      while (keep > 0 && !marker.startsWith(lower.slice(-keep))) keep--;
+      while (keep > 0 && !marker.startsWith(this.buffer.slice(-keep).toLowerCase())) keep--;
       const ready = this.buffer.slice(0, this.buffer.length - keep);
       if (this.hidden) this.block = (this.block + ready).slice(0, 4096);
       else visible += ready;
