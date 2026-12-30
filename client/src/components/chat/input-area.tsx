@@ -402,7 +402,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
             preview: compressed.dataUrl
           });
         } catch {
-          setInput(message);
+          setInput(current => current === input ? message : current);
           toast({
             title: "Auto-screenshot failed",
             description: "The message was not sent. Try sending again after allowing screen capture.",
@@ -429,22 +429,36 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
   useEffect(() => {
     if (!transcript || transcript.length <= lastTranscriptLengthRef.current) return;
 
-    const newText = transcript.slice(lastTranscriptLengthRef.current);
-    const position = cursorPositionRef.current;
-    const insertionStart = voiceInsertionStartRef.current;
-    const insertionPosition = position !== null && position <= input.length ? position : input.length;
-    const updatedInput = input.slice(0, insertionPosition) + newText + input.slice(insertionPosition);
-    const updatedCursorPosition = insertionPosition + newText.length;
+    const previousTranscriptLength = lastTranscriptLengthRef.current;
     const phraseEvents = detectMagicPhraseEvents(transcript);
     const sendEvent = phraseEvents.find(event => event.type === "send");
+    const commandStart = sendEvent?.type === "send" && !isLoading
+      ? transcript.trimEnd().replace(/[.!?]+$/, "").length - sendEvent.phrase.length
+      : transcript.length;
+    const newText = transcript.slice(previousTranscriptLength, Math.max(previousTranscriptLength, commandStart));
+    const position = cursorPositionRef.current;
+    const insertionStart = voiceInsertionStartRef.current;
+    let insertionPosition = position !== null && position <= input.length ? position : input.length;
+    let currentInput = input;
+    if (commandStart < previousTranscriptLength) {
+      const partialCommand = transcript.slice(commandStart, previousTranscriptLength);
+      if (insertionPosition - partialCommand.length >= (insertionStart ?? 0)
+        && currentInput.slice(insertionPosition - partialCommand.length, insertionPosition).toLowerCase() === partialCommand.toLowerCase()) {
+        currentInput = currentInput.slice(0, insertionPosition - partialCommand.length) + currentInput.slice(insertionPosition);
+        insertionPosition -= partialCommand.length;
+      }
+    }
+    const updatedInput = currentInput.slice(0, insertionPosition) + newText + currentInput.slice(insertionPosition);
+    const updatedCursorPosition = insertionPosition + newText.length;
 
     lastTranscriptLengthRef.current = transcript.length;
 
     if (sendEvent?.type === "send" && !isLoading) {
-      const start = insertionStart ?? 0;
+      const start = Math.min(insertionStart ?? 0, updatedCursorPosition);
       const dictatedDraft = updatedInput.slice(start, updatedCursorPosition);
       const message = updatedInput.slice(0, start)
-        + stripMagicPhraseCommands(dictatedDraft, phraseEvents)
+        + stripMagicPhraseCommands(dictatedDraft, phraseEvents.filter(event => event.type === "wake"))
+          .replace(/[\s.,!?;:]+$/, "")
         + updatedInput.slice(updatedCursorPosition);
       void handleSend(message);
       return;
@@ -915,10 +929,22 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
             ref={textareaRef}
             value={input}
             onChange={(e) => {
-              setInput(e.target.value);
+              const nextInput = e.target.value;
               if (voiceInsertionStartRef.current !== null) {
+                let editStart = 0;
+                while (editStart < input.length && editStart < nextInput.length && input[editStart] === nextInput[editStart]) editStart++;
+                let oldEnd = input.length;
+                let newEnd = nextInput.length;
+                while (oldEnd > editStart && newEnd > editStart && input[oldEnd - 1] === nextInput[newEnd - 1]) {
+                  oldEnd--;
+                  newEnd--;
+                }
+                const start = voiceInsertionStartRef.current;
+                const rebasedStart = oldEnd <= start ? start + newEnd - oldEnd : editStart < start ? editStart : start;
+                voiceInsertionStartRef.current = Math.min(rebasedStart, e.target.selectionStart);
                 cursorPositionRef.current = e.target.selectionStart;
               }
+              setInput(nextInput);
               // Clear ghost text when user starts typing
               if (ghostText !== null) {
                 setGhostText(null);
