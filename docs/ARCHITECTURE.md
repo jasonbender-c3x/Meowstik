@@ -93,6 +93,11 @@ are reported independently so RDAP results remain useful when GoDaddy is
 unavailable. The `domain_search` Gemini/JIT tool uses the same service; neither
 path registers domains or exposes RDAP registrant contact data.
 
+Read to Me sends narration text to `/api/speech/tts`. The client decodes the
+returned audio and uses the AudioContext playback clock and decoded duration to
+estimate word timing from syllable counts. No alignment timestamps are returned
+by the provider or sent to the server.
+
 ---
 
 ## Directory Structure

@@ -52,7 +52,7 @@ interface TTSContextValue {
   isAudioUnlocked: boolean;
   playTestTone: () => Promise<boolean>;
   registerHDAudio: (audio: HTMLAudioElement | null) => void;
-  playAudioBase64: (base64: string, mimeType?: string) => Promise<boolean>;
+  playAudioBase64: (base64: string, mimeType?: string, onProgress?: (time: number, duration: number) => void) => Promise<boolean>;
 }
 
 const TTSContext = createContext<TTSContextValue | undefined>(undefined);
@@ -118,6 +118,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioQueueRef = useRef<AudioQueueItem[]>([]);
   const isProcessingQueueRef = useRef(false);
   // Bumped by stopSpeaking() to invalidate any in-flight queue work: workers
@@ -169,6 +170,10 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       }
       activeSourceRef.current = null;
     }
+    if (progressTimerRef.current !== null) {
+      clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
+    }
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -180,6 +185,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   const playAudioBase64 = useCallback(async (
     base64: string,
     mimeType?: string,
+    onProgress?: (time: number, duration: number) => void,
     generation: number = queueGenerationRef.current,
   ): Promise<boolean> => {
     const isCurrent = () => generation === queueGenerationRef.current;
@@ -201,6 +207,11 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       const audioBuffer = await ctx.decodeAudioData(bytes.buffer.slice(0));
       if (!isCurrent()) return false;
 
+      if (progressTimerRef.current !== null) {
+        clearInterval(progressTimerRef.current);
+        progressTimerRef.current = null;
+      }
+
       return new Promise<boolean>((resolve) => {
         const source = ctx.createBufferSource();
         source.buffer = audioBuffer;
@@ -213,12 +224,23 @@ export function TTSProvider({ children }: { children: ReactNode }) {
           // a newer source may already have taken over.
           if (activeSourceRef.current === source) {
             activeSourceRef.current = null;
+            if (progressTimerRef.current !== null) {
+              clearInterval(progressTimerRef.current);
+              progressTimerRef.current = null;
+            }
             setIsSpeaking(false);
           }
           resolve(true);
         };
 
         source.start(0);
+        if (onProgress) {
+          const startedAt = ctx.currentTime;
+          onProgress(0, audioBuffer.duration);
+          progressTimerRef.current = setInterval(() => {
+            onProgress(ctx.currentTime - startedAt, audioBuffer.duration);
+          }, 50);
+        }
       });
     } catch (err) {
       console.error("[TTS] HD Playback failed:", mimeType || "audio/mpeg", err);
@@ -304,6 +326,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
               const played = await playAudioBase64(
                 data.audioBase64,
                 data.mimeType || "audio/mpeg",
+                undefined,
                 generation,
               );
               if (!isCurrent()) break;
@@ -327,7 +350,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
             }
           }
         } else {
-          await playAudioBase64(item.content, item.mimeType, generation);
+          await playAudioBase64(item.content, item.mimeType, undefined, generation);
           if (!isCurrent()) break;
         }
       }
