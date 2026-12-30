@@ -25,16 +25,22 @@ accidentally undo.
   Route speech through the shared `tts-context` queue; cancel in-flight TTS
   on stop (AbortController + generation guard) so stopped speech never plays
   late.
-- The extension's fake "hands-free" bar was removed on purpose — Jason clicks
-  the microphone himself. Do not re-add wake-word UI that is not actually
-  listening.
+- The extension's fake "hands-free" bar is still present in this checkout.
+  Its removal is pending (PR #301): Jason clicks the microphone himself.
+  Do not add wake-word UI that is not actually listening.
 
 ## Terminal speech safety
 
-Only plain, single `gh` commands may have their output spoken. Credential-
-producing subcommands (`gh auth token`, secret/env dumps), environment
-assignments, and compound pipelines (`;`, `&&`, `|`, `$(...)`, redirects) are
-blocked, and sensitive tokens are redacted before broadcast (PR #301).
+Required policy (pending implementation in PR #301): only plain, single `gh`
+commands may have their output spoken. Credential-producing subcommands
+(`gh auth token`, secret/env dumps), environment assignments, and compound
+pipelines (`;`, `&&`, `|`, `$(...)`, redirects) must be excluded from speech,
+and sensitive tokens must be redacted before broadcast.
+
+The current terminal routes match commands beginning with `gh` or `env gh`
+without those restrictions, and speech broadcast does not redact tokens.
+Do not rely on these safeguards being enforced or expose sensitive output to
+terminal speech.
 `splitTextForTTS` must preserve multiline output (e.g. `gh` table rows) —
 regression-test any change to chunking.
 
