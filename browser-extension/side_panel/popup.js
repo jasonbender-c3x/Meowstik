@@ -3,15 +3,22 @@
  * Integrated with Native Downloader for Markdown Exports
  */
 
+import { SidePanelCatCompanion } from './companion-avatar.js';
+
 class MeowstikPopup {
   constructor() {
     this.setupUI();
+    this.companion = new SidePanelCatCompanion(this.companionMount, this.companionBadge);
     this.setupListeners();
     this.initAudio();
     this.refreshConnectionStatus();
   }
 
   setupUI() {
+    this.companionMount = document.getElementById('companion-avatar-mount');
+    this.companionBadge = document.getElementById('companion-mode-badge');
+    this.shareTabToggle = document.getElementById('share-active-tab-toggle');
+    this.shareTabState = document.getElementById('share-active-tab-state');
     this.chatContainer = document.getElementById('chat-messages');
     this.userInput = document.getElementById('chat-input');
     this.sendBtn = document.getElementById('send-btn');
@@ -54,12 +61,36 @@ class MeowstikPopup {
       this.exportBtn.addEventListener('click', () => this.exportCurrentChat());
     }
 
+    this.shareTabToggle?.addEventListener('change', () => {
+      const enabled = !!this.shareTabToggle.checked;
+      if (this.shareTabState) {
+        this.shareTabState.textContent = enabled ? 'Active' : 'Gated';
+        this.shareTabState.classList.toggle('active', enabled);
+      }
+      chrome.storage?.local?.set({ shareActiveTabContext: enabled });
+    });
+
+    chrome.storage?.local?.get(['shareActiveTabContext'], (stored) => {
+      const enabled = !!stored?.shareActiveTabContext;
+      if (this.shareTabToggle) this.shareTabToggle.checked = enabled;
+      if (this.shareTabState) {
+        this.shareTabState.textContent = enabled ? 'Active' : 'Gated';
+        this.shareTabState.classList.toggle('active', enabled);
+      }
+    });
+
     // Listen for messages from background/content scripts
     chrome.runtime.onMessage.addListener((message) => {
       if (message.type === 'new_ai_response') {
         this.appendMessage('ai', message.content);
+        this.companion?.triggerSpeechPulse(Math.min(5000, Math.max(1400, (message.content?.length || 40) * 35)));
       } else if (message.type === 'connection_status') {
         this.updateConnectionStatus(message);
+      } else if (message.type === 'companion_state' && message.mode) {
+        this.companion?.setMode(message.mode);
+        if (typeof message.mouthOpen === 'number') {
+          this.companion?.setMouthOpen(message.mouthOpen);
+        }
       }
     });
   }
@@ -154,13 +185,18 @@ class MeowstikPopup {
 
     this.appendMessage('user', text);
     this.userInput.value = '';
+    this.companion?.setMode('thinking');
 
     // Send to background service worker for processing
     chrome.runtime.sendMessage({
       type: 'process_chat',
-      content: text
+      content: text,
+      shareActiveTab: !!this.shareTabToggle?.checked
     }, () => {
-      if (chrome.runtime.lastError) this.showNotification('Chat is unavailable.');
+      if (chrome.runtime.lastError) {
+        this.companion?.setMode('idle');
+        this.showNotification('Chat is unavailable.');
+      }
     });
   }
 

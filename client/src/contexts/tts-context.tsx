@@ -14,6 +14,8 @@ import { sanitizeForSpeech, sanitizeForStyledSpeech } from "@/features/chat/stre
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { sanitizeTextForTTS, type VerbosityMode } from "@shared/tts";
 import { playLocalFirst, requestLocalSpeech } from "@/lib/local-tts";
+import { companionBus } from "@/lib/companion-bus";
+import { LipSyncAnalyzer } from "@/lib/lip-sync-analyzer";
 
 export type { VerbosityMode };
 
@@ -119,6 +121,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const lipSyncRef = useRef<LipSyncAnalyzer | null>(null);
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioQueueRef = useRef<AudioQueueItem[]>([]);
   const isProcessingQueueRef = useRef(false);
@@ -136,6 +139,21 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     localStorage.setItem(VERBOSITY_STORAGE_KEY, verbosityMode);
   }, [verbosityMode]);
+
+  const getOrCreateLipSync = useCallback(() => {
+    if (!lipSyncRef.current) {
+      lipSyncRef.current = new LipSyncAnalyzer((metrics) => {
+        companionBus.setLipSync(metrics);
+      });
+    }
+    return lipSyncRef.current;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      lipSyncRef.current?.stop();
+    };
+  }, []);
 
   const getOrCreateAudioContext = useCallback(() => {
     if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
@@ -178,6 +196,8 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
+    lipSyncRef.current?.stop();
+    companionBus.setMode("idle", "");
     setIsSpeaking(false);
     setIsPaused(false);
     setIsUsingBrowserTTS(false);
@@ -216,8 +236,17 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       return new Promise<boolean>((resolve) => {
         const source = ctx.createBufferSource();
         source.buffer = audioBuffer;
-        source.connect(ctx.destination);
+        const lipSync = getOrCreateLipSync();
+        try {
+          const analyser = lipSync.ensureAnalyser(ctx);
+          source.connect(analyser);
+          lipSync.startAnalyser();
+        } catch {
+          source.connect(ctx.destination);
+          lipSync.startSynthetic();
+        }
         activeSourceRef.current = source;
+        companionBus.setMode("speaking", "Speaking…");
         setIsSpeaking(true);
 
         source.onended = () => {
@@ -229,6 +258,8 @@ export function TTSProvider({ children }: { children: ReactNode }) {
               clearInterval(progressTimerRef.current);
               progressTimerRef.current = null;
             }
+            lipSync.stop();
+            companionBus.setMode("idle", "");
             setIsSpeaking(false);
           }
           resolve(true);
@@ -245,10 +276,14 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       });
     } catch (err) {
       console.error("[TTS] HD Playback failed:", mimeType || "audio/mpeg", err);
-      if (isCurrent()) setIsSpeaking(false);
+      if (isCurrent()) {
+        lipSyncRef.current?.stop();
+        companionBus.setMode("idle", "");
+        setIsSpeaking(false);
+      }
       return false;
     }
-  }, [getOrCreateAudioContext]);
+  }, [getOrCreateAudioContext, getOrCreateLipSync]);
 
   // Only used when the user explicitly selected browser TTS mode. There is
   // no generated fallback audio: if HD generation/playback fails, the text
@@ -273,21 +308,27 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       utterance.onstart = () => {
         setIsSpeaking(true);
         setIsUsingBrowserTTS(true);
+        companionBus.setMode("speaking", "Speaking…");
+        getOrCreateLipSync().startSynthetic();
       };
       utterance.onend = () => {
+        lipSyncRef.current?.stop();
+        companionBus.setMode("idle", "");
         setIsSpeaking(false);
         setIsUsingBrowserTTS(false);
         resolve(true);
       };
       utterance.onerror = (event) => {
         console.error("[TTS] Browser fallback failed:", event.error);
+        lipSyncRef.current?.stop();
+        companionBus.setMode("idle", "");
         setIsSpeaking(false);
         setIsUsingBrowserTTS(false);
         resolve(false);
       };
       window.speechSynthesis.speak(utterance);
     });
-  }, []);
+  }, [getOrCreateLipSync]);
 
   const processQueue = useCallback(async () => {
     if (isProcessingQueueRef.current || audioQueueRef.current.length === 0) return;
@@ -437,14 +478,23 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   const pauseSpeaking = useCallback(() => {
     if (audioContextRef.current) audioContextRef.current.suspend();
     if (window.speechSynthesis.speaking) window.speechSynthesis.pause();
+    lipSyncRef.current?.stop();
+    companionBus.setMode("idle", "Paused");
     setIsPaused(true);
   }, []);
 
   const resumeSpeaking = useCallback(() => {
     if (audioContextRef.current) audioContextRef.current.resume();
     if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+    if (activeSourceRef.current) {
+      companionBus.setMode("speaking", "Speaking…");
+      getOrCreateLipSync().startAnalyser();
+    } else if (window.speechSynthesis.speaking) {
+      companionBus.setMode("speaking", "Speaking…");
+      getOrCreateLipSync().startSynthetic();
+    }
     setIsPaused(false);
-  }, []);
+  }, [getOrCreateLipSync]);
 
   const setVerbosityMode = useCallback((mode: VerbosityMode) => {
     setVerbosityModeState(mode);
