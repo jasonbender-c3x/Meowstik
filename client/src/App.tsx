@@ -121,6 +121,7 @@ import NetworkingPage from "@/pages/networking";
 import DomainsPage from "@/pages/domains";
 import SnapshotsPage from "@/pages/snapshots";
 import PersonalityPacksPage from "@/pages/personality-packs";
+import ExperimentsPage from "@/pages/experiments";
 import McpInspectorPage from "@/pages/mcp-inspector";
 
 import { TTSProvider } from "@/contexts/tts-context";
@@ -190,6 +191,10 @@ function Router() {
         {() => <ProtectedRoute><MusicGenerationPage /></ProtectedRoute>}
       </Route>
 
+      <Route path="/experiments">
+        {() => <ProtectedRoute><ExperimentsPage /></ProtectedRoute>}
+      </Route>
+      
       <Route path="/speech">{() => { window.location.href = '/voice-lab'; return null; }}</Route>
 
       <Route path="/voice-lab">

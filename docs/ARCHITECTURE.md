@@ -98,6 +98,14 @@ returned audio and uses the AudioContext playback clock and decoded duration to
 estimate word timing from syllable counts. No alignment timestamps are returned
 by the provider or sent to the server.
 
+The experiments arena is separate from chat: the browser sends one authenticated,
+CSRF-protected and rate-limited request per turn to `/api/experiments/turn`.
+The experiment CSRF token endpoint is excluded from the service-worker cache.
+The server validates bounded prompt and transcript data and calls Vertex AI
+without tools, chat history, or persistent experiment storage. The browser
+alternates the two configurations and stops after the requested turn limit or
+when the user stops it; an already submitted provider request may still finish.
+
 ---
 
 ## Directory Structure
