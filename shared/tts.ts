@@ -3,8 +3,7 @@
  * SHARED TTS TEXT HELPERS
  * =============================================================================
  *
- * Speech preparation for the voice chain. The voice is Google Chirp 3 HD
- * (see server/integrations/expressive-tts.ts).
+ * Speech preparation for the Google and optional ElevenLabs voice chains.
  *
  * CALLING CONTRACT — READ THIS BEFORE USING sanitizeTextForTTS:
  * ------------------------------------------------------------

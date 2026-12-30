@@ -54,7 +54,7 @@ The core loop: user sends a message → Gemini generates a response with optiona
 
 ---
 
-## ✅ Voice Synthesis — Google Cloud TTS (Chirp3-HD)
+## ✅ Voice Synthesis — Google Cloud TTS and ElevenLabs
 
 **Status: Active**
 
@@ -64,6 +64,10 @@ High-quality voice output using Google's 2025 Chirp3-HD neural voices. See [TTS.
 - Expressive style tags: `[style: cheerful]`, `[style: sad]`, `[style: tense]`, etc.
 - Plain text input — no SSML required
 - `say` tool: AI can trigger voice output mid-conversation
+- Optional ElevenLabs personas switch by style or per `say` call; configure
+  their voice IDs and provider as described in [Integrations](./INTEGRATIONS.md#elevenlabs-tts-optional).
+  Experimental mode can alternate characters; speech settings previews do not
+  change the server's default provider.
 - Optional local Piper CPU synthesis for client fallback speech; Web Speech remains the fallback when Piper is unavailable
 - Read to Me shows its narration and approximately highlights the active word during generated audio playback. Timing is estimated from decoded audio duration and syllable counts, not provider timestamps or forced alignment; other speech surfaces do not yet highlight words.
 - Chat speech honors the Settings page Text-to-Speech toggle, API/browser mode, and selected API voice

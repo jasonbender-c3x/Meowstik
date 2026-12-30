@@ -16,10 +16,9 @@ describe("implicit turn termination tool declarations", () => {
     ["gemini-tools", geminiFunctionDeclarations],
     ["gemini-tools-guest", guestToolDeclarations],
   ] as const) {
-    it(`${label} does not declare end_turn, say, or write`, () => {
+    it(`${label} does not declare end_turn or write`, () => {
       const names = decls.map((d) => d.name);
       expect(names).not.toContain("end_turn");
-      expect(names).not.toContain("say");
       expect(names).not.toContain("write");
     });
 
@@ -29,6 +28,12 @@ describe("implicit turn termination tool declarations", () => {
       }
     });
   }
+
+  it("makes say available to authenticated JIT requests but not guests", async () => {
+    const result = await jitToolProtocol.selectToolDeclarations("Hello", geminiFunctionDeclarations);
+    expect(result.declarations.map((d) => d.name)).toContain("say");
+    expect(guestToolDeclarations.map((d) => d.name)).not.toContain("say");
+  });
 
   it("exposes NotebookLM MCP tools to authenticated chats", () => {
     const names = geminiFunctionDeclarations.map((d) => d.name);
