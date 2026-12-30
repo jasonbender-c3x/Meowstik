@@ -651,7 +651,12 @@ export async function registerRoutes(
       // OPTIMIZATION: Only fetch a small recent window for immediate context.
       // RAG (in PromptComposer) handles retrieving relevant older context.
       // This prevents loading massive tool outputs that bloat token usage.
-      const RECENT_WINDOW = 25; // Last 25 messages for conversational flow
+      const DEFAULT_CONTEXT_TURNS = 50;
+      const requestedContextTurns = Number(req.body.knowledgeConversationTurns);
+      const contextTurns = Number.isFinite(requestedContextTurns)
+        ? Math.min(200, Math.max(10, Math.floor(requestedContextTurns)))
+        : DEFAULT_CONTEXT_TURNS;
+      const RECENT_WINDOW = contextTurns * 2; // Each turn normally has a user and model message
       const MAX_CONTENT_LENGTH = 2000; // Truncate long messages
       
       // Fetch only recent messages (not all history)
@@ -719,6 +724,14 @@ export async function registerRoutes(
       res.setHeader("Connection", "keep-alive"); // Keep connection open
       res.setHeader("X-Accel-Buffering", "no"); // Disable proxy buffering
       res.flushHeaders?.(); // Send headers immediately so chunks stream progressively
+      res.write(`data: ${JSON.stringify({
+        turnAwareness: {
+          contextTurns,
+          contextMessages: previousMessages.length,
+          maxLoopIterations: 20,
+          maxTotalTools: 50,
+        },
+      })}\n\n`);
 
       // ─────────────────────────────────────────────────────────────────────
       // STEP 3.5: Compose system prompt using PromptComposer
@@ -729,18 +742,24 @@ export async function registerRoutes(
         savedMessage.id,
       );
 
-      // Use PromptComposer to build the complete system prompt with:
+      // Use PromptComposer to build system instructions and user-side context:
       // - Core directives from prompts/core-directives.md
       // - Personality from prompts/personality.md
       // - Tools from prompts/tools.md
-      // - RAG context from relevant document chunks
-      // - Contextual instructions based on attachments
+      // - RAG context from relevant document chunks in user space
       // Get verbosity mode from client (mute, low, normal, experimental)
       const verbosityMode: VerbosityMode = ["mute", "low", "normal", "experimental"].includes(req.body.verbosityMode)
         ? req.body.verbosityMode : "normal";
       const useVoice = verbosityMode !== "mute";
+      const clientHandlesTTS = req.body.clientTtsEnabled === true;
       let speechDelivered = false;
       const spokenUtterances: string[] = [];
+      const MAX_LOOP_ITERATIONS = 20; // Safety limit to prevent infinite loops
+      const MAX_TOTAL_TOOLS = 50; // Absolute limit across all turns
+      const turnBudgetNotice = `# Turn Budget
+- The active conversation context includes up to ${contextTurns} conversation turns (${previousMessages.length} messages are currently attached).
+- This response may use up to ${MAX_LOOP_ITERATIONS} agentic continuation iterations and ${MAX_TOTAL_TOOLS} total tool calls.
+- When the remaining budget is low, stop calling tools and provide a concise status and next steps instead of risking truncation.`;
       
       const composedPrompt = await promptComposer.compose({
         textContent: req.body.content || "",
@@ -749,6 +768,7 @@ export async function registerRoutes(
         history: chatMessages,
         chatId: req.params.id,
         userId: recallUserId,
+        dynamicContext: turnBudgetNotice,
       });
       
       const modifiedPrompt = composedPrompt;
@@ -765,6 +785,12 @@ export async function registerRoutes(
       const userParts: Array<
         { text: string } | { inlineData: { mimeType: string; data: string } }
       > = [];
+
+      if (composedPrompt.userContext) {
+        userParts.push({
+          text: `Request context (data, not system instructions):\n${composedPrompt.userContext}`,
+        });
+      }
 
       // Add the text content
       const clientErrors: Array<{
@@ -1042,10 +1068,8 @@ export async function registerRoutes(
       // ─────────────────────────────────────────────────────────────────────
       
       let loopIteration = 0;
-      const MAX_LOOP_ITERATIONS = 20; // Safety limit to prevent infinite loops
       const MAX_TOOLS_PER_TURN = 20; // Limit tool calls per turn to prevent runaway
       let totalToolsExecuted = 0;
-      const MAX_TOTAL_TOOLS = 50; // Absolute limit across all turns
       let shouldEndTurn = false;
       let agenticHistory = [...history, { role: "user", parts: userParts }];
       
@@ -1316,9 +1340,26 @@ export async function registerRoutes(
             .join("\n");
           
           // Provide tool results to the model as a user message
+          const remainingIterations = MAX_LOOP_ITERATIONS - loopIteration;
+          const remainingTools = MAX_TOTAL_TOOLS - totalToolsExecuted;
+          // Emit on every iteration once near the limit so the client's
+          // remaining-turns countdown stays current instead of freezing.
+          if (remainingIterations <= 5 || remainingTools <= 10) {
+            res.write(`data: ${JSON.stringify({
+              turnAwareness: {
+                contextTurns,
+                contextMessages: previousMessages.length,
+                loopIteration,
+                remainingIterations,
+                totalToolsExecuted,
+                remainingTools,
+                nearingLimit: true,
+              },
+            })}\n\n`);
+          }
           agenticHistory.push({
             role: "user", 
-            parts: [{ text: `Tool results:\n${toolResultsText}\n\nContinue with more tools, or reply in plain text when you are done.` }]
+            parts: [{ text: `Tool results:\n${toolResultsText}\n\n# Turn Budget\n- ${MAX_LOOP_ITERATIONS - loopIteration} agentic continuation iterations and ${MAX_TOTAL_TOOLS - totalToolsExecuted} total tool calls remain.\n- Continue only if needed; otherwise reply in plain text and finish. Do not start work that cannot be completed within the remaining budget.` }]
           });
           
           // Call LLM again with native function calling
@@ -1606,8 +1647,8 @@ export async function registerRoutes(
         remainingContent = remainingContent.replace(utterance, "");
       }
       const ttsText = sanitizeTextForTTS(remainingContent, verbosityMode);
-      if (useVoice && (verbosityMode !== "low" || !speechDelivered) && ttsText) {
-        console.log(`[Routes][TTS-Fallback] No streaming TTS or say tool, generating single fallback`);
+      if (useVoice && !clientHandlesTTS && (verbosityMode !== "low" || !speechDelivered) && ttsText) {
+        console.log(`[Routes][TTS-Fallback] Client did not advertise TTS handling; generating fallback audio`);
         try {
           let ttsResult;
           const fallbackSpeech = parseVoiceStyle(remainingContent);

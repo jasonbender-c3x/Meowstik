@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Menu, AlertTriangle, Code2, Terminal, PanelRight, PanelRightClose } from "lucide-react";
 import { VerbositySlider } from "@/components/ui/verbosity-slider";
 import { LocalDriveButton } from "@/components/ui/local-drive-button";
@@ -57,6 +58,7 @@ export default function ChatPage() {
     loadMoreMessages,
     handleSendMessage,
     handleStopGeneration,
+    turnAwareness,
   } = useChat({
     currentChatId,
     chats,
@@ -117,7 +119,9 @@ export default function ChatPage() {
           const data = await res.json();
           setErrorCount(data.errorCount || 0);
         }
-      } catch {}
+      } catch (error) {
+        console.warn("[Status] Failed to check errors:", error);
+      }
     };
     checkErrors();
     const interval = setInterval(checkErrors, 30000);
@@ -160,6 +164,16 @@ export default function ChatPage() {
                 </div>
                 <div className="flex items-center gap-1">
                   <LocalDriveButton />
+                  {turnAwareness && (
+                    <Badge
+                      variant={turnAwareness.nearingLimit ? "destructive" : "outline"}
+                      title={`Context: ${turnAwareness.contextMessages} messages from ${turnAwareness.contextTurns} configured turns`}
+                    >
+                      {turnAwareness.nearingLimit
+                        ? `${turnAwareness.remainingIterations ?? 0} loop turns left`
+                        : `${turnAwareness.contextMessages}/${turnAwareness.contextTurns * 2} context`}
+                    </Badge>
+                  )}
                   {(errorCount > 0 || executionErrorInteractionId || executionErrorMessageId) && (
                     <Button
                       variant="ghost"
@@ -178,6 +192,16 @@ export default function ChatPage() {
 
               {/* Desktop header controls */}
               <div className="hidden lg:flex absolute top-4 right-4 z-30 gap-2 items-center">
+                {turnAwareness && (
+                  <Badge
+                    variant={turnAwareness.nearingLimit ? "destructive" : "outline"}
+                    title={`Context: ${turnAwareness.contextMessages} messages from ${turnAwareness.contextTurns} configured turns`}
+                  >
+                    {turnAwareness.nearingLimit
+                      ? `${turnAwareness.remainingIterations ?? 0} loop turns left`
+                      : `${turnAwareness.contextMessages}/${turnAwareness.contextTurns * 2} context`}
+                  </Badge>
+                )}
                 <div className="flex items-center gap-1 rounded-full border bg-background/80 p-1 backdrop-blur">
                   <Button
                     variant={

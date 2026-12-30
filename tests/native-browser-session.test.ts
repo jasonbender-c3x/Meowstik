@@ -51,4 +51,16 @@ describe("NativeBrowserSessionService", () => {
     })).resolves.toMatchObject({ success: true });
     expect(page.mouse.click).toHaveBeenCalledWith(10, 20, { button: "left" });
   });
+
+  it("closes an existing browser before replacing a session", async () => {
+    const service = new NativeBrowserSessionService();
+    const context = { newPage: vi.fn(async () => page) };
+    (browser as any).newContext = vi.fn(async () => context);
+
+    await service.createSession("browser-1", "owner-1");
+    await service.createSession("browser-1", "owner-1");
+
+    expect(browser.close).toHaveBeenCalledTimes(1);
+    expect(service.ownsSession("browser-1", "owner-1")).toBe(true);
+  });
 });

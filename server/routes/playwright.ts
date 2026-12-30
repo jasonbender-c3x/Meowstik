@@ -4,22 +4,9 @@ import { chromium, Browser, BrowserContext, Page } from "playwright";
 import { z } from "zod";
 import * as fs from "fs";
 import * as path from "path";
-import { execSync } from "child_process";
+import { getBrowserExecutablePath } from "../services/browser-executable";
 
 const router = Router();
-
-function getChromiumExecutablePath(): string | undefined {
-  if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH) {
-    return process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
-  }
-  try {
-    const chromiumPath = execSync("which chromium", { encoding: "utf-8" }).trim();
-    if (chromiumPath && fs.existsSync(chromiumPath)) {
-      return chromiumPath;
-    }
-  } catch {}
-  return undefined;
-}
 
 const SCREENSHOTS_DIR = path.join(process.cwd(), ".local", "playwright-screenshots");
 
@@ -88,7 +75,7 @@ async function getOrCreateSession(sessionId: string, headless: boolean = true): 
   
   const browser = await chromium.launch({ 
     headless,
-    executablePath: getChromiumExecutablePath(),
+    executablePath: getBrowserExecutablePath(),
     args: ['--no-sandbox', '--disable-setuid-sandbox']
   });
   const context = await browser.newContext({
@@ -428,16 +415,9 @@ router.post("/touch", async (req, res) => {
       return res.status(400).json({ success: false, error: "Session not found or expired. Navigate first." });
     }
     
-    // Playwright supports touch via tap or by emulating touchscreens
-    // For simplicity, we'll assume the page has touch emulation enabled or use mouse tap as fallback
-    try {
-      await session.page.touchscreen.tap(x, y);
-      res.json({ success: true, sessionId, message: `Tapped at ${x},${y}` });
-    } catch (e) {
-      // Fallback to mouse click if touchscreen not enabled
-      await session.page.mouse.click(x, y);
-      res.json({ success: true, sessionId, message: `Clicked (fallback) at ${x},${y}` });
-    }
+    await session.page.mouse.move(x, y);
+    await session.page.mouse.click(x, y);
+    res.json({ success: true, sessionId, message: `Tapped at ${x},${y}` });
   } catch (error) {
     console.error("[Playwright] Touch error:", error);
     res.json({ success: false, error: error instanceof Error ? error.message : "Touch failed" });

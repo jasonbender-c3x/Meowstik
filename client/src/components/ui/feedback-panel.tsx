@@ -1,13 +1,13 @@
 
 /**
  * Feedback Panel Component
- * 
+ *
  * Provides user feedback collection for AI responses:
  * - Quick thumbs up/down rating
  * - Expandable form for detailed feedback
  * - Categories: accuracy, helpfulness, clarity, completeness
  * - Free-form text input
- * 
+ *
  * This is the backbone for the evolution system:
  * User feedback → Stored → Analyzed → Generates improvements → PR for review
  */
@@ -29,9 +29,9 @@ export interface FeedbackData {
   rating: "positive" | "negative" | null;
   categories: {
     accuracy: number;      // 1-5 scale
-    helpfulness: number;   
-    clarity: number;       
-    completeness: number;  
+    helpfulness: number;
+    clarity: number;
+    completeness: number;
   };
   likedAspects: string[];
   dislikedAspects: string[];
@@ -94,7 +94,7 @@ interface RatingButtonProps {
 
 function RatingButton({ type, selected, onClick }: RatingButtonProps) {
   const Icon = type === "positive" ? ThumbsUp : ThumbsDown;
-  
+
   return (
     <Button
       variant="ghost"
@@ -162,8 +162,8 @@ function CategorySlider({ label, value, onChange }: CategorySliderProps) {
             onClick={() => onChange(n)}
             className={cn(
               "w-8 h-8 rounded-md text-xs font-medium transition-all",
-              value >= n 
-                ? "bg-primary text-primary-foreground" 
+              value >= n
+                ? "bg-primary text-primary-foreground"
                 : "bg-muted text-muted-foreground hover:bg-muted/80"
             )}
             data-testid={`slider-${label.toLowerCase()}-${n}`}
@@ -205,7 +205,7 @@ export function FeedbackPanel({ messageId, chatId, promptSnapshot, responseSnaps
   const handleRating = (type: "positive" | "negative") => {
     const newRating = rating === type ? null : type;
     setRating(newRating);
-    
+
     // Auto-expand on first rating
     if (newRating && !isExpanded) {
       setIsExpanded(true);
@@ -214,14 +214,14 @@ export function FeedbackPanel({ messageId, chatId, promptSnapshot, responseSnaps
 
   const toggleAspect = (aspect: string, type: "liked" | "disliked") => {
     if (type === "liked") {
-      setLikedAspects(prev => 
-        prev.includes(aspect) 
+      setLikedAspects(prev =>
+        prev.includes(aspect)
           ? prev.filter(a => a !== aspect)
           : [...prev, aspect]
       );
     } else {
-      setDislikedAspects(prev => 
-        prev.includes(aspect) 
+      setDislikedAspects(prev =>
+        prev.includes(aspect)
           ? prev.filter(a => a !== aspect)
           : [...prev, aspect]
       );
@@ -231,7 +231,7 @@ export function FeedbackPanel({ messageId, chatId, promptSnapshot, responseSnaps
   const handleSubmit = async () => {
     setIsSubmitting(true);
     setError(null);
-    
+
     const feedback: FeedbackData = {
       messageId,
       chatId,
@@ -243,19 +243,19 @@ export function FeedbackPanel({ messageId, chatId, promptSnapshot, responseSnaps
       promptSnapshot,
       responseSnapshot,
     };
-    
+
     try {
       const response = await fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(feedback),
       });
-      
+
       if (!response.ok) {
         const data = await response.json();
         throw new Error(data.error || "Failed to submit feedback");
       }
-      
+
       onSubmit?.(feedback);
       setSubmitted(true);
       setIsExpanded(false);
@@ -281,7 +281,7 @@ export function FeedbackPanel({ messageId, chatId, promptSnapshot, responseSnaps
     return (
       <div className={cn("flex items-center gap-2 text-sm text-muted-foreground", className)}>
         <span>Thanks for your feedback!</span>
-        <button 
+        <button
           onClick={handleReset}
           className="text-xs underline hover:text-foreground"
           data-testid="feedback-reset"
@@ -296,17 +296,17 @@ export function FeedbackPanel({ messageId, chatId, promptSnapshot, responseSnaps
     <div className={cn("", className)} data-testid="feedback-panel">
       {/* Quick Rating Row */}
       <div className="flex items-center gap-2">
-        <RatingButton 
-          type="positive" 
-          selected={rating === "positive"} 
-          onClick={() => handleRating("positive")} 
+        <RatingButton
+          type="positive"
+          selected={rating === "positive"}
+          onClick={() => handleRating("positive")}
         />
-        <RatingButton 
-          type="negative" 
-          selected={rating === "negative"} 
-          onClick={() => handleRating("negative")} 
+        <RatingButton
+          type="negative"
+          selected={rating === "negative"}
+          onClick={() => handleRating("negative")}
         />
-        
+
         {rating && (
           <button
             onClick={() => setIsExpanded(!isExpanded)}
@@ -348,7 +348,7 @@ export function FeedbackPanel({ messageId, chatId, promptSnapshot, responseSnaps
               {/* What did you like? */}
               {(rating === "positive" || rating === null) && (
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">What did you like?</label>
+                  <span className="text-sm font-medium">What did you like?</span>
                   <div className="flex flex-wrap gap-2">
                     {positiveAspects.map((aspect) => (
                       <AspectChip
@@ -366,7 +366,7 @@ export function FeedbackPanel({ messageId, chatId, promptSnapshot, responseSnaps
               {/* What could be improved? */}
               {(rating === "negative" || rating === null) && (
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">What could be improved?</label>
+                  <span className="text-sm font-medium">What could be improved?</span>
                   <div className="flex flex-wrap gap-2">
                     {negativeAspects.map((aspect) => (
                       <AspectChip
@@ -383,7 +383,7 @@ export function FeedbackPanel({ messageId, chatId, promptSnapshot, responseSnaps
 
               {/* Category Ratings */}
               <div className="space-y-3">
-                <label className="text-sm font-medium">Rate specific aspects:</label>
+                <span className="text-sm font-medium">Rate specific aspects:</span>
                 <div className="space-y-2">
                   <CategorySlider
                     label="Accuracy"
@@ -410,7 +410,7 @@ export function FeedbackPanel({ messageId, chatId, promptSnapshot, responseSnaps
 
               {/* Freeform Text */}
               <div className="space-y-2">
-                <label className="text-sm font-medium">Anything else? (optional)</label>
+                <span className="text-sm font-medium">Anything else? (optional)</span>
                 <Textarea
                   value={freeformText}
                   onChange={(e) => setFreeformText(e.target.value)}

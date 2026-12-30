@@ -2,11 +2,12 @@ import { format } from "date-fns";
 import { useCallback, useMemo, useState } from "react";
 import { renderMarkdown } from "@/lib/markdown";
 import { useTTS } from "@/contexts/tts-context";
+import { Crown } from "lucide-react";
 
 interface ChatMessageProps {
   id?: string;
   chatId?: string;
-  role: "user" | "ai" | "assistant" | "system";
+  messageRole: "user" | "ai" | "assistant" | "system";
   content: string;
   createdAt?: string | number | Date | null;
   isThinking?: boolean;
@@ -16,12 +17,10 @@ interface ChatMessageProps {
 }
 
 export function ChatMessage({
-  id,
-  role,
+  messageRole,
   content,
   createdAt,
   isThinking,
-  feedback,
 }: ChatMessageProps) {
   const [copied, setCopied] = useState(false);
   const [isSpeakingLocal, setIsSpeakingLocal] = useState(false);
@@ -43,10 +42,25 @@ export function ChatMessage({
     }
   }, [isSpeakingLocal, content, speak, stopSpeaking]);
 
-  const isAI = role === "ai" || role === "assistant";
+  const isAI = messageRole === "ai" || messageRole === "assistant";
 
-  const bgClass = role === "user" ? "bg-background" : role === "system" ? "bg-muted/50" : "bg-card";
-  const avatar = isAI ? "😻" : role === "system" ? "⚙️" : "👨‍💻";
+  const bgClass = messageRole === "user" ? "bg-background" : messageRole === "system" ? "bg-muted/50" : "bg-card";
+  // The human here is the Unicreator, not a generic "user": a crown badge,
+  // not an emoji. Internal role strings stay "user"; this is display only.
+  const avatar = isAI ? (
+    "😻"
+  ) : messageRole === "system" ? (
+    "⚙️"
+  ) : (
+    <span
+      role="img"
+      aria-label="Unicreator"
+      title="Unicreator"
+      className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-primary"
+    >
+      <Crown className="h-4 w-4" aria-hidden="true" />
+    </span>
+  );
 
   const htmlContent = useMemo(() => renderMarkdown(content), [content]);
 

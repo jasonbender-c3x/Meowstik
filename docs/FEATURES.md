@@ -15,6 +15,27 @@ or create GitHub issues; the user reviews and triages items.
 
 ---
 
+## Experiments Arena
+
+The authenticated `/experiments` page runs a temporary conversation between two
+configurable system prompts. Set a topic, names, temperatures, and one to ten
+alternating turns; stop the run at any time. The conservative and progressive
+starter prompts are editable examples, not a scored contest: no winner is
+automatically declared or guaranteed. The transcript stays in the page and is
+cleared on a new run or reload. Each turn uses Vertex AI and may incur costs.
+
+---
+
+## MCP Inspector
+
+Administrators can open `/mcp-inspector` from the sidebar, load the tools of a
+registered MCP server, inspect descriptions and input schemas, and run a tool
+with JSON arguments after acknowledging that it may perform actions. Results,
+including tool errors, are shown as JSON. Discovery can start a local process;
+some registered commands may download packages.
+
+---
+
 ## ✅ Chat & Agentic Loop
 
 **Status: Active**
@@ -26,6 +47,10 @@ The core loop: user sends a message → Gemini generates a response with optiona
 - Message attachments (images, files)
 - Tool call visibility (UI shows each tool executing with timing)
 - Structured response parsing
+- Turn-limit awareness: the configured conversation context size is sent with each request,
+  shown in the chat header, and the model receives remaining agentic-loop/tool budgets.
+  Near-limit responses prompt the model to stop safely and summarize rather than being
+  silently truncated.
 
 ---
 
@@ -39,6 +64,23 @@ High-quality voice output using Google's 2025 Chirp3-HD neural voices. See [TTS.
 - Expressive style tags: `[style: cheerful]`, `[style: sad]`, `[style: tense]`, etc.
 - Plain text input — no SSML required
 - `say` tool: AI can trigger voice output mid-conversation
+- Read to Me shows its narration and approximately highlights the active word during generated audio playback. Timing is estimated from decoded audio duration and syllable counts, not provider timestamps or forced alignment; other speech surfaces do not yet highlight words.
+- Chat speech honors the Settings page Text-to-Speech toggle, API/browser mode, and selected API voice
+- Speech is split into sentence-sized audio requests instead of one response-sized file
+- No fallback audio is generated: if HD speech generation or playback fails, the text remains in chat and nothing is spoken (browser speech is used only when explicitly selected as the TTS mode)
+- Browser chat clients advertise streamed TTS handling so the server fallback is not duplicated for ordinary text responses
+
+### GitHub CLI output speech
+
+Completed local `gh ...` command results can be read from the terminal command
+path instead of captured from screen pixels. Meowstik strips terminal control
+sequences, splits the result into speech-sized chunks (multiline table rows
+included), and sends it through the existing Chirp/API TTS path. A speech-safety
+policy (`server/services/terminal-speech-policy.ts`) fails closed: only single
+plain `gh` commands are spoken — credential-producing subcommands such as
+`gh auth token`, env/secret dumps, and compound shell pipelines are never read
+aloud, and sensitive tokens are redacted from spoken output. Interactive PTY
+key echo is intentionally excluded from speech.
 
 ---
 
@@ -50,6 +92,22 @@ UI at `/voice-lab` for previewing all available voices in real time. Users can:
 - Listen to each voice with a test phrase
 - Set their preferred default voice
 - Preferences persisted per-user in `user_branding` table
+
+---
+
+## ◐ Voice Magic Phrases
+
+**Status: First-slice prototype**
+
+The chat microphone checks finalized speech transcripts locally for wake phrases
+(`"Hey Meowstik"` / `"Hey Meowstic"`) and send phrases (`"send"` / `"send it"`).
+A send phrase at the end submits the current editable draft hands-free and is
+omitted from the message text; periods are accepted as phrase boundaries. If
+auto-screenshot is enabled, a message is not sent unless screen capture succeeds,
+and a failed capture keeps the draft available for retry without overwriting edits
+made while capture was pending. Edits during dictation remain in the submitted
+draft even if they change the dictated text or its position. This prototype does
+not record or upload MP3 audio and does not provide cloud speaker diarization.
 
 ---
 
@@ -71,7 +129,7 @@ The AI uses style tags embedded in text to control TTS tone. See [TTS.md](./TTS.
 
 **Status: Active**
 
-Persistent memory stored in `logs/Short_Term_Memory.md` and managed by `server/services/prompt-composer.ts`. Injected into the system prompt on every turn so the AI always has session context.
+Persistent memory stored in `logs/Short_Term_Memory.md` and managed by `server/services/prompt-composer.ts`. Included in user-side context on every turn so the AI has session context without changing the system prompt.
 
 - AI appends to `logs/STM_APPEND.md`; `prompt-composer.ts` auto-merges it into the main memory file
 - `logs/cache.md` holds "thoughts forward" from the previous turn
@@ -222,6 +280,7 @@ Gemini-powered vision automation that analyzes screenshots to control the deskto
 - Takes a screenshot, analyzes it, determines where to click
 - Works without explicit coordinates — just describe what to do
 - Tools: `computer_screenshot` → `computer_click` / `computer_type` / `computer_key` / `computer_scroll`
+- Playwright kiosk touch input converts submitted page coordinates into an absolute mouse move and left click.
 
 ---
 
@@ -291,6 +350,8 @@ Real-time voice conversation using Gemini's Live API:
 - Microphone input with silence detection
 - Streaming bidirectional audio
 - Low-latency responses
+- Uses Vertex AI's `gemini-live-2.5-flash-native-audio` model by default; Gemini 3 is opt-in for video-capable sessions
+- Replacing a session ID closes its existing headed browser before launching a new one
 - Available at `/live` route
 
 ---
@@ -339,15 +400,29 @@ Make arbitrary HTTP requests from within a conversation:
 
 ---
 
-## ◐ JIT tool-context API
+## ◐ Domain Search
 
-**Status: Implemented as separate API; not wired into chat**
+**Status: Active** — available at `/domains` for authenticated users.
+
+- RDAP lookup displays the registrar and registry expiration date when published.
+- Optional GoDaddy API access checks domain availability, estimates domain value, and suggests available alternatives with indicative registration and renewal prices.
+- The suggested Afternic list price is an estimate, not a live seller asking price or guaranteed Buy Now offer. Broker links let users pursue a private sale; RDAP registrant contact data is not exposed.
+- The read-only `domain_search` Gemini/JIT tool exposes the same lookup. Searches never register or purchase domains.
+
+GoDaddy features require the server-side `GODADDY_API_TOKEN`; RDAP lookup does not. See [INTEGRATIONS.md](./INTEGRATIONS.md#domain-search--godaddy-and-rdap) for provider access and data limitations.
+
+---
+
+## ✅ JIT tool-context API
+
+**Status: Active**
 
 `server/services/jit-tool-protocol.ts` predicts tool categories from keywords,
 falling back to Gemini prediction when no keyword matches and a Gemini API key is
-available. `/api/jit/predict` returns predictions and `/api/jit/context` returns
-a compressed category-filtered manifest. The ordinary chat path instead uses
-the declarations in `server/gemini-tools.ts` and the tool dispatcher.
+available. Authenticated chat requests use request-scoped tool declarations;
+`/api/jit/predict` and `/api/jit/context` also expose predictions and compressed
+category-filtered manifests. Domain lookups are available in the `domains`
+category.
 
 ---
 

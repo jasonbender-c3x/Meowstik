@@ -81,7 +81,7 @@ export default function HelpPage() {
                 <div>
                   <h2 className="font-semibold text-lg mb-2">Welcome to Meowstik! 🐱</h2>
                   <p className="text-muted-foreground">
-                    Here you'll find answers to common questions and guidance on how to get the most out of your purrfect AI assistant.
+                    Here you&apos;ll find answers to common questions and guidance on how to get the most out of your purrfect AI assistant.
                   </p>
                 </div>
               </div>
@@ -163,7 +163,7 @@ export default function HelpPage() {
                 Need More Help?
               </h2>
               <p className="text-muted-foreground">
-                If you have additional questions or need personalized assistance, feel free to ask Meowstik directly in the chat. This curious cat is designed to help you with a wide range of tasks and questions. Just say "meow"! 🐾
+                If you have additional questions or need personalized assistance, feel free to ask Meowstik directly in the chat. This curious cat is designed to help you with a wide range of tasks and questions. Just say &quot;meow&quot;! 🐾
               </p>
             </div>
           </div>
