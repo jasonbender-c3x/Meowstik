@@ -46,6 +46,7 @@ import userAgentsRouter from "./user-agents";
 import personalityPacksRouter from "./personality-packs";
 import hardwareRouter from "./hardware";
 import todoRouter from "./todo";
+import thoughtsRouter from "./thoughts";
 import promptComposerRouter from "./prompt-composer";
 import experimentsRouter from "./experiments";
 import mcpInspectorRouter from "./mcp-inspector";
@@ -101,6 +102,7 @@ export function createApiRouter(): Router {
   router.use("/personality-packs", personalityPacksRouter);
   router.use("/hardware", hardwareRouter);
   router.use("/todos", todoRouter);
+  router.use("/thoughts", thoughtsRouter);
   router.use("/prompt-composer", promptComposerRouter);
   router.use("/experiments", experimentsRouter);
   router.use("/mcp-inspector", mcpInspectorRouter);

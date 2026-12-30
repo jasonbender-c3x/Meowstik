@@ -1,5 +1,8 @@
 # Integrations
 
+The thought buckets page sends explicitly submitted text to the configured
+Vertex AI project for classification; no GitHub operation is performed.
+
 Third-party services that Meowstik connects to.
 
 ---
