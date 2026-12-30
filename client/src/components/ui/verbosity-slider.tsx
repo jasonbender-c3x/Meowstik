@@ -1,7 +1,7 @@
 
 /**
  * VerbositySlider - Controls voice output level
- * 
+ *
  * 4 Modes:
  * - Mute: Silent
  * - Low: Brief spoken summary
@@ -25,14 +25,11 @@ const DEFAULT_MODE: VerbosityMode = "normal";
 
 export function VerbositySlider() {
   const { verbosityMode, setVerbosityMode } = useTTS();
-  
-  const currentIndex = modes.findIndex(m => m.id === verbosityMode);
-  const currentMode = modes[currentIndex] !== undefined ? modes[currentIndex] : modes.find(m => m.id === DEFAULT_MODE)!;
 
   return (
     <TooltipProvider>
       <div className="flex items-center gap-1 bg-muted/50 rounded-full p-1" data-testid="verbosity-slider">
-        {modes.map((mode, index) => {
+        {modes.map((mode) => {
           const isActive = mode.id === verbosityMode;
           return (
             <Tooltip key={mode.id}>
@@ -40,8 +37,8 @@ export function VerbositySlider() {
                 <motion.button
                   onClick={() => setVerbosityMode(mode.id)}
                   className={`relative flex items-center justify-center w-8 h-8 rounded-full transition-colors ${
-                    isActive 
-                      ? "text-primary-foreground" 
+                    isActive
+                      ? "text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted"
                   }`}
                   data-testid={`verbosity-${mode.id}`}
@@ -73,12 +70,12 @@ export function VerbositySlider() {
 export function VerbosityIndicator() {
   const { verbosityMode } = useTTS();
   const mode = modes.find(m => m.id === verbosityMode) || modes.find(m => m.id === DEFAULT_MODE)!;
-  
+
   return (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <div 
+          <div
             className="flex items-center gap-1.5 text-xs text-muted-foreground"
             data-testid="verbosity-indicator"
           >

@@ -16,8 +16,8 @@
  * - Transcript streaming alongside audio
  * 
  * Models:
- * - Gemini 2.5: gemini-2.5-flash-native-audio-preview-12-2025 (audio only, working)
- * - Gemini 3.0: gemini-3-flash-preview (audio + video streaming)
+ * - Gemini 2.5: gemini-live-2.5-flash-native-audio (Vertex AI native audio)
+ * - Gemini 3.0: gemini-3-flash-preview (audio + video streaming, opt-in)
  * Audio Format: 16-bit PCM, 16kHz input / 24kHz output
  */
 
@@ -88,6 +88,8 @@ You are having a real-time voice conversation. Be concise and natural in your re
 Respond conversationally as if speaking to a friend. Avoid long lists or overly formal language.`;
 
 const DEFAULT_VOICE = DEFAULT_TTS_VOICE;
+export const LIVE_AUDIO_MODEL = "gemini-live-2.5-flash-native-audio";
+export const LIVE_GEMINI3_MODEL = "gemini-3-flash-preview";
 
 const COMPUTER_USE_SYSTEM_INSTRUCTION = `
 
@@ -200,6 +202,10 @@ function getInactiveSessionError(liveSession: LiveSession): string {
     : closeMessage;
 }
 
+export function getLiveModelName(config: LiveSessionConfig = {}): string {
+  return config.useGemini3 ? LIVE_GEMINI3_MODEL : LIVE_AUDIO_MODEL;
+}
+
 /**
  * Create a new Gemini Live session
  */
@@ -252,8 +258,9 @@ export async function createLiveSession(
       sessionConfig.tools.push(...config.tools);
     }
 
-    // Select model based on configuration
-    const modelName = "gemini-3-flash-preview";
+    // Native-audio 2.5 is the supported default for live voice. Gemini 3 is
+    // retained for callers that explicitly opt into its video-capable path.
+    const modelName = getLiveModelName(config);
 
     const emitter = new EventEmitter();
 

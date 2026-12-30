@@ -1,6 +1,5 @@
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
-import { execSync } from "child_process";
-import fs from "fs";
+import { getBrowserExecutablePath } from "./browser-executable";
 
 export type NativeBrowserControlMode = "user" | "ai";
 
@@ -19,25 +18,19 @@ export interface NativeBrowserAction {
   args: any;
 }
 
-function getChromiumExecutablePath(): string | undefined {
-  if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH) {
-    return process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
-  }
-  try {
-    const path = execSync("which chromium", { encoding: "utf-8" }).trim();
-    return path && fs.existsSync(path) ? path : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 export class NativeBrowserSessionService {
   private sessions = new Map<string, NativeBrowserSession>();
 
   async createSession(id: string, ownerId: string): Promise<{ id: string; controlMode: NativeBrowserControlMode }> {
+    const existingSession = this.sessions.get(id);
+    if (existingSession) {
+      this.sessions.delete(id);
+      await existingSession.browser.close().catch(() => undefined);
+    }
+
     const browser = await chromium.launch({
       headless: false,
-      executablePath: getChromiumExecutablePath(),
+      executablePath: getBrowserExecutablePath(),
       args: ["--no-sandbox", "--disable-setuid-sandbox"],
     });
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });

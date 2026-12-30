@@ -21,6 +21,8 @@ import {
   Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import puppeteer, { Browser, Page } from "puppeteer";
+import { execFileSync, execSync } from "node:child_process";
+import fs from "node:fs";
 import { z } from "zod";
 
 // Schema definitions
@@ -235,12 +237,28 @@ class PuppeteerServer {
 
   private async ensureBrowser() {
     if (!this.browser) {
+      const executablePath = this.getBrowserExecutablePath();
       this.browser = await puppeteer.launch({
         headless: true, // Use headless mode for server environment
+        executablePath,
         args: ["--no-sandbox", "--disable-setuid-sandbox"], // Required for some environments
       });
       this.page = await this.browser.newPage();
     }
+  }
+
+  private getBrowserExecutablePath(): string | undefined {
+    for (const command of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]) {
+      try {
+        const executablePath = execSync(`command -v ${command}`, { encoding: "utf-8" }).trim();
+        if (!executablePath || !fs.existsSync(executablePath)) continue;
+        execFileSync(executablePath, ["--version"], { stdio: "ignore" });
+        return executablePath;
+      } catch {
+        // Try the next installed browser.
+      }
+    }
+    return undefined;
   }
 
   async start() {

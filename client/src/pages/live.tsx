@@ -107,15 +107,15 @@ export default function LivePage() {
 
   const handleBargeIn = useCallback(() => {
     audioQueueRef.current.forEach(source => {
-      try { source.stop(); } catch {}
+      try { source.stop(); } catch { /* source may already be stopped */ }
     });
     audioQueueRef.current = [];
-    
+
     if (speakingTimeoutRef.current) {
       clearTimeout(speakingTimeoutRef.current);
       speakingTimeoutRef.current = null;
     }
-    
+
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: "interrupt" }));
     }
@@ -155,28 +155,27 @@ export default function LivePage() {
       }
       userSpeechBufferRef.current = [];
       setUserInterimTranscript("");
-      
+
       // Start speech recognition for transcription
       if (continuousMode && enableSTT && speechRecognitionRef.current && !speechRecognitionRef.current.isListening) {
         speechRecognitionRef.current.start();
       }
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
     }, [continuousMode, isSpeaking, handleBargeIn]),
-    
+
     onSpeechEnd: useCallback(() => {
       console.log("[Live] User stopped speaking");
-      
+
       // Stop speech recognition
       if (speechRecognitionRef.current && speechRecognitionRef.current.isListening) {
         speechRecognitionRef.current.stop();
       }
-      
+
       // Clear interim transcript
       setUserInterimTranscript("");
     }, []),
-    
-    onVolumeChange: useCallback((_volume: number) => {
-      // Could be used for visual feedback in the UI
-    }, []),
+
+    onVolumeChange: useCallback(() => {}, []),
   };
 
   const vad = useVoiceActivityDetection(
@@ -242,7 +241,7 @@ export default function LivePage() {
       ws.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data);
-          
+
           if (message.type === "audio") {
             playAudioChunk(message.data);
             setIsSpeaking(true);
@@ -286,26 +285,27 @@ export default function LivePage() {
       setError(err instanceof Error ? err.message : "Failed to connect");
       setConnectionState("error");
     }
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [selectedVoice, addTranscriptEntry, continuousMode]);
 
   const disconnect = useCallback(async () => {
     stopListening();
-    
+
     if (speakingTimeoutRef.current) {
       clearTimeout(speakingTimeoutRef.current);
       speakingTimeoutRef.current = null;
     }
-    
+
     audioQueueRef.current.forEach(source => {
-      try { source.stop(); } catch {}
+      try { source.stop(); } catch { /* source may already be stopped */ }
     });
     audioQueueRef.current = [];
-    
+
     if (playbackContextRef.current) {
-      try { playbackContextRef.current.close(); } catch {}
+      try { playbackContextRef.current.close(); } catch { /* context may already be closed */ }
       playbackContextRef.current = null;
     }
-    
+
     if (wsRef.current) {
       wsRef.current.close();
       wsRef.current = null;
@@ -326,6 +326,7 @@ export default function LivePage() {
     setIsListening(false);
     setIsSpeaking(false);
     setInterimText("");
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, []);
 
   const startListening = useCallback(async () => {
@@ -346,7 +347,7 @@ export default function LivePage() {
 
       audioContextRef.current = new AudioContext({ sampleRate: 16000 });
       console.log(`[Live] AudioContext created with sampleRate: ${audioContextRef.current.sampleRate}`);
-      
+
       // Load the AudioWorklet processor
       try {
         await audioContextRef.current.audioWorklet.addModule("/audio-processor.js");
@@ -368,21 +369,21 @@ export default function LivePage() {
           // event.data is the ArrayBuffer containing Int16 PCM data
           const pcmBuffer = event.data;
           const uint8Array = new Uint8Array(pcmBuffer);
-          
+
           // Optimized Base64 conversion
           let binaryString = "";
           const len = uint8Array.byteLength;
           const CHUNK_SIZE = 0x8000; // 32KB chunks to avoid stack overflow
-          
+
           for (let i = 0; i < len; i += CHUNK_SIZE) {
             binaryString += String.fromCharCode.apply(
               null,
               uint8Array.subarray(i, Math.min(i + CHUNK_SIZE, len)) as unknown as number[]
             );
           }
-          
+
           const base64 = btoa(binaryString);
-          
+
           wsRef.current.send(JSON.stringify({
             type: "audio",
             data: base64,
@@ -441,7 +442,7 @@ export default function LivePage() {
         playbackContextRef.current = new AudioContext({ sampleRate: 24000 });
         nextStartTimeRef.current = playbackContextRef.current.currentTime + 0.1; // Start with 100ms buffer
       }
-      
+
       const audioContext = playbackContextRef.current;
 
       const binaryString = atob(base64Data);
@@ -461,19 +462,19 @@ export default function LivePage() {
       const source = audioContext.createBufferSource();
       source.buffer = audioBuffer;
       source.connect(audioContext.destination);
-      
+
       // Scheduler Logic (Jitter Buffer)
       const currentTime = audioContext.currentTime;
       // If we've fallen behind (underrun), reset nextStartTime to now + small buffer
       if (nextStartTimeRef.current < currentTime) {
         nextStartTimeRef.current = currentTime + 0.05; // 50ms catch-up buffer
       }
-      
+
       source.start(nextStartTimeRef.current);
-      
+
       // Advance nextStartTime by the duration of this chunk
       nextStartTimeRef.current += audioBuffer.duration;
-      
+
       source.onended = () => {
         const index = audioQueueRef.current.indexOf(source);
         if (index > -1) {
@@ -643,7 +644,7 @@ export default function LivePage() {
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {continuousMode 
+                    {continuousMode
                       ? "Automatically detects when you speak and responds naturally"
                       : "Press the mic button each time you want to speak"}
                   </p>
@@ -686,7 +687,7 @@ export default function LivePage() {
                       />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {enableSTT 
+                      {enableSTT
                         ? "Transcribes speech for faster AI response and interim feedback"
                         : "Uses audio-only processing (slightly slower)"}
                     </p>

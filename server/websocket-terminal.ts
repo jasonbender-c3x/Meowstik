@@ -12,6 +12,7 @@ import type { IncomingMessage } from 'http';
 import type { Duplex } from 'stream';
 import * as pty from 'node-pty';
 import { addOutputListener, executeLocalCommand, executeSshCommand, isConnected, getActiveConnections } from './services/ssh-service';
+import { isSpeechSafeTerminalCommand, redactSensitiveTokens } from './services/terminal-speech-policy';
 
 // Traffic log for monitoring WebSocket activity
 interface TrafficLogEntry {
@@ -50,7 +51,7 @@ export function getTrafficLog(limit = 100): TrafficLogEntry[] {
 }
 
 interface TerminalMessage {
-  type: 'output' | 'command' | 'status' | 'input' | 'resize' | 'pty_data' | 'start_shell' | 'stop_shell' | 'traffic';
+  type: 'output' | 'command' | 'status' | 'input' | 'resize' | 'pty_data' | 'start_shell' | 'stop_shell' | 'traffic' | 'copilot_speech' | 'terminal_speech';
   data: {
     type?: 'stdout' | 'stderr' | 'system' | 'command' | 'pty';
     content: string;
@@ -242,7 +243,10 @@ function handleConnection(ws: WebSocket, url: string): void {
           }
         } else {
           try {
-            await executeLocalCommand(command);
+            const result = await executeLocalCommand(command);
+            if (isSpeechSafeTerminalCommand(command)) {
+              broadcastTerminalSpeech(result.stdout || result.stderr || `GitHub CLI exited with code ${result.exitCode}.`);
+            }
           } catch (error: any) {
             sendToClient(ws, {
               type: 'output',
@@ -415,6 +419,43 @@ function broadcast(message: TerminalMessage): void {
       ws.send(messageStr);
     }
   }
+}
+
+export function broadcastCopilotSpeech(content: string): void {
+  broadcast({
+    type: 'copilot_speech',
+    data: {
+      type: 'system',
+      content,
+      source: 'copilot-sdk',
+      timestamp: new Date().toISOString(),
+    },
+  });
+}
+
+export function broadcastTerminalSpeech(content: string): void {
+  // Defense in depth: redact sensitive tokens here so no caller can get a
+  // credential read aloud, even if it skipped the command policy check.
+  const normalized = redactSensitiveTokens(content)
+    .replace(/\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g, "")
+    .replace(/\r/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, 12_000);
+
+  if (!normalized) {
+    return;
+  }
+
+  broadcast({
+    type: 'terminal_speech',
+    data: {
+      type: 'system',
+      content: normalized,
+      source: 'terminal',
+      timestamp: new Date().toISOString(),
+    },
+  });
 }
 
 

@@ -71,7 +71,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 /**
  * Page Components - Each represents a distinct view/route in the application
- * 
+ *
  * NotFound: 404 fallback page for unmatched routes
  * Home: Main chat interface with AI conversation
  * PreviewPage: Live preview of editor content
@@ -83,7 +83,6 @@ import PreviewPage from "@/pages/preview";
 import GoogleServicesPage from "@/pages/google-services";
 import HelpPage from "@/pages/help";
 import MusicGenerationPage from "@/pages/music-generation";
-import ExpressiveSpeechPage from "@/pages/expressive-speech";
 import ImageGenerationPage from "@/pages/image-generation";
 import DebugPage from "@/pages/debug";
 import SettingsPage from "@/pages/settings";
@@ -92,6 +91,7 @@ import MarkdownPlaygroundPage from "@/pages/markdown-playground";
 import EvolutionPage from "@/pages/evolution";
 import TaskQueuePage from "@/pages/task-queue";
 import TodosPage from "@/pages/todos";
+import ThoughtsPage from "@/pages/thoughts";
 import SchedulesPage from "@/pages/schedules";
 import BrowserPage from "@/pages/browser";
 import DatabaseExplorerPage from "@/pages/database-explorer";
@@ -119,8 +119,11 @@ import GitPage from "@/pages/git";
 import PublishingPage from "@/pages/publishing";
 import DeploymentsPage from "@/pages/deployments";
 import NetworkingPage from "@/pages/networking";
+import DomainsPage from "@/pages/domains";
 import SnapshotsPage from "@/pages/snapshots";
 import PersonalityPacksPage from "@/pages/personality-packs";
+import ExperimentsPage from "@/pages/experiments";
+import McpInspectorPage from "@/pages/mcp-inspector";
 
 import { TTSProvider } from "@/contexts/tts-context";
 import { LocalDriveProvider } from "@/contexts/LocalDriveContext";
@@ -134,9 +137,9 @@ import { installClientErrorReporting } from "@/lib/client-error-reporter";
 
 /**
  * Router Component
- * 
+ *
  * Defines the application's route structure using Wouter's declarative routing.
- * 
+ *
  * Route Hierarchy:
  * ┌────────────────────────────────────────────────────────────────────────────┐
  * │  Path          │  Component            │  Description                      │
@@ -146,14 +149,14 @@ import { installClientErrorReporting } from "@/lib/client-error-reporter";
  * │  /google       │  GoogleServicesPage   │  Google Workspace dashboard       │
  * │  *             │  NotFound             │  404 fallback for unmatched URLs  │
  * └────────────────────────────────────────────────────────────────────────────┘
- * 
+ *
  * How Wouter Switch Works:
  * - Evaluates routes top-to-bottom
  * - Renders ONLY the first matching route
  * - Last Route without path acts as fallback (404)
- * 
+ *
  * @returns {JSX.Element} The rendered route based on current URL
- * 
+ *
  * @example
  * // URL: "/" renders Home component
  * // URL: "/unknown" renders NotFound component
@@ -167,53 +170,61 @@ function Router() {
       <Route path="/website">{() => <PublicLandingPage page="website" />}</Route>
       <Route path="/wiki">{() => <PublicLandingPage page="wiki" />}</Route>
       <Route path="/projects">{() => <PublicLandingPage page="projects" />}</Route>
-      
+
       {/* Protected Routes - Authentication required */}
       <Route path="/">
         {() => <ProtectedRoute><Home /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/preview">
         {() => <ProtectedRoute><PreviewPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/google">
         {() => <ProtectedRoute><GoogleServicesPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/help">
         {() => <ProtectedRoute><HelpPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/music">
         {() => <ProtectedRoute><MusicGenerationPage /></ProtectedRoute>}
       </Route>
+
+      <Route path="/experiments">
+        {() => <ProtectedRoute><ExperimentsPage /></ProtectedRoute>}
+      </Route>
       
       <Route path="/speech">{() => { window.location.href = '/voice-lab'; return null; }}</Route>
-      
+
       <Route path="/voice-lab">
         {() => <ProtectedRoute><VoiceLabPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/sound-settings">
         {() => <ProtectedRoute><SoundSettingsPage /></ProtectedRoute>}
       </Route>
-      
+
 
       <Route path="/read-to-me">
         {() => <ProtectedRoute><ReadToMePage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/image">
         {() => <ProtectedRoute><ImageGenerationPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/runtime">
         {() => <ProtectedRoute><RuntimePage /></ProtectedRoute>}
       </Route>
 
       <Route path="/environment">
         {() => <ProtectedRoute><EnvironmentPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/mcp-inspector">
+        {() => <ProtectedRoute><McpInspectorPage /></ProtectedRoute>}
       </Route>
 
       <Route path="/logs">
@@ -236,6 +247,10 @@ function Router() {
         {() => <ProtectedRoute><NetworkingPage /></ProtectedRoute>}
       </Route>
 
+      <Route path="/domains">
+        {() => <ProtectedRoute><DomainsPage /></ProtectedRoute>}
+      </Route>
+
       <Route path="/snapshots">
         {() => <ProtectedRoute><SnapshotsPage /></ProtectedRoute>}
       </Route>
@@ -243,30 +258,30 @@ function Router() {
       <Route path="/worker-dashboard">
         {() => <ProtectedRoute><WorkerDashboardPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/debug">
         {() => <ProtectedRoute><DebugPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/settings">
         {() => <ProtectedRoute><SettingsPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/audio">
         {() => <ProtectedRoute><AudioSettingsPage /></ProtectedRoute>}
       </Route>
-      
-      
+
+
 
 
       <Route path="/markdown">
         {() => <ProtectedRoute><MarkdownPlaygroundPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/evolution">
         {() => <ProtectedRoute><EvolutionPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/queue">
         {() => <ProtectedRoute><TaskQueuePage /></ProtectedRoute>}
       </Route>
@@ -274,47 +289,51 @@ function Router() {
       <Route path="/todos">
         {() => <ProtectedRoute><TodosPage /></ProtectedRoute>}
       </Route>
+
+      <Route path="/thoughts">
+        {() => <ProtectedRoute><ThoughtsPage /></ProtectedRoute>}
+      </Route>
       
       <Route path="/schedules">
         {() => <ProtectedRoute><SchedulesPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/browser">
         {() => <ProtectedRoute><BrowserPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/database">
         {() => <ProtectedRoute><DatabaseExplorerPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/live">
         {() => <ProtectedRoute><LivePage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/watch">
         {() => <ProtectedRoute><WatchPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/glasses">
         {() => <ProtectedRoute><GlassesPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/live-mode">
         {() => <ProtectedRoute><LivePage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/workspace">
         {() => <ProtectedRoute><WorkspacePage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/vision">
         {() => <ProtectedRoute><VisionPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/docs/:slug?">
-        {(params) => <ProtectedRoute><DocsPage /></ProtectedRoute>}
+        {() => <ProtectedRoute><DocsPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/agent-settings">
         {() => <ProtectedRoute><AgentSettingsPage /></ProtectedRoute>}
       </Route>
@@ -322,12 +341,12 @@ function Router() {
       <Route path="/marketplace">
         {() => <ProtectedRoute><PersonalityPacksPage /></ProtectedRoute>}
       </Route>
-      
+
       <Route path="/prompt-composer">
         {() => <ProtectedRoute><PromptComposerPage /></ProtectedRoute>}
       </Route>
 
-      
+
       <Route component={NotFound} />
     </Switch>
   );
@@ -339,34 +358,34 @@ function Router() {
 
 /**
  * App Component - Application Root
- * 
+ *
  * The top-level component that wraps the entire application with necessary
  * providers and global components. This component:
- * 
+ *
  * 1. QueryClientProvider - Enables React Query throughout the app
  *    - Provides useQuery, useMutation hooks to all children
  *    - Manages server state cache automatically
  *    - Handles background refetching and stale data
- * 
+ *
  * 2. TooltipProvider - Enables accessible tooltips
  *    - Required by Radix UI Tooltip components
  *    - Manages tooltip positioning and timing
- * 
+ *
  * 3. Toaster - Toast notification system
  *    - Displays feedback messages to users
  *    - Supports success, error, info, and warning variants
- * 
+ *
  * 4. Router - Handles page navigation
  *    - Matches URL to appropriate page component
  *    - Provides SPA (Single Page Application) experience
- * 
+ *
  * Provider Order Matters:
  * - QueryClientProvider must be outermost to provide data to all components
  * - TooltipProvider wraps content that might use tooltips
  * - Toaster is placed before Router to overlay toast messages
- * 
+ *
  * @returns {JSX.Element} The fully configured application tree
- * 
+ *
  * @example
  * // main.tsx renders this component:
  * createRoot(document.getElementById("root")!).render(<App />);
@@ -381,22 +400,22 @@ function App() {
       <AuthProvider>
       {/* TTSProvider: Provides text-to-speech functionality with muted state */}
       <TTSProvider>
-        
+
         {/* LocalDriveProvider: Provides local folder access via File System Access API */}
         <LocalDriveProvider>
-        
+
           {/* TooltipProvider: Enables Radix UI tooltips for child components */}
           <TooltipProvider>
-            
-            {/* 
+
+            {/*
              * Toaster: Global toast notification container
              * Toast messages can be triggered from anywhere using useToast hook
              */}
             <Toaster />
-            
+
             {/* Router: Renders the appropriate page based on current URL */}
             <Router />
-            
+
           </TooltipProvider>
         </LocalDriveProvider>
       </TTSProvider>

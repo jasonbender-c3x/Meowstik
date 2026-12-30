@@ -47,6 +47,7 @@ const PaginationLink = ({
   ...props
 }: PaginationLinkProps) => (
   <a
+    aria-label={isActive ? "Current page" : "Pagination link"}
     aria-current={isActive ? "page" : undefined}
     className={cn(
       buttonVariants({

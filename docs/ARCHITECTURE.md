@@ -1,5 +1,11 @@
 # Architecture
 
+Thought bucket capture is an explicit, authenticated `/api/thoughts` flow.
+Submitted text is sent to Vertex AI for itemization, then the original source
+and owner-scoped bucket items are stored together in SQLite. The list only
+joins sources belonging to the current user; it does not create GitHub issues.
+Apply schema updates with `pnpm run db:push` before using the feature.
+
 Meowstik uses a hub-and-spoke architecture. The **server** is the single orchestration point — it runs the AI inference pipeline, dispatches tool calls, manages state, and coordinates all connected agents.
 
 ---
@@ -15,6 +21,7 @@ graph TD
         Server --> Gemini[Google Gemini AI]
         Server --> TTS[Google Cloud TTS\nChirp3-HD]
         Server --> ElevenLabs[ElevenLabs TTS\noptional personas]
+        Server --> LocalTTS[Optional Piper CPU TTS]
         Server --> DB[(SQLite Database\nbetter-sqlite3 + Drizzle ORM)]
         Server --> Memory[logs/Short_Term_Memory.md\nFile-based session memory]
         Server --> Dispatcher[Tool Dispatcher\nserver/services/tool-dispatcher.ts]
@@ -46,6 +53,13 @@ graph TD
 
 ## Request Lifecycle
 
+The MCP Inspector uses `/api/mcp-inspector` separately from the chat tool
+dispatcher. The API requires an authenticated administrator, uses CSRF
+protection for discovery and execution, and exposes only registered server
+metadata. It delegates to the existing server-side MCP clients; tool arguments
+and results are not persisted by the inspector. MCP servers may have shared
+state and credentials and can perform external or local actions.
+
 Every chat message goes through this pipeline:
 
 ```mermaid
@@ -72,10 +86,38 @@ sequenceDiagram
     S-->>C: SSE: done
 ```
 
-The JIT endpoints are separate from this chat path: the chat handler uses the
-Gemini declarations in `server/gemini-tools.ts` and dispatches calls through
-`server/services/tool-dispatcher.ts`. It does not currently request a JIT
-prediction or inject a JIT-filtered manifest.
+The chat handler selects request-scoped declarations through
+`getJitToolDeclarations` in `server/gemini-tools-guest.ts` and dispatches calls
+through `server/services/tool-dispatcher.ts`. The separate `/api/jit/*`
+endpoints also expose predictions and compressed manifests.
+
+## Domain Search Flow
+
+Authenticated users can submit a domain to `POST /api/domains/search` from the
+`/domains` page. The server validates and normalizes the name, queries public
+RDAP registration data, and—when `GODADDY_API_TOKEN` is configured—requests
+GoDaddy availability, valuation, and available alternatives. Provider failures
+are reported independently so RDAP results remain useful when GoDaddy is
+unavailable. The `domain_search` Gemini/JIT tool uses the same service; neither
+path registers domains or exposes RDAP registrant contact data.
+
+Read to Me sends narration text to `/api/speech/tts`. The client decodes the
+returned audio and uses the AudioContext playback clock and decoded duration to
+estimate word timing from syllable counts. No alignment timestamps are returned
+by the provider or sent to the server.
+
+The experiments arena is separate from chat: the browser sends one authenticated,
+CSRF-protected and rate-limited request per turn to `/api/experiments/turn`.
+The experiment CSRF token endpoint is excluded from the service-worker cache.
+The server validates bounded prompt and transcript data and calls Vertex AI
+without tools, chat history, or persistent experiment storage. The browser
+alternates the two configurations and stops after the requested turn limit or
+when the user stops it; an already submitted provider request may still finish.
+
+Google Cloud Chirp 3 HD audio remains the primary voice path. If a client needs
+fallback speech, it can request optional Piper synthesis from the Meowstik
+server; Piper runs on that server's CPU, and the client falls back to browser
+Web Speech when Piper is not configured or synthesis fails.
 
 ---
 
@@ -206,11 +248,12 @@ manifest rather than a reduced general-only tool list.
 
 ## Prompt Assembly
 
-The system prompt is assembled dynamically per request by `server/services/prompt-composer.ts`:
+`server/services/prompt-composer.ts` separates system instructions from changing request context:
 
-1. Agent identity, environment metadata, core directives, personality, and tool instructions
+1. System instructions: agent identity, core directives, personality, tool and verbosity instructions
 2. The active user's default/active user-agent personality and prompt overrides, when configured
-3. Conversation history and processed attachments for the current request
+3. User-side context: environment and current time, memory, execution attention, to-dos, recall, family context, and thoughts forward
+4. Conversation history, client errors, and attachments remain in message contents, not system instructions
 
 Branding is applied to the core directives and personality text; tool instructions
 are inserted without branding so repository-specific tool identifiers remain fixed.
@@ -260,7 +303,7 @@ Meowstik has **two distinct memory layers** that serve different purposes:
 **Location:** `logs/Short_Term_Memory.md`  
 **Managed by:** `server/services/prompt-composer.ts`
 
-This is a human-readable markdown file that is loaded verbatim into the system prompt on every turn. The AI can write to it (and other `logs/` files) to persist context across sessions.
+This is a human-readable markdown file loaded into user-side context on each turn, with long files truncated to recent lines. The AI can write to it (and other `logs/` files) to persist context across sessions.
 
 ```
 logs/
@@ -273,7 +316,7 @@ logs/
 **How it works:**
 1. On each request, `prompt-composer.ts` reads `Short_Term_Memory.md`
 2. If `STM_APPEND.md` exists, its contents are appended to `Short_Term_Memory.md` and it is deleted
-3. Both the memory and cache are included in the assembled system prompt
+3. Both the memory and cache are included in user-side context
 
 **What the AI stores here:** user preferences, ongoing tasks, names, facts the user wants remembered, session continuity notes.
 

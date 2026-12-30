@@ -272,6 +272,22 @@ export const chats = sqliteTable("chats", {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).default(sql`(unixepoch() * 1000)`).notNull(),
 });
 
+export const thoughtSources = sqliteTable("thought_sources", {
+  id: text("id").primaryKey().$defaultFn(() => nanoid()),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).default(sql`(unixepoch() * 1000)`).notNull(),
+});
+
+export const thoughtItems = sqliteTable("thought_items", {
+  id: text("id").primaryKey().$defaultFn(() => nanoid()),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  sourceId: text("source_id").notNull().references(() => thoughtSources.id, { onDelete: "cascade" }),
+  bucket: text("bucket").notNull(),
+  content: text("content").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).default(sql`(unixepoch() * 1000)`).notNull(),
+}, (table) => [index("thought_items_user_idx").on(table.userId)]);
+
 /**
  * MESSAGES TABLE
  * --------------

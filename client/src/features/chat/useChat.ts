@@ -15,6 +15,18 @@ interface Attachment {
   dataUrl: string;
 }
 
+export interface TurnAwareness {
+  contextTurns: number;
+  contextMessages: number;
+  maxLoopIterations: number;
+  maxTotalTools: number;
+  loopIteration?: number;
+  remainingIterations?: number;
+  totalToolsExecuted?: number;
+  remainingTools?: number;
+  nearingLimit?: boolean;
+}
+
 interface UseChatOptions {
   currentChatId: string | null;
   chats: Chat[];
@@ -62,7 +74,6 @@ export function upsertTempAIMessage(
 
 export function useChat({
   currentChatId,
-  chats,
   chatsLoaded,
   handleNewChat,
   loadChats,
@@ -78,20 +89,18 @@ export function useChat({
   const activeGenerationIdRef = useRef(0);
 
   const {
-    speak,
     enqueueSpeech,
+    enqueueAudio,
     stopSpeaking,
     shouldPlayHDAudio,
-    shouldPlayBrowserTTS,
     unlockAudio,
-    registerHDAudio,
-    playAudioBase64,
     verbosityMode,
   } = useTTS();
 
   const [pendingEditorMessage, setPendingEditorMessage] = useState<
     string | null
   >(() => localStorage.getItem("meowstik-editor-send-message"));
+  const [turnAwareness, setTurnAwareness] = useState<TurnAwareness | null>(null);
 
   // Load messages when switching chats
   useEffect(() => {
@@ -115,6 +124,7 @@ export function useChat({
       }, 300);
       return () => clearTimeout(timer);
     }
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [pendingEditorMessage, chatsLoaded, isLoading]);
 
   const loadChatMessages = async (
@@ -221,9 +231,8 @@ export function useChat({
       setIsLoading(true);
 
       const storedSettings = localStorage.getItem("meowstic-settings");
-      const modelMode = storedSettings
-        ? JSON.parse(storedSettings).model
-        : "pro";
+      const parsedSettings = storedSettings ? JSON.parse(storedSettings) : {};
+      const modelMode = parsedSettings.model || "pro";
 
       const abortController = new AbortController();
       abortControllerRef.current = abortController;
@@ -237,6 +246,9 @@ export function useChat({
           content,
           model: modelMode,
           verbosityMode,
+          knowledgeConversationTurns: parsedSettings.knowledgeConversationTurns,
+          clientTtsEnabled:
+            parsedSettings.voiceEnabled !== false && verbosityMode !== "mute",
           attachments: attachments.map((a) => ({
             filename: a.filename,
             type: a.type,
@@ -273,64 +285,10 @@ export function useChat({
       let serverSpeech = false;
       let cleanContentForTTS = "";
 
-      const audioQueue: Array<{
-        base64: string;
-        mimeType: string;
-        utterance: string;
-      }> = [];
-      let isPlayingAudio = false;
-
-      const playNextInQueue = async () => {
-        if (isStaleGeneration()) {
-          audioQueue.length = 0;
-          return;
-        }
-        if (isPlayingAudio || audioQueue.length === 0) return;
-        isPlayingAudio = true;
-        const item = audioQueue.shift()!;
-        try {
-          const played = await playAudioBase64(item.base64, item.mimeType);
-          if (!played) {
-            console.warn("[TTS] AudioContext failed, trying HTML Audio");
-            try {
-              const audioBlob = new Blob(
-                [Uint8Array.from(atob(item.base64), (c) => c.charCodeAt(0))],
-                { type: item.mimeType }
-              );
-              const audioUrl = URL.createObjectURL(audioBlob);
-              const audio = new Audio(audioUrl);
-              audio.volume = 1.0;
-              registerHDAudio(audio);
-              await new Promise<void>((resolve, reject) => {
-                audio.onended = () => {
-                  URL.revokeObjectURL(audioUrl);
-                  registerHDAudio(null);
-                  resolve();
-                };
-                audio.onerror = () => {
-                  URL.revokeObjectURL(audioUrl);
-                  registerHDAudio(null);
-                  reject(new Error("Audio playback error"));
-                };
-                audio.play().catch(reject);
-              });
-            } catch (fallbackErr) {
-              console.error("[TTS] All playback methods failed:", fallbackErr);
-            }
-          }
-        } catch (err) {
-          console.error("[TTS] Playback error:", err);
-        }
-        isPlayingAudio = false;
-        if (!isStaleGeneration()) {
-          void playNextInQueue();
-        } else {
-          audioQueue.length = 0;
-        }
-      };
+      // HD speech chunks go through the shared tts-context queue; there is
+      // no local queue and no generated fallback audio.
 
       const speechSplitter = new StreamingSentenceSplitter(verbosityMode);
-      let streamedSentences = 0;
       const enqueueStreamed = (sentences: string[]) => {
         if (
           speechEventsReceived > 0 ||
@@ -341,7 +299,6 @@ export function useChat({
           return;
         }
         for (const sentence of sentences) {
-          streamedSentences++;
           enqueueSpeech(sentence);
         }
       };
@@ -359,7 +316,7 @@ export function useChat({
       };
       resetSseTimeout();
 
-      while (true) {
+      while (reader) {
         const { done, value } = await reader.read();
         if (done) break;
         resetSseTimeout();
@@ -375,6 +332,10 @@ export function useChat({
               const data = JSON.parse(line.slice(6));
               if (isStaleGeneration()) {
                 continue;
+              }
+
+              if (data.turnAwareness) {
+                setTurnAwareness(data.turnAwareness as TurnAwareness);
               }
 
               if (data.error && data.errorType === "ai_error_response") {
@@ -434,7 +395,6 @@ export function useChat({
                 };
                 speechEventsReceived++;
                 const hdPermitted = shouldPlayHDAudio();
-                const browserTTSPermitted = shouldPlayBrowserTTS();
 
                 console.log(
                   `[TTS] Incoming speech event #${speechEventsReceived}:`,
@@ -443,7 +403,6 @@ export function useChat({
                     audioGenerated: speechData.audioGenerated,
                     hasAudio: !!speechData.audioBase64,
                     hdPermitted,
-                    browserTTSPermitted,
                     utterance: speechData.utterance?.substring(0, 30) + "...",
                   }
                 );
@@ -451,33 +410,20 @@ export function useChat({
                 if (
                   speechData.audioGenerated &&
                   speechData.audioBase64 &&
-                  hdPermitted
+                  hdPermitted &&
+                  !isStaleGeneration()
                 ) {
                   console.log("[TTS] Queueing HD audio for playback");
-                  audioQueue.push({
-                    base64: speechData.audioBase64,
-                    mimeType: speechData.mimeType || "audio/mpeg",
-                    utterance: speechData.utterance || "",
-                  });
-                  void playNextInQueue();
-                } else if (
-                  speechData.audioGenerated === false &&
-                  speechData.utterance &&
-                  !isStaleGeneration()
-                ) {
-                  console.log(
-                    "[TTS] say tool reported audioGenerated:false, using browser TTS fallback"
+                  enqueueAudio(
+                    speechData.audioBase64,
+                    speechData.mimeType || "audio/mpeg"
                   );
-                  speak(speechData.utterance);
-                } else if (
-                  browserTTSPermitted &&
-                  speechData.utterance &&
-                  !isStaleGeneration()
-                ) {
-                  console.log(
-                    "[TTS] Falling back to browser TTS for this speech event"
+                } else if (speechData.audioGenerated === false) {
+                  // No fallback audio is generated; the utterance text is
+                  // already in the chat.
+                  console.warn(
+                    "[TTS] Speech audio was not generated; not generating fallback audio"
                   );
-                  speak(speechData.utterance);
                 }
               }
 
@@ -525,9 +471,7 @@ export function useChat({
                       const { content } = toolResult.result as {
                         content: string;
                       };
-                      if (content) {
-                        cleanContentForTTS = content;
-                      }
+                      void content;
                     }
 
                     if (
@@ -614,33 +558,8 @@ export function useChat({
                 setIsLoading(false);
                 enqueueStreamed(speechSplitter.flush());
 
-                const textToSpeak = cleanContentForTTS || aiMessageContent;
-                const browserTTSPermitted = shouldPlayBrowserTTS();
-
-                console.log("[TTS] Final Stream Check:", {
-                  speechEventsReceived,
-                  browserTTSPermitted,
-                  textLength: textToSpeak?.length || 0,
-                  cleanContentForTTS_Len: cleanContentForTTS?.length || 0,
-                  aiMessageContent_Len: aiMessageContent?.length || 0,
-                });
-
-                if (
-                  textToSpeak &&
-                  speechEventsReceived === 0 &&
-                  streamedSentences === 0 &&
-                  verbosityMode !== "low" &&
-                  browserTTSPermitted
-                ) {
-                  console.log(
-                    "[TTS] No speech events received, triggered full response browser TTS fallback"
-                  );
-                  speak(textToSpeak);
-                } else if (speechEventsReceived > 0) {
-                  console.log(
-                    `[TTS] ${speechEventsReceived} speech events already handled, suppressing full response fallback`
-                  );
-                }
+                // No fallback audio: if no speech events arrived, the reply
+                // text stands on its own.
 
                 if (data.savedMessage) {
                   console.log(
@@ -786,6 +705,7 @@ export function useChat({
     messages,
     setMessages,
     isLoading,
+    turnAwareness,
     hasMoreMessages,
     isLoadingMore,
     loadChatMessages,
