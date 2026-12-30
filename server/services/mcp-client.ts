@@ -12,12 +12,15 @@ interface LocalMCPServerDefinition {
   command: string;
   args: string[];
   env?: Record<string, string>;
+  enabled?: boolean;
 }
 
 interface RemoteMCPServerDefinition {
   description: string;
   transport: "streamable-http";
   url: string;
+  enabled?: boolean;
+  toolMappings?: Record<string, string>;
 }
 
 type MCPServerDefinition = LocalMCPServerDefinition | RemoteMCPServerDefinition;
@@ -181,7 +184,7 @@ export class MCPClient {
   }
 }
 
-class RemoteMCPClient {
+export class RemoteMCPClient {
   private requestId = 0;
   private sessionId: string | null = null;
   private initialized = false;
@@ -197,11 +200,13 @@ class RemoteMCPClient {
     const accessToken = await this.getAccessToken();
     const response = await fetch(this.url, {
       method: "POST",
+      redirect: "error",
       signal: AbortSignal.timeout(method === "tools/call" ? 960_000 : 60_000),
       headers: {
         Accept: "application/json, text/event-stream",
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
+        ...(this.initialized ? { "MCP-Protocol-Version": "2025-03-26" } : {}),
         ...(this.sessionId ? { "Mcp-Session-Id": this.sessionId } : {}),
       },
       body: JSON.stringify({
@@ -217,7 +222,7 @@ class RemoteMCPClient {
 
     const body = await response.text();
     if (!response.ok) {
-      throw new Error(`MCP server '${this.serverId}' returned ${response.status}: ${body.slice(0, 500)}`);
+      throw new Error(`MCP server '${this.serverId}' returned ${response.status}`);
     }
 
     const contentType = response.headers.get("content-type") || "";
@@ -236,7 +241,7 @@ class RemoteMCPClient {
 
     const message = JSON.parse(body);
     if (message.error) {
-      throw new Error(message.error.message || `MCP server '${this.serverId}' request failed`);
+      throw new Error(`MCP server '${this.serverId}' request failed`);
     }
     return message.result;
   }
@@ -245,11 +250,13 @@ class RemoteMCPClient {
     const accessToken = await this.getAccessToken();
     const response = await fetch(this.url, {
       method: "POST",
+      redirect: "error",
       signal: AbortSignal.timeout(60_000),
       headers: {
         Accept: "application/json, text/event-stream",
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
+        "MCP-Protocol-Version": "2025-03-26",
         ...(this.sessionId ? { "Mcp-Session-Id": this.sessionId } : {}),
       },
       body: JSON.stringify({
@@ -262,8 +269,7 @@ class RemoteMCPClient {
     const returnedSessionId = response.headers.get("Mcp-Session-Id");
     if (returnedSessionId) this.sessionId = returnedSessionId;
     if (!response.ok && response.status !== 202) {
-      const body = await response.text();
-      throw new Error(`MCP server '${this.serverId}' notification failed with ${response.status}: ${body.slice(0, 500)}`);
+      throw new Error(`MCP server '${this.serverId}' notification failed with ${response.status}`);
     }
   }
 
@@ -326,11 +332,20 @@ export function listMcpServers(): Array<{ id: string; description: string; suppo
 export function getMcpInspectorClient(id: string): MCPClient | RemoteMCPClient | undefined {
   const registry = JSON.parse(fs.readFileSync(REGISTRY_PATH, "utf8")) as MCPRegistry;
   if (!Object.hasOwn(registry.servers, id)) return undefined;
+  const definition = registry.servers[id];
+  if (definition.enabled === false) return undefined;
   const existing = inspectorClients.get(id);
   if (existing) return existing;
-  const definition = registry.servers[id];
   if (!("command" in definition)) return undefined;
   const client = new MCPClient(id);
   inspectorClients.set(id, client);
   return client;
+}
+
+export function getGoogleWorkspaceMcpDefinition(): RemoteMCPServerDefinition | undefined {
+  const registry = JSON.parse(fs.readFileSync(REGISTRY_PATH, "utf8")) as MCPRegistry;
+  const definition = registry.servers["google-workspace"];
+  if (!definition || definition.enabled !== true) return undefined;
+  if (!("url" in definition)) throw new Error("Invalid Google Workspace MCP configuration");
+  return definition;
 }
