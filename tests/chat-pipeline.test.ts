@@ -5,6 +5,7 @@ import {
   createMessagePersistenceStage,
   createToolCalls,
 } from "../server/routes/chat-pipeline";
+import { SmallTalkFilter } from "../shared/next-turn-small-talk";
 
 describe("chat context pipeline", () => {
   it("bounds requested context turns and falls back for invalid values", () => {
@@ -46,6 +47,22 @@ describe("chat context pipeline", () => {
 });
 
 describe("chat streaming and persistence stages", () => {
+  it("filters split next-turn blocks from streamed and persisted text", async () => {
+    async function* chunks() {
+      yield { text: "Hello <next_turn_" };
+      yield { text: "small_talk>[style: warm] Ready.</next_turn_small_talk> again" };
+    }
+    const filter = new SmallTalkFilter();
+    const onText = vi.fn();
+
+    const result = await collectGeminiTurn(chunks(), onText, filter);
+
+    expect(result.fullResponse).toContain("<next_turn_small_talk>");
+    expect(result.cleanContentForStorage).toBe("Hello  again");
+    expect(onText.mock.calls.map(([text]) => text).join("")).toBe("Hello  again");
+    expect(filter.lines).toEqual(["[style: warm] Ready."]);
+  });
+
   it("streams text and thought strings, ignores non-string thought flags, and collects tool calls and usage", async () => {
     async function* chunks() {
       yield {

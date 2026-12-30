@@ -77,6 +77,7 @@ export function createToolCalls(
 export async function collectGeminiTurn(
   stream: AsyncIterable<GeminiStreamChunk>,
   onText: (text: string) => void,
+  textFilter?: { push(text: string): string; flush(): string },
 ): Promise<{
   fullResponse: string;
   cleanContentForStorage: string;
@@ -102,13 +103,18 @@ export async function collectGeminiTurn(
     const text = chunk.text || "";
     if (text) {
       fullResponse += text;
-      cleanContentForStorage += text;
-      onText(text);
+      const visible = textFilter ? textFilter.push(text) : text;
+      cleanContentForStorage += visible;
+      if (visible) onText(visible);
     }
 
     if (chunk.functionCalls?.length) functionCalls.push(...chunk.functionCalls);
     if (chunk.usageMetadata) usageMetadata = chunk.usageMetadata;
   }
+
+  const remaining = textFilter?.flush() ?? "";
+  cleanContentForStorage += remaining;
+  if (remaining) onText(remaining);
 
   return { fullResponse, cleanContentForStorage, functionCalls, usageMetadata };
 }

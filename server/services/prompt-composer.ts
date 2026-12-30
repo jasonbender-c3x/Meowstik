@@ -41,6 +41,7 @@ import { recallService } from "./recall-service";
 import { tavilySearch } from "../integrations/tavily";
 import { formatEnvironmentMetadata } from "../utils/environment-metadata";
 import { getFamilyContext } from "./family-recognition";
+import { VoiceStyle } from "@shared/voice-styles";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -359,6 +360,13 @@ Before you finish your turn (by replying in plain text/Markdown), you MUST perfo
         **Next Step**: Primary goal for the next interaction.
         **Anticipated Needs**: Information or tools you might need next.
         \`\`\`
+
+    Optionally, at the end of your final response, include a hidden
+    \`<next_turn_small_talk>\` block with 1–3 short, natural bridge lines,
+    one per line, relevant to this conversation and appropriate before the
+    next user message is understood. Do not assume what the user will say.
+    Begin each line with one valid style tag: ${Object.values(VoiceStyle).map((style) => `[style: ${style}]`).join(", ")}.
+    The block is not part of the current answer and may be spoken next turn.
 
 2.  **Append Execution Log & Personal Log (Optional)**:
     *   **Action**: Use the \`append\` tool with \`name: "personal"\` to log personal reflections or user preferences to your permanent diary.
