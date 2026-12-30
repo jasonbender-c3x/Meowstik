@@ -46,6 +46,7 @@ The core loop: user sends a message → Gemini generates a response with optiona
 - A thinking indicator appears until the response starts. When voice is enabled,
   an optional context-aware bridge from the previous response may play first;
   it is single-use, expires after five minutes, and falls back to silence.
+  Streaming thinking text remains visible while the bridge plays.
 - Multi-turn conversation history
 - Message attachments (images, files)
 - Tool call visibility (UI shows each tool executing with timing)

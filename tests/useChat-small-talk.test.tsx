@@ -20,7 +20,7 @@ describe("chat small-talk handoff", () => {
     vi.clearAllMocks();
   });
 
-  it("plays the previous bridge once and stops it before streaming the answer", async () => {
+  it.each(["text", "speech"])("keeps the bridge during thinking and hands off to %s", async (handoff) => {
     vi.stubGlobal("React", React);
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     localStorage.clear();
@@ -30,21 +30,31 @@ describe("chat small-talk handoff", () => {
     const first = event({ text: "Answer. " }) + event({
       done: true, savedMessage, nextTurnSmallTalk: ["[style: warm] Let's continue."],
     });
-    const second = event({ text: "Next answer. " }) + event({ done: true, savedMessage });
+    const thought = event({ text: "<think" }) + event({ text: "ing>Considering options.</thinking>\n\n" });
+    const response = handoff === "speech"
+      ? event({ speech: { utterance: "Next answer.", audioGenerated: true, audioBase64: "audio" } })
+      : event({ text: "Next answer. " });
+    const second = response + event({ done: true, savedMessage });
     let release!: () => void;
     const wait = new Promise<void>((resolve) => { release = resolve; });
     let posts = 0;
     vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
       if (!init?.method) return { ok: true, json: async () => ({ messages: [] }) };
       const current = ++posts;
-      let read = false;
+      let reads = 0;
       return {
         ok: true,
         body: { getReader: () => ({ read: async () => {
-          if (read) return { done: true };
-          read = true;
-          if (current === 2) await wait;
-          return { done: false, value: encoder.encode(current === 1 ? first : second) };
+          if (current === 1) {
+            if (reads++) return { done: true };
+            return { done: false, value: encoder.encode(first) };
+          }
+          if (reads++ === 0) return { done: false, value: encoder.encode(thought) };
+          if (reads === 2) {
+            await wait;
+            return { done: false, value: encoder.encode(second) };
+          }
+          return { done: true };
         } }) },
       };
     }));
@@ -69,10 +79,14 @@ describe("chat small-talk handoff", () => {
       await Promise.resolve();
     });
     expect(tts.enqueueSpeech).toHaveBeenCalledWith("[style: warm] Let's continue.");
+    expect(tts.enqueueSpeech).toHaveBeenCalledTimes(1);
+    expect(tts.stopSpeaking).toHaveBeenCalledTimes(1);
+    expect(chat.messages.at(-1)?.content).toBe("<thinking>Considering options.</thinking>\n\n");
     expect(chat.isLoading).toBe(true);
     await act(async () => { release(); await pending; });
     expect(tts.stopSpeaking).toHaveBeenCalledTimes(2);
-    expect(tts.enqueueSpeech).toHaveBeenCalledWith("Next answer.");
+    if (handoff === "speech") expect(tts.enqueueAudio).toHaveBeenCalledWith("audio", "audio/mpeg");
+    else expect(tts.enqueueSpeech).toHaveBeenCalledWith("Next answer.");
     expect(chat.isLoading).toBe(false);
     await act(async () => { root.unmount(); });
   });

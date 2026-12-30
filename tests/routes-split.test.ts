@@ -7,6 +7,13 @@ const state = vi.hoisted(() => ({
   createChat: vi.fn(),
   getChats: vi.fn(),
   getLlmInteractionStats: vi.fn(),
+  addMessage: vi.fn(),
+  getMessagesByChatId: vi.fn(),
+  getAttachmentsByMessageId: vi.fn(),
+  generateContentStream: vi.fn(),
+  getJitToolDeclarations: vi.fn(),
+  compose: vi.fn(),
+  executeToolCall: vi.fn(),
 }));
 
 vi.mock("../server/storage", () => ({
@@ -14,19 +21,27 @@ vi.mock("../server/storage", () => ({
     createChat: state.createChat,
     getChats: state.getChats,
     getLlmInteractionStats: state.getLlmInteractionStats,
+    addMessage: state.addMessage,
+    getMessagesByChatId: state.getMessagesByChatId,
+    getAttachmentsByMessageId: state.getAttachmentsByMessageId,
+    logLlmUsage: vi.fn().mockResolvedValue(undefined),
   },
 }));
 vi.mock("../server/services/google-genai", () => ({
-  createGoogleGenAI: () => ({ models: {} }),
+  createGoogleGenAI: () => ({ models: { generateContentStream: state.generateContentStream } }),
   isVertexAIConfigured: () => false,
 }));
 vi.mock("../server/gemini-tools", () => ({ geminiFunctionDeclarations: [] }));
-vi.mock("../server/gemini-tools-guest", () => ({ getJitToolDeclarations: vi.fn() }));
-vi.mock("../server/services/prompt-composer", () => ({ promptComposer: { compose: vi.fn() } }));
+vi.mock("../server/gemini-tools-guest", () => ({ getJitToolDeclarations: state.getJitToolDeclarations }));
+vi.mock("../server/services/prompt-composer", () => ({
+  promptComposer: { compose: state.compose, getSystemPromptBreakdown: () => ({ components: [] }) },
+}));
 vi.mock("../server/services/recall-service", () => ({
   recallService: { ingestMessage: vi.fn().mockResolvedValue(undefined) },
 }));
-vi.mock("../server/services/tool-dispatcher", () => ({ toolDispatcher: { executeToolCall: vi.fn() } }));
+vi.mock("../server/services/tool-dispatcher", () => ({ toolDispatcher: { executeToolCall: state.executeToolCall } }));
+vi.mock("../server/services/io-logger", () => ({ ioLogger: { logInput: vi.fn(), logOutput: vi.fn(), cleanup: vi.fn() } }));
+vi.mock("../server/services/llm-debug-buffer", () => ({ llmDebugBuffer: { add: vi.fn() } }));
 vi.mock("../server/services/family-recognition", () => ({ recognizeFamilyMember: vi.fn() }));
 vi.mock("../server/services/style-parser", () => ({
   parseVoiceStyle: vi.fn(),
@@ -66,6 +81,48 @@ function routeHarness(): {
 afterEach(() => vi.clearAllMocks());
 
 describe("chat route registration", () => {
+  it("streams a tool-loop answer once and hides its next-turn block", async () => {
+    state.addMessage.mockImplementation(async (message) => ({
+      ...message, id: message.role === "user" ? "user-message" : "ai-message",
+      createdAt: new Date().toISOString(),
+    }));
+    state.getMessagesByChatId.mockResolvedValue([]);
+    state.getAttachmentsByMessageId.mockResolvedValue([]);
+    state.getJitToolDeclarations.mockResolvedValue({ declarations: [] });
+    state.compose.mockResolvedValue({ systemPrompt: "prompt", attachments: [] });
+    state.executeToolCall.mockResolvedValue({ success: true, result: "ok" });
+    async function* initialTurn() {
+      yield { functionCalls: [{ name: "test_tool", args: {} }] };
+    }
+    async function* continuation() {
+      yield { text: "Answer. <next_turn_" };
+      yield { text: "small_talk>[style: warm] Ready.</next_turn_small_talk>" };
+    }
+    state.generateContentStream.mockResolvedValueOnce(initialTurn()).mockResolvedValueOnce(continuation());
+    const { app, handlers } = routeHarness();
+    registerChatRoutes(app);
+    const writes: string[] = [];
+    const res = {
+      setHeader: vi.fn(), flushHeaders: vi.fn(),
+      write: (data: string) => writes.push(data), end: vi.fn(),
+      status: vi.fn().mockReturnThis(), json: vi.fn(),
+    };
+
+    await handlers.get("POST /api/chats/:id/messages")!({
+      params: { id: "chat-1" }, body: { content: "Hello", verbosityMode: "mute" },
+      authStatus: { userId: null, isAuthenticated: false, isGuest: true },
+    }, res);
+
+    const events = writes.flatMap((data) => data.split("\n"))
+      .filter((line) => line.startsWith("data: "))
+      .map((line) => JSON.parse(line.slice(6)));
+    expect(events.map((event) => event.text || "").join("")).toBe("Answer. ");
+    const done = events.find((event) => event.done);
+    expect(done?.nextTurnSmallTalk).toEqual(["[style: warm] Ready."]);
+    expect(done?.savedMessage.content).toBe("Answer.");
+    expect(state.generateContentStream).toHaveBeenCalledTimes(2);
+  });
+
   it("uses trusted auth status, not a client-supplied owner, when creating a chat", async () => {
     state.createChat.mockResolvedValue({ id: "chat-id", userId: "signed-in-user" });
     const { app, handlers } = routeHarness();

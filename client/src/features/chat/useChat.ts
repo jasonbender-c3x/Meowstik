@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import type { Chat, Message } from "@shared/schema";
 import { useTTS } from "@/contexts/tts-context";
 import { playSound } from "@/lib/soundboard";
-import { StreamingSentenceSplitter } from "./streamingSpeech";
+import { StreamingSentenceSplitter, ThinkingTextFilter } from "./streamingSpeech";
 import { SmallTalkCache } from "./smallTalkCache";
 import { getRecentClientErrors, reportClientError } from "@/lib/client-error-reporter";
 
@@ -300,6 +300,7 @@ export function useChat({
       // no local queue and no generated fallback audio.
 
       const speechSplitter = new StreamingSentenceSplitter(verbosityMode);
+      const thinkingTextFilter = new ThinkingTextFilter();
       const enqueueStreamed = (sentences: string[]) => {
         if (
           speechEventsReceived > 0 ||
@@ -370,9 +371,10 @@ export function useChat({
               if (data.serverSpeech) serverSpeech = true;
 
               if (data.text) {
-                handoffBridge();
+                const answerText = thinkingTextFilter.push(data.text);
+                if (answerText.trim()) handoffBridge();
                 aiMessageContent += data.text;
-                if (!data.speechText) enqueueStreamed(speechSplitter.push(data.text));
+                if (!data.speechText && answerText) enqueueStreamed(speechSplitter.push(answerText));
                 setMessages((prev) =>
                   upsertTempAIMessage(
                     prev,
@@ -570,6 +572,9 @@ export function useChat({
                   sseTimeoutId = null;
                 }
                 setIsLoading(false);
+                const remainingText = thinkingTextFilter.flush();
+                if (remainingText.trim()) handoffBridge();
+                if (remainingText) enqueueStreamed(speechSplitter.push(remainingText));
                 enqueueStreamed(speechSplitter.flush());
 
                 // No fallback audio: if no speech events arrived, the reply

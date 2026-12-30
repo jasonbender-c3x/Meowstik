@@ -13,6 +13,39 @@ const FENCE = "```";
 const LEADING_STYLE_TAG_RE = /^(\[style:\s*[a-zA-Z]+\])\s*/i;
 const INLINE_STYLE_TAG_RE = /\[style:\s*[a-zA-Z]+\]/i;
 
+export class ThinkingTextFilter {
+  private buffer = "";
+  private inThinking = false;
+
+  push(text: string): string {
+    this.buffer += text;
+    let visible = "";
+    while (this.buffer) {
+      const marker = this.inThinking ? "</thinking>" : "<thinking>";
+      const index = new RegExp(marker, "i").exec(this.buffer)?.index ?? -1;
+      if (index >= 0) {
+        if (!this.inThinking) visible += this.buffer.slice(0, index);
+        this.buffer = this.buffer.slice(index + marker.length);
+        this.inThinking = !this.inThinking;
+        continue;
+      }
+      let keep = Math.min(this.buffer.length, marker.length - 1);
+      while (keep && !marker.startsWith(this.buffer.slice(-keep).toLowerCase())) keep--;
+      if (!this.inThinking) visible += this.buffer.slice(0, this.buffer.length - keep);
+      this.buffer = this.buffer.slice(this.buffer.length - keep);
+      break;
+    }
+    return visible;
+  }
+
+  flush(): string {
+    const visible = this.inThinking ? "" : this.buffer;
+    this.buffer = "";
+    this.inThinking = false;
+    return visible;
+  }
+}
+
 export function sanitizeForSpeech(text: string): string {
   return stripSmallTalk(text)
     .replace(/```\w*\n?/g, "")

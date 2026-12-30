@@ -95,7 +95,8 @@ Optional model-authored next-turn bridge blocks are filtered incrementally from
 chat text before streaming and persistence. Valid lines are sent in the final
 event and held only in the browser's per-chat, single-use, five-minute cache.
 On the next send, speech uses the existing TTS queue and is interrupted when
-response text or audio arrives; ordinary SSE and sentence streaming continue.
+non-thinking response text or audio arrives. Thinking text remains visible but
+does not interrupt the bridge or enter streamed speech.
 
 Route registration is split by domain. `server/routes.ts` installs the
 non-blocking `checkAuthStatus` middleware before registering the chat, debug,
