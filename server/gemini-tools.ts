@@ -640,6 +640,17 @@ export const geminiFunctionDeclarations: FunctionDeclaration[] = [
     }
   },
   {
+    name: "domain_search",
+    description: "Research a domain with RDAP registrar and expiration data, GoDaddy availability, valuation, and available alternatives. Valuations are estimates, not live aftermarket asking prices; this tool never registers or buys a domain.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        domain: { type: "string", description: "The domain name explicitly supplied by the user, such as example.com" }
+      },
+      required: ["domain"]
+    }
+  },
+  {
     name: "ionos_domain_availability",
     description: "Check availability for a domain name explicitly supplied by the user. This does not purchase or register the domain.",
     parametersJsonSchema: {

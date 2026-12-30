@@ -215,6 +215,14 @@ export const ENVIRONMENT_CATALOG: EnvironmentCatalogItem[] = [
     scopeHint: "server",
     isSecret: true,
   },
+  {
+    key: "GODADDY_API_TOKEN",
+    label: "GoDaddy API token",
+    group: "Domain Search",
+    description: "Optional GoDaddy API token for domain availability, valuation, and available domain suggestions.",
+    scopeHint: "server",
+    isSecret: true,
+  },
 ];
 
 function parseIso(value: string | null | undefined): number | null {

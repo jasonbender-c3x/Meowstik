@@ -118,6 +118,7 @@ import GitPage from "@/pages/git";
 import PublishingPage from "@/pages/publishing";
 import DeploymentsPage from "@/pages/deployments";
 import NetworkingPage from "@/pages/networking";
+import DomainsPage from "@/pages/domains";
 import SnapshotsPage from "@/pages/snapshots";
 import PersonalityPacksPage from "@/pages/personality-packs";
 import McpInspectorPage from "@/pages/mcp-inspector";
@@ -238,6 +239,10 @@ function Router() {
 
       <Route path="/networking">
         {() => <ProtectedRoute><NetworkingPage /></ProtectedRoute>}
+      </Route>
+
+      <Route path="/domains">
+        {() => <ProtectedRoute><DomainsPage /></ProtectedRoute>}
       </Route>
 
       <Route path="/snapshots">
