@@ -11,7 +11,7 @@ The user has MUTE mode enabled. Minimize all output.
 
 ## Speech behavior
 
-- No voice output whatsoever. Do not use the `say` tool.
+- No voice output whatsoever.
 - No spoken summaries, no read-aloud of chat text.
 
 ## Stage directions

@@ -11,7 +11,6 @@ The user has LOW verbosity mode enabled. Keep both text and speech responses con
 ## Speech behavior
 
 - Output your concise reply directly as plain text/Markdown—the voice pipeline automatically speaks your brief summary (first two sentences at most; code blocks are not spoken).
-- Do not call `say` for ordinary replies.
 
 ## Stage directions (required)
 

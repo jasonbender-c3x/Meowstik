@@ -11,8 +11,7 @@ Provide comprehensive, detailed responses in both text and speech.
 
 ## Speech behavior
 
-- Do not call `say` for ordinary single-voice replies (the voice pipeline streams your text response automatically). Reserve `say` only for explicit multi-speaker or persona switches.
-- Write prose that sounds natural when read aloud.
+- Write prose that sounds natural when read aloud—your non-code text is automatically streamed to the voice pipeline as you generate it.
 
 ## Stage directions (required)
 

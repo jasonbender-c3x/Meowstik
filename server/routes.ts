@@ -869,7 +869,9 @@ export async function registerRoutes(
         authStatus.isAuthenticated,
         userMsgText,
       );
-      const toolDeclarations = useVoice
+      // Only expose the `say` tool in experimental (multi-speaker) mode; in normal/low
+      // modes the client streams spoken sentences directly from normal text output.
+      const toolDeclarations = verbosityMode === "experimental"
         ? jitResult.declarations
         : jitResult.declarations.filter((tool) => tool.name !== "say");
       // Client streaming via /api/tts/generate supports both Google and ElevenLabs
