@@ -71,13 +71,6 @@ type ToasterToast = ToastProps & {
  * Available action types for the toast reducer
  * Using const assertion for type safety
  */
-const actionTypes = {
-  ADD_TOAST: "ADD_TOAST",       // Add a new toast
-  UPDATE_TOAST: "UPDATE_TOAST", // Update existing toast
-  DISMISS_TOAST: "DISMISS_TOAST", // Start dismiss animation
-  REMOVE_TOAST: "REMOVE_TOAST", // Remove from state
-} as const
-
 // ============================================================================
 // ID GENERATION
 // ============================================================================
@@ -91,7 +84,7 @@ let count = 0
 /**
  * Generate a unique toast ID
  * Uses incrementing counter converted to string
- * 
+ *
  * @returns {string} Unique toast identifier
  */
 function genId() {
@@ -103,27 +96,25 @@ function genId() {
 // ACTION TYPES
 // ============================================================================
 
-type ActionType = typeof actionTypes
-
 /**
  * Union type for all possible toast actions
  * Each action type has specific payload requirements
  */
 type Action =
   | {
-      type: ActionType["ADD_TOAST"]
+      type: "ADD_TOAST"
       toast: ToasterToast
     }
   | {
-      type: ActionType["UPDATE_TOAST"]
+      type: "UPDATE_TOAST"
       toast: Partial<ToasterToast>
     }
   | {
-      type: ActionType["DISMISS_TOAST"]
+      type: "DISMISS_TOAST"
       toastId?: ToasterToast["id"]
     }
   | {
-      type: ActionType["REMOVE_TOAST"]
+      type: "REMOVE_TOAST"
       toastId?: ToasterToast["id"]
     }
 
@@ -147,12 +138,12 @@ const toastTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
 /**
  * Schedule a toast for removal after delay
- * 
+ *
  * This function:
  * 1. Checks if already scheduled (prevents duplicates)
  * 2. Sets timeout for delayed removal
  * 3. Dispatches REMOVE_TOAST action when timer fires
- * 
+ *
  * @param {string} toastId - ID of toast to remove
  */
 const addToRemoveQueue = (toastId: string) => {
@@ -180,13 +171,13 @@ const addToRemoveQueue = (toastId: string) => {
 
 /**
  * Toast state reducer
- * 
+ *
  * Handles all toast state transitions:
  * - ADD_TOAST: Add new toast, enforce limit
  * - UPDATE_TOAST: Merge updates into existing toast
  * - DISMISS_TOAST: Set open=false, schedule removal
  * - REMOVE_TOAST: Actually remove from array
- * 
+ *
  * @param {State} state - Current state
  * @param {Action} action - Action to process
  * @returns {State} New state
@@ -235,7 +226,7 @@ export const reducer = (state: State, action: Action): State => {
         ),
       }
     }
-    
+
     case "REMOVE_TOAST":
       // Remove specific toast or all toasts
       if (action.toastId === undefined) {
@@ -269,11 +260,11 @@ let memoryState: State = { toasts: [] }
 
 /**
  * Dispatch an action and notify all subscribers
- * 
+ *
  * This is the central dispatch function that:
  * 1. Updates the in-memory state via reducer
  * 2. Notifies all subscribed listeners (useToast hooks)
- * 
+ *
  * @param {Action} action - Action to dispatch
  */
 function dispatch(action: Action) {
@@ -294,31 +285,31 @@ type Toast = Omit<ToasterToast, "id">
 
 /**
  * Create and display a toast notification
- * 
+ *
  * This is the main function for creating toasts. It:
  * 1. Generates a unique ID
  * 2. Dispatches ADD_TOAST action
  * 3. Returns controls for updating/dismissing
- * 
+ *
  * @param {Toast} props - Toast configuration
  * @returns {Object} Toast controls { id, dismiss, update }
- * 
+ *
  * @example
  * // Simple toast
  * toast({ title: "Saved!" })
- * 
+ *
  * // Toast with description
  * toast({
  *   title: "Success",
  *   description: "Your changes have been saved.",
  * })
- * 
+ *
  * // Toast with action button
  * toast({
  *   title: "Undo",
  *   action: <ToastAction onClick={undo}>Undo</ToastAction>,
  * })
- * 
+ *
  * // Destructive toast
  * toast({
  *   title: "Error",
@@ -338,7 +329,7 @@ function toast({ ...props }: Toast) {
       type: "UPDATE_TOAST",
       toast: { ...props, id },
     })
-    
+
   /**
    * Dismiss this toast
    */
@@ -372,29 +363,29 @@ function toast({ ...props }: Toast) {
 
 /**
  * useToast - Toast Notification Hook
- * 
+ *
  * React hook that subscribes to toast state and provides
  * functions for creating and dismissing toasts.
- * 
+ *
  * This hook:
  * 1. Subscribes to the global toast state on mount
  * 2. Re-renders when toasts are added/removed/updated
  * 3. Cleans up subscription on unmount
- * 
+ *
  * @returns {Object} Toast state and functions
  * @returns {ToasterToast[]} .toasts - Current array of toasts
  * @returns {Function} .toast - Create a new toast
  * @returns {Function} .dismiss - Dismiss a toast by ID
- * 
+ *
  * @example
  * function MyComponent() {
  *   const { toast, dismiss, toasts } = useToast();
- *   
+ *
  *   const handleClick = () => {
  *     const { id } = toast({ title: "Hello!" });
  *     // Can dismiss later: dismiss(id)
  *   };
- *   
+ *
  *   return <button onClick={handleClick}>Show Toast</button>;
  * }
  */
@@ -405,7 +396,7 @@ function useToast() {
   React.useEffect(() => {
     // Subscribe to state changes
     listeners.push(setState)
-    
+
     // Cleanup: Unsubscribe on unmount
     return () => {
       const index = listeners.indexOf(setState)

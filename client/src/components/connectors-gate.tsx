@@ -11,12 +11,6 @@ import {
 import { useAppSession } from "@/hooks/use-app-session";
 import { Loader2, CheckCircle, XCircle, ExternalLink } from "lucide-react";
 
-interface ConnectorStatus {
-  name: string;
-  connected: boolean;
-  error?: string;
-}
-
 interface ConnectorsGateProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -76,7 +70,7 @@ export function ConnectorsGate({
       }
       setAuthorizeUrls(urls);
     }
-    
+
     if (open) {
       fetchAuthorizeUrls();
     }
@@ -104,11 +98,11 @@ export function ConnectorsGate({
             To use this feature, please connect the following services.
           </DialogDescription>
         </DialogHeader>
-        
+
         <div className="space-y-4 py-4">
           {requiredConnectors.map((connector) => {
             const connected = isConnected(connector);
-            
+
             return (
               <div
                 key={connector}
@@ -157,7 +151,7 @@ export function ConnectorsGate({
             {(checking || isLoading) && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             Check Connections
           </Button>
-          
+
           {allConnected ? (
             <Button onClick={() => onOpenChange(false)} data-testid="button-continue">
               Continue

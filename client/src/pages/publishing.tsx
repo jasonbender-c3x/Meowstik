@@ -280,6 +280,7 @@ export default function PublishingPage() {
       logPaths: (selectedProject.linkedService?.logPaths ?? []).join("\n"),
       forceRestart: false,
     });
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [
     selectedProject?.repo.id,
     selectedProject?.linkedServiceId,

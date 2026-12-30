@@ -402,8 +402,9 @@ export default function SnapshotsPage() {
                         const checked = selectedComponents.includes(component.id);
                         const locked = component.id === "trackedRepositories" && selectedComponents.includes("code");
                         return (
-                          <label key={component.id} className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer">
+                          <label key={component.id} htmlFor={`restore-component-${component.id}`} className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer">
                             <Checkbox
+                              id={`restore-component-${component.id}`}
                               checked={checked}
                               disabled={locked}
                               onCheckedChange={(value) => toggleCreateComponent(component.id, value === true)}
@@ -543,8 +544,9 @@ export default function SnapshotsPage() {
                     const checked = restoreComponents.includes(component.id);
                     const locked = component.id === "trackedRepositories" && restoreComponents.includes("code");
                     return (
-                      <label key={component.id} className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer">
+                      <label key={component.id} htmlFor={`restore-component-${component.id}`} className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer">
                         <Checkbox
+                          id={`restore-component-${component.id}`}
                           checked={checked}
                           disabled={locked}
                           onCheckedChange={(value) => toggleRestoreComponent(component.id, value === true)}
@@ -573,8 +575,8 @@ export default function SnapshotsPage() {
                 </div>
               </div>
 
-              <label className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer">
-                <Checkbox checked={confirmRestore} onCheckedChange={(value) => setConfirmRestore(value === true)} />
+              <label htmlFor="confirm-restore" className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer">
+                <Checkbox id="confirm-restore" checked={confirmRestore} onCheckedChange={(value) => setConfirmRestore(value === true)} />
                 <div className="space-y-1 text-sm">
                   <div className="font-medium">I understand this can overwrite current local state.</div>
                   <p className="text-muted-foreground">

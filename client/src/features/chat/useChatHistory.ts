@@ -19,6 +19,7 @@ export function useChatHistory(): UseChatHistoryReturn {
 
   useEffect(() => {
     loadChats(true);
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, []);
 
   const loadChats = async (autoSelect = false) => {

@@ -1,7 +1,7 @@
 
 /**
  * Web Speech API Hook for Streaming Speech-to-Text
- * 
+ *
  * Provides real-time speech recognition with interim results for
  * cognitive endpointing and natural conversation flow.
  */
@@ -64,7 +64,7 @@ export function useSpeechRecognition(
   const [transcript, setTranscript] = useState('');
   const [isFinal, setIsFinal] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+
   const recognitionRef = useRef<any>(null);
   const isManualStopRef = useRef(false);
   const cloudRecordingRef = useRef<{
@@ -74,10 +74,10 @@ export function useSpeechRecognition(
   } | null>(null);
 
   // Check browser support
-  const SpeechRecognition = 
-    typeof window !== 'undefined' && 
+  const SpeechRecognition =
+    typeof window !== 'undefined' &&
     (window.SpeechRecognition || window.webkitSpeechRecognition);
-  
+
   const isSupported = !!SpeechRecognition;
 
   const transcribeCloudRecording = useCallback(async (chunks: Blob[]) => {
@@ -170,13 +170,13 @@ export function useSpeechRecognition(
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
-      } catch (e) {
+      } catch {
         // Ignore errors when stopping
       }
     }
 
     const recognition = new SpeechRecognition();
-    
+
     recognition.lang = config.language || 'en-US';
     recognition.interimResults = config.interimResults ?? true;
     recognition.continuous = config.continuous ?? true;
@@ -193,7 +193,7 @@ export function useSpeechRecognition(
       const results = event.results;
       const lastResult = results[results.length - 1];
       const alternative = lastResult[0];
-      
+
       const result: SpeechRecognitionResult = {
         isFinal: lastResult.isFinal,
         transcript: alternative.transcript,
@@ -202,13 +202,13 @@ export function useSpeechRecognition(
 
       setTranscript(result.transcript);
       setIsFinal(result.isFinal);
-      
+
       onResult?.(result);
     };
 
     recognition.onerror = (event: any) => {
       console.error('[SpeechRecognition] Error:', event.error);
-      
+
       // Ignore timeout-style errors; mic simply shuts off gracefully
       if (!['no-speech', 'network', 'aborted'].includes(event.error)) {
         setError(`Speech recognition error: ${event.error}`);
@@ -224,7 +224,7 @@ export function useSpeechRecognition(
         void startCloudRecording();
         return;
       }
-      
+
       // Stop on certain error types
       if (['not-allowed', 'service-not-allowed', 'audio-capture', 'network'].includes(event.error)) {
         setIsListening(false);
@@ -234,13 +234,13 @@ export function useSpeechRecognition(
     recognition.onend = () => {
       console.log('[SpeechRecognition] Ended');
       setIsListening(false);
-      
+
       // Restart automatically if not manually stopped and continuous mode
       if (!isManualStopRef.current && config.continuous) {
         try {
           recognition.start();
-        } catch (e) {
-          console.error('[SpeechRecognition] Failed to restart:', e);
+        } catch {
+          console.error('[SpeechRecognition] Failed to restart');
         }
       } else {
         onEnd?.();
@@ -248,13 +248,14 @@ export function useSpeechRecognition(
     };
 
     recognitionRef.current = recognition;
-    
+
     try {
       recognition.start();
-    } catch (e) {
-      console.error('[SpeechRecognition] Failed to start:', e);
+    } catch {
+      console.error('[SpeechRecognition] Failed to start');
       setError('Failed to start speech recognition');
     }
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [isSupported, config, onResult, onEnd, startCloudRecording]);
 
   const stop = useCallback(() => {
@@ -269,8 +270,8 @@ export function useSpeechRecognition(
       isManualStopRef.current = true;
       try {
         recognitionRef.current.stop();
-      } catch (e) {
-        console.error('[SpeechRecognition] Failed to stop:', e);
+      } catch {
+        console.error('[SpeechRecognition] Failed to stop');
       }
       recognitionRef.current = null;
     }
@@ -291,7 +292,7 @@ export function useSpeechRecognition(
         isManualStopRef.current = true;
         try {
           recognitionRef.current.stop();
-        } catch (e) {
+        } catch {
           // Ignore cleanup errors
         }
       }

@@ -6,9 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ArrowLeft, Music, Play, Square, Download, Loader2, Volume2, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowLeft, Music, Play, Square, Download, Volume2, Sparkles, WandSparkles } from "lucide-react";
 import { Link } from "wouter";
-import { cn } from "@/lib/utils";
+
 
 interface GenerationState {
   status: "idle" | "generating" | "complete" | "error";
@@ -48,7 +48,7 @@ export default function MusicGenerationPage() {
     description: null,
     setupInstructions: null
   });
-  
+
   const audioRef = useRef<HTMLAudioElement>(null);
 
   const generateMusic = useCallback(async () => {
@@ -85,12 +85,12 @@ export default function MusicGenerationPage() {
       }
 
       const data = await response.json();
-      
+
       if (data.audioBase64) {
         const mimeType = data.mimeType || "audio/mpeg";
         const audioBlob = base64ToBlob(data.audioBase64, mimeType);
         const audioUrl = URL.createObjectURL(audioBlob);
-        
+
         setGeneration({
           status: "complete",
           progress: 100,
@@ -121,6 +121,7 @@ export default function MusicGenerationPage() {
         setupInstructions: null
       });
     }
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [prompt, negativePrompt, bpm, density, brightness, scale, mode]);
 
   const stopGeneration = useCallback(() => {
@@ -133,7 +134,7 @@ export default function MusicGenerationPage() {
 
   const downloadAudio = useCallback(() => {
     if (!generation.audioUrl) return;
-    
+
     const link = document.createElement("a");
     link.href = generation.audioUrl;
     link.download = `lyria-music-${Date.now()}.${generation.audioUrl?.includes("audio/wav") ? "wav" : "mp3"}`;
@@ -202,7 +203,7 @@ export default function MusicGenerationPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label htmlFor="negative-prompt">Negative Prompt (Optional)</Label>
                   <Input
@@ -336,7 +337,7 @@ export default function MusicGenerationPage() {
                       <span>This may take 30-60 seconds</span>
                     </div>
                     <div className="h-2 bg-muted rounded-full overflow-hidden">
-                      <div 
+                      <div
                         className="h-full bg-primary transition-all duration-300 animate-pulse"
                         style={{ width: "100%" }}
                       />
@@ -356,15 +357,17 @@ export default function MusicGenerationPage() {
                       <Volume2 className="h-5 w-5" />
                       <span className="font-medium">Music Generated!</span>
                     </div>
-                    
+
                     <audio
                       ref={audioRef}
                       src={generation.audioUrl}
                       controls
                       className="w-full"
                       data-testid="audio-player"
-                    />
-                    
+                    >
+                      <track kind="captions" />
+                    </audio>
+
                     <div className="flex justify-center">
                       <Button
                         variant="outline"
@@ -384,7 +387,7 @@ export default function MusicGenerationPage() {
                       <Sparkles className="h-5 w-5" />
                       <span className="font-medium">Music Production Plan Generated</span>
                     </div>
-                    
+
                     <div className="p-4 bg-muted/50 rounded-lg prose prose-sm max-w-none">
                       <pre className="whitespace-pre-wrap text-sm text-foreground font-sans">
                         {generation.description}

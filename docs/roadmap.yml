@@ -1,0 +1,11 @@
+version: 1
+source:
+  provider: github
+  repository: jasonbender-c3x/Meowstik
+  tracking:
+    issues: true
+    milestones: true
+    projects: true
+policy:
+  repository_is_source_of_truth: true
+  local_markdown_is_policy_only: true

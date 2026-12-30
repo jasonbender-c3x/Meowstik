@@ -117,4 +117,24 @@ describe("splitTextForTTS", () => {
   it("returns the whole text as one chunk when it fits", () => {
     expect(splitTextForTTS("Hello world")).toEqual(["Hello world"]);
   });
+
+  it("keeps every row of unpunctuated multiline output (gh table regression)", () => {
+    const table = [
+      "ID  TITLE  STATE",
+      "298  Fix voice sends  DRAFT",
+      "299  Add spoken feedback  MERGED",
+    ].join("\n");
+    const spoken = splitTextForTTS(table).join(" ");
+    expect(spoken).toContain("ID TITLE STATE");
+    expect(spoken).toContain("298 Fix voice sends DRAFT");
+    expect(spoken).toContain("299 Add spoken feedback MERGED");
+  });
+
+  it("prefers sentence-sized chunks for short responses", () => {
+    expect(splitTextForTTS("First sentence. Second sentence! Third sentence?")).toEqual([
+      "First sentence.",
+      "Second sentence!",
+      "Third sentence?",
+    ]);
+  });
 });

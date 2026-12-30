@@ -10,7 +10,7 @@ import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, FileText, FolderOpen, Home, ExternalLink, Search, Download, MonitorSmartphone, Globe } from "lucide-react";
+import { ArrowLeft, FileText, Search, MonitorSmartphone } from "lucide-react";
 
 // Documentation structure
 const docCategories = [
@@ -110,7 +110,7 @@ export default function DocsPage() {
     return docCategories
       .map(cat => ({
         ...cat,
-        docs: cat.docs.filter(doc => 
+        docs: cat.docs.filter(doc =>
           doc.title.toLowerCase().includes(query) ||
           doc.slug.toLowerCase().includes(query)
         )
@@ -165,7 +165,7 @@ export default function DocsPage() {
         <aside className="w-72 border-r bg-muted/20 p-4 flex-shrink-0 overflow-auto">
           <ScrollArea className="h-full">
             <div className="space-y-4">
-              
+
               {/* Search */}
               <div className="relative">
                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -177,7 +177,7 @@ export default function DocsPage() {
                   data-testid="input-docs-search"
                 />
               </div>
-              
+
               {/* Quick Actions */}
               <div className="grid grid-cols-2 gap-2">
                 <Link href="/live-mode">
@@ -187,7 +187,7 @@ export default function DocsPage() {
                   </Button>
                 </Link>
               </div>
-              
+
               {/* Categories */}
               {filteredCategories.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground" data-testid="search-empty-state">
