@@ -1,93 +1,166 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 
-/**
- * useVoiceRecording Hook
- * 
- * Records audio from microphone and provides base64 encoded data.
- * Used with silence detection for Mode A auto-send.
- */
+const DEFAULT_SEGMENT_DURATION_MS = 5 * 60 * 1000;
 
-import { useState, useRef, useCallback } from "react";
-
-export interface VoiceRecordingState {
-  isRecording: boolean;
-  audioData: string | null; // Base64 encoded audio
-  duration: number; // Recording duration in ms
-}
-
-export function useVoiceRecording() {
-  const [state, setState] = useState<VoiceRecordingState>({
-    isRecording: false,
-    audioData: null,
-    duration: 0,
-  });
-
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const startTimeRef = useRef<number>(0);
+export function useVoiceRecording(segmentDurationMs = DEFAULT_SEGMENT_DURATION_MS) {
+  const [isRecording, setIsRecording] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const segmentChunksRef = useRef<Blob[]>([]);
+  const completedSegmentsRef = useRef<Blob[]>([]);
+  const rotationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shouldRotateRef = useRef(false);
+  const stopRequestedRef = useRef(false);
+  const captureGenerationRef = useRef(0);
+  const stopPromiseRef = useRef<Promise<Blob[]> | null>(null);
+  const resolveStopRef = useRef<((segments: Blob[]) => void) | null>(null);
 
   const startRecording = useCallback(async () => {
+    if (recorderRef.current?.state === "recording" || streamRef.current) return true;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return false;
+
+    const generation = ++captureGenerationRef.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (generation !== captureGenerationRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return false;
+      }
       streamRef.current = stream;
+      completedSegmentsRef.current = [];
+      segmentChunksRef.current = [];
+      stopRequestedRef.current = false;
+      stopPromiseRef.current = null;
 
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4",
-      });
-      mediaRecorderRef.current = mediaRecorder;
-      chunksRef.current = [];
-      startTimeRef.current = Date.now();
-
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          chunksRef.current.push(event.data);
-        }
+      const finishCapture = () => {
+        streamRef.current?.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+        setIsRecording(false);
+        resolveStopRef.current?.(completedSegmentsRef.current);
+        resolveStopRef.current = null;
+        stopPromiseRef.current = null;
       };
 
-      mediaRecorder.onstop = async () => {
-        const blob = new Blob(chunksRef.current, { type: mediaRecorder.mimeType });
-        const buffer = await blob.arrayBuffer();
-        const base64 = btoa(
-          new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), "")
-        );
+      const startSegment = () => {
+        const recordingStream = streamRef.current;
+        if (!recordingStream) return;
+        segmentChunksRef.current = [];
+        const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"]
+          .find(type => MediaRecorder.isTypeSupported(type));
+        const recorder = new MediaRecorder(recordingStream, mimeType ? { mimeType } : undefined);
+        recorderRef.current = recorder;
+        recorder.ondataavailable = event => {
+          if (event.data.size > 0) segmentChunksRef.current.push(event.data);
+        };
+        recorder.onstop = () => {
+          const blob = new Blob(segmentChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+          if (blob.size > 0) completedSegmentsRef.current.push(blob);
 
-        setState(prev => ({
-          ...prev,
-          isRecording: false,
-          audioData: base64,
-          duration: Date.now() - startTimeRef.current,
-        }));
+          if (shouldRotateRef.current && !stopRequestedRef.current) {
+            shouldRotateRef.current = false;
+            try {
+              startSegment();
+            } catch (error) {
+              console.error("[VoiceRecording] Failed to rotate recording:", error);
+              stopRequestedRef.current = true;
+              finishCapture();
+            }
+            return;
+          }
+
+          finishCapture();
+        };
+        recorder.start();
+        rotationTimerRef.current = setTimeout(() => {
+          if (!stopRequestedRef.current && recorder.state === "recording") {
+            shouldRotateRef.current = true;
+            recorder.stop();
+          }
+        }, segmentDurationMs);
       };
 
-      mediaRecorder.start(100); // Collect data every 100ms
-      setState(prev => ({ ...prev, isRecording: true, audioData: null }));
+      startSegment();
+      setIsRecording(true);
+      return true;
     } catch (error) {
-      console.error("[VoiceRecording] Failed to start:", error);
-    }
-  }, []);
-
-  const stopRecording = useCallback(() => {
-    if (mediaRecorderRef.current?.state === "recording") {
-      mediaRecorderRef.current.stop();
-    }
-
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
+      recorderRef.current = null;
+      console.error("[VoiceRecording] Failed to start:", error);
+      return false;
     }
+  }, [segmentDurationMs]);
+
+  const stopRecording = useCallback((): Promise<Blob[]> => {
+    if (stopPromiseRef.current) return stopPromiseRef.current;
+    const recorder = recorderRef.current;
+    if (!streamRef.current) {
+      captureGenerationRef.current += 1;
+      return Promise.resolve(completedSegmentsRef.current);
+    }
+
+    stopRequestedRef.current = true;
+    shouldRotateRef.current = false;
+    if (rotationTimerRef.current) {
+      clearTimeout(rotationTimerRef.current);
+      rotationTimerRef.current = null;
+    }
+    stopPromiseRef.current = new Promise(resolve => {
+      resolveStopRef.current = resolve;
+      if (recorder?.state === "recording") recorder.stop();
+    });
+    return stopPromiseRef.current;
   }, []);
 
   const clearRecording = useCallback(() => {
-    setState(prev => ({ ...prev, audioData: null, duration: 0 }));
+    completedSegmentsRef.current = [];
+    segmentChunksRef.current = [];
   }, []);
 
-  return {
-    ...state,
-    startRecording,
-    stopRecording,
-    clearRecording,
-  };
+  useEffect(() => () => {
+    captureGenerationRef.current += 1;
+    if (rotationTimerRef.current) clearTimeout(rotationTimerRef.current);
+    if (recorderRef.current) {
+      recorderRef.current.onstop = null;
+      if (recorderRef.current.state === "recording") recorderRef.current.stop();
+    }
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    resolveStopRef.current?.(completedSegmentsRef.current);
+    resolveStopRef.current = null;
+    stopPromiseRef.current = null;
+  }, []);
+
+  return { isRecording, startRecording, stopRecording, clearRecording };
 }
 
+export async function transcribeVoiceRecording(segments: Blob[], language = "en-US"): Promise<string> {
+  const transcripts: string[] = [];
 
+  for (const segment of segments) {
+    const bytes = new Uint8Array(await segment.arrayBuffer());
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+    }
 
+    const response = await fetch("/api/speech/transcribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify({
+        audioBase64: btoa(binary),
+        mimeType: segment.type || "audio/webm",
+        language,
+      }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || typeof result.transcript !== "string" || (result.error && !result.transcript)) {
+      throw new Error(result.error || "Cloud speech transcription failed");
+    }
+    transcripts.push(result.transcript.trim());
+  }
+
+  return transcripts.filter(Boolean).join(" ");
+}

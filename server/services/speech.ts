@@ -107,8 +107,8 @@ export class SpeechService {
       return `Audio file too large: ${(audioSize / 1024 / 1024).toFixed(2)}MB exceeds ${MAX_AUDIO_SIZE_BYTES / 1024 / 1024}MB limit`;
     }
 
-    const supportedMimeTypes = ["audio/webm", "audio/mp3", "audio/wav", "audio/ogg", "audio/mpeg"];
-    if (!supportedMimeTypes.some(t => mimeType.startsWith(t.split("/")[0]))) {
+    const supportedMimeTypes = ["audio/webm", "audio/mp4", "audio/mp3", "audio/wav", "audio/ogg", "audio/mpeg"];
+    if (!supportedMimeTypes.some(type => mimeType.toLowerCase().startsWith(type))) {
       return `Unsupported audio format: ${mimeType}`;
     }
 
@@ -167,12 +167,12 @@ export class SpeechService {
         source: "gemini",
         confidence: 0.95
       };
-    } catch (error: any) {
-      console.error("[SpeechService] Transcription error:", error.message);
+    } catch {
+      console.error("[SpeechService] Transcription failed");
       return {
         transcript: "",
         source: "fallback",
-        error: error.message || "Transcription failed"
+        error: "Transcription failed"
       };
     }
   }

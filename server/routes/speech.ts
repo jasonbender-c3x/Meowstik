@@ -13,6 +13,13 @@ const localTtsLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many local TTS requests" },
 });
+const transcriptionLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many transcription requests" },
+});
 
 router.get(
   "/status",
@@ -24,10 +31,14 @@ router.get(
 
 router.post(
   "/transcribe",
+  isAuthenticated,
+  transcriptionLimiter,
   asyncHandler(async (req, res) => {
     const { speechService } = await import("../services/speech");
-    const { audioBase64, mimeType, language } = req.body;
-    if (!audioBase64 || !mimeType) {
+    const { audioBase64, mimeType, language } = req.body ?? {};
+    if (typeof audioBase64 !== "string" || !audioBase64
+      || typeof mimeType !== "string" || !mimeType
+      || (language !== undefined && typeof language !== "string")) {
       throw badRequest("audioBase64 and mimeType are required");
     }
     const result = await speechService.transcribe({

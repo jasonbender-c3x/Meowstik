@@ -13,6 +13,17 @@ const mocks = vi.hoisted(() => ({
     resetTranscript: vi.fn(),
     error: null as string | null,
   },
+  voiceRecording: {
+    isRecording: false,
+    startRecording: vi.fn(),
+    stopRecording: vi.fn(),
+    clearRecording: vi.fn(),
+  },
+  transcribeVoiceRecording: vi.fn(),
+  pauseSpeaking: vi.fn(),
+  resumeSpeaking: vi.fn(),
+  skipSpeaking: vi.fn(),
+  stopSpeaking: vi.fn(),
   toast: vi.fn(),
 }));
 
@@ -20,11 +31,19 @@ vi.mock("@/hooks/use-voice", () => ({
   useVoice: () => mocks.voiceState,
 }));
 
+vi.mock("@/hooks/use-voice-recording", () => ({
+  useVoiceRecording: () => mocks.voiceRecording,
+  transcribeVoiceRecording: (...args: unknown[]) => mocks.transcribeVoiceRecording(...args),
+}));
+
 vi.mock("@/contexts/tts-context", () => ({
   useTTS: () => ({
     isSpeaking: false,
-    pauseSpeaking: vi.fn(),
-    resumeSpeaking: vi.fn(),
+    isPaused: false,
+    pauseSpeaking: mocks.pauseSpeaking,
+    resumeSpeaking: mocks.resumeSpeaking,
+    skipSpeaking: mocks.skipSpeaking,
+    stopSpeaking: mocks.stopSpeaking,
   }),
 }));
 
@@ -47,9 +66,22 @@ describe("ChatInputArea voice sends", () => {
     mocks.voiceState.isListening = false;
     mocks.voiceState.transcript = "";
     mocks.voiceState.error = null;
+    mocks.voiceRecording.isRecording = false;
+    mocks.voiceRecording.startRecording.mockClear();
+    mocks.voiceRecording.stopRecording.mockReset().mockResolvedValue([new Blob(["recording"], { type: "audio/webm" })]);
+    mocks.voiceRecording.clearRecording.mockClear();
+    mocks.transcribeVoiceRecording.mockReset().mockResolvedValue("Cloud transcription");
+    mocks.pauseSpeaking.mockClear();
+    mocks.resumeSpeaking.mockClear();
+    mocks.skipSpeaking.mockClear();
+    mocks.stopSpeaking.mockClear();
     mocks.voiceState.startListening.mockClear();
-    mocks.voiceState.stopListening.mockClear();
-    mocks.voiceState.resetTranscript.mockClear();
+    mocks.voiceState.stopListening.mockReset().mockImplementation(() => {
+      mocks.voiceState.isListening = false;
+    });
+    mocks.voiceState.resetTranscript.mockReset().mockImplementation(() => {
+      mocks.voiceState.transcript = "";
+    });
     mocks.toast.mockClear();
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -87,6 +119,67 @@ describe("ChatInputArea voice sends", () => {
     render();
 
     expect(onSend).toHaveBeenCalledWith("call Carol", []);
+  });
+
+  it("uses the batch transcript when a magic phrase sends the voice turn", async () => {
+    const onSend = vi.fn();
+    const render = () => act(() => {
+      root.render(createElement(ChatInputArea, { onSend, isLoading: false }));
+    });
+    render();
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[data-testid="button-voice-input"]')?.click();
+    });
+    mocks.voiceState.isListening = true;
+    mocks.voiceState.transcript = "Check the weather send";
+    mocks.voiceRecording.isRecording = true;
+
+    await act(async () => {
+      root.render(createElement(ChatInputArea, { onSend, isLoading: false }));
+      await Promise.resolve();
+    });
+
+    expect(mocks.transcribeVoiceRecording).toHaveBeenCalledOnce();
+    expect(onSend).toHaveBeenCalledWith("Cloud transcription", []);
+  });
+
+  it("prevents duplicate sends and preserves edits while cloud transcription is pending", async () => {
+    const onSend = vi.fn();
+    let resolveTranscription!: (transcript: string) => void;
+    mocks.transcribeVoiceRecording.mockReturnValue(new Promise(resolve => {
+      resolveTranscription = resolve;
+    }));
+    const render = () => act(() => {
+      root.render(createElement(ChatInputArea, { onSend, isLoading: false }));
+    });
+    render();
+    act(() => {
+      container.querySelector<HTMLButtonElement>('[data-testid="button-voice-input"]')?.click();
+    });
+    mocks.voiceState.isListening = true;
+    mocks.voiceState.transcript = "Check the weather send";
+    mocks.voiceRecording.isRecording = true;
+    render();
+
+    act(() => {
+      container.querySelector<HTMLTextAreaElement>('[data-testid="input-chat-message"]')?.focus();
+      container.querySelector<HTMLButtonElement>('[data-testid="button-send"]')?.click();
+    });
+    expect(onSend).not.toHaveBeenCalled();
+
+    const textarea = container.querySelector<HTMLTextAreaElement>('[data-testid="input-chat-message"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(textarea, "New draft");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      resolveTranscription("Cloud transcription");
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(onSend).toHaveBeenCalledOnce();
+    expect(onSend).toHaveBeenCalledWith("Cloud transcription", []);
+    expect(textarea.value).toBe("New draft");
   });
 
   it.each([

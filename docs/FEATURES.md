@@ -106,19 +106,29 @@ UI at `/voice-lab` for previewing all available voices in real time. Users can:
 
 ---
 
-## ◐ Voice Magic Phrases
+## ◐ Voice Input & Barge-In
 
-**Status: First-slice prototype**
+The chat microphone records locally while browser speech recognition supplies
+the immediate editable draft and watches for wake phrases (`"Hey Meowstik"` /
+`"Hey Meowstic"`) and send phrases (`"send"` / `"send it"`). Stopping the
+microphone or sending a dictated turn uploads the recording asynchronously to
+Gemini for batch transcription; recordings rotate into five-minute local
+segments, so long sessions do not depend on a long-lived streaming socket. The
+segments remain in the browser until the user stops or sends, and each request
+is bounded by the speech service's 10 MB audio limit and a per-IP request limit.
+Cloud transcription requires a signed-in session; cloud failures preserve the
+browser transcript in the editable draft. Audio is not stored by Meowstik.
 
-The chat microphone checks finalized speech transcripts locally for wake phrases
-(`"Hey Meowstik"` / `"Hey Meowstic"`) and send phrases (`"send"` / `"send it"`).
-A send phrase at the end submits the current editable draft hands-free and is
-omitted from the message text; periods are accepted as phrase boundaries. If
-auto-screenshot is enabled, a message is not sent unless screen capture succeeds,
-and a failed capture keeps the draft available for retry without overwriting edits
-made while capture was pending. Edits during dictation remain in the submitted
-draft even if they change the dictated text or its position. This prototype does
-not record or upload MP3 audio and does not provide cloud speaker diarization.
+While TTS is playing, a restartable browser speech trigger monitor recognizes
+short `stop`, `pause`, `resume`, `skip`, `back`, `summarize`, and `explain`
+commands. The monitor has a pluggable interface for a future host-local model;
+only exact command phrases interrupt playback, reducing self-transcription of
+ordinary TTS content. `skip` advances past the active speech item while
+preserving queued speech; `stop` clears playback. `back`, `summarize`, and
+`explain` interrupt playback; their follow-up requests are sent only when
+prefixed by the wake phrase to avoid accidental requests from TTS echo.
+Long-form audio is not uploaded until the user stops or sends the recording.
+Speaker diarization is not currently provided.
 
 ---
 
