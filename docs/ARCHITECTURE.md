@@ -45,6 +45,13 @@ graph TD
 
 ## Request Lifecycle
 
+The MCP Inspector uses `/api/mcp-inspector` separately from the chat tool
+dispatcher. The API requires an authenticated administrator, uses CSRF
+protection for discovery and execution, and exposes only registered server
+metadata. It delegates to the existing server-side MCP clients; tool arguments
+and results are not persisted by the inspector. MCP servers may have shared
+state and credentials and can perform external or local actions.
+
 Every chat message goes through this pipeline:
 
 ```mermaid

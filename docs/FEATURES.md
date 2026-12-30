@@ -4,6 +4,16 @@ Current feature set of Meowstik as it exists today.
 
 ---
 
+## MCP Inspector
+
+Administrators can open `/mcp-inspector` from the sidebar, load the tools of a
+registered MCP server, inspect descriptions and input schemas, and run a tool
+with JSON arguments after acknowledging that it may perform actions. Results,
+including tool errors, are shown as JSON. Discovery can start a local process;
+some registered commands may download packages.
+
+---
+
 ## ✅ Chat & Agentic Loop
 
 **Status: Active**

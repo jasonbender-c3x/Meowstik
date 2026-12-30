@@ -29,6 +29,7 @@ interface MCPRegistry {
 
 export class MCPClient {
   private process: ChildProcess | null = null;
+  private starting: Promise<void> | null = null;
   private requestId = 0;
   private pendingRequests = new Map<number, {
     resolve: (value: any) => void;
@@ -59,18 +60,22 @@ export class MCPClient {
     const definition = this.loadServerDefinition();
     console.log(`Starting MCP server '${this.serverId}'`);
 
-    this.process = spawn(definition.command, definition.args, {
+    const child = spawn(definition.command, definition.args, {
       stdio: ["pipe", "pipe", "inherit"],
       cwd: path.resolve(__dirname, "../.."),
       env: { ...process.env, ...definition.env },
     });
-
-    this.process.stdout?.on("data", (data) => this.handleData(data));
-    this.process.on("error", (error) => console.error("MCP server process error:", error));
-    this.process.on("exit", (code) => {
+    this.process = child;
+    child.stdout?.on("data", (data) => this.handleData(data));
+    child.stdin?.on("error", () => { if (this.process === child) this.failPendingRequests(); });
+    child.on("error", () => { if (this.process === child) this.failPendingRequests(); });
+    child.on("exit", (code) => {
       console.log(`MCP server '${this.serverId}' exited with code ${code}`);
-      this.process = null;
-      this.initialized = false;
+      if (this.process === child) {
+        this.process = null;
+        this.initialized = false;
+        this.failPendingRequests();
+      }
     });
 
     await this.sendRequest("initialize", {
@@ -80,6 +85,25 @@ export class MCPClient {
     });
     this.sendNotification("notifications/initialized");
     this.initialized = true;
+  }
+
+  private failPendingRequests(): void {
+    for (const pending of this.pendingRequests.values()) {
+      pending.reject(new Error("MCP server process stopped"));
+    }
+    this.pendingRequests.clear();
+  }
+
+  private async ensureInitialized(): Promise<void> {
+    if (this.initialized) return;
+    if (!this.starting) {
+      this.starting = this.startServer().catch((error) => {
+        this.process?.kill();
+        this.process = null;
+        throw error;
+      }).finally(() => { this.starting = null; });
+    }
+    await this.starting;
   }
 
   private handleData(chunk: Buffer): void {
@@ -122,8 +146,16 @@ export class MCPClient {
   private sendRequest(method: string, params: Record<string, unknown>): Promise<any> {
     const id = this.requestId++;
     return new Promise((resolve, reject) => {
-      this.pendingRequests.set(id, { resolve, reject });
+      const timeout = setTimeout(() => {
+        this.pendingRequests.delete(id);
+        reject(new Error("MCP request timed out"));
+      }, method === "tools/call" ? 960_000 : 60_000);
+      this.pendingRequests.set(id, {
+        resolve: (value) => { clearTimeout(timeout); resolve(value); },
+        reject: (error) => { clearTimeout(timeout); reject(error); },
+      });
       if (!this.process?.stdin) {
+        clearTimeout(timeout);
         this.pendingRequests.delete(id);
         reject(new Error("MCP server process not running"));
         return;
@@ -139,19 +171,13 @@ export class MCPClient {
   }
 
   async callTool(name: string, args: Record<string, unknown> = {}): Promise<any> {
-    if (!this.process) await this.startServer();
-    if (!this.initialized) {
-      throw new Error(`MCP server '${this.serverId}' is not initialized`);
-    }
+    await this.ensureInitialized();
     return this.sendRequest("tools/call", { name, arguments: args });
   }
 
-  async listTools(): Promise<any> {
-    if (!this.process) await this.startServer();
-    if (!this.initialized) {
-      throw new Error(`MCP server '${this.serverId}' is not initialized`);
-    }
-    return this.sendRequest("tools/list", {});
+  async listTools(cursor?: string): Promise<any> {
+    await this.ensureInitialized();
+    return this.sendRequest("tools/list", cursor ? { cursor } : {});
   }
 }
 
@@ -159,6 +185,7 @@ class RemoteMCPClient {
   private requestId = 0;
   private sessionId: string | null = null;
   private initialized = false;
+  private initializing: Promise<void> | null = null;
 
   constructor(
     private readonly serverId: string,
@@ -170,6 +197,7 @@ class RemoteMCPClient {
     const accessToken = await this.getAccessToken();
     const response = await fetch(this.url, {
       method: "POST",
+      signal: AbortSignal.timeout(method === "tools/call" ? 960_000 : 60_000),
       headers: {
         Accept: "application/json, text/event-stream",
         Authorization: `Bearer ${accessToken}`,
@@ -201,7 +229,9 @@ class RemoteMCPClient {
         .filter(Boolean)
         .pop();
       if (!eventData) throw new Error(`MCP server '${this.serverId}' returned an empty event stream`);
-      return JSON.parse(eventData).result;
+      const message = JSON.parse(eventData);
+      if (message.error) throw new Error("MCP request failed");
+      return message.result;
     }
 
     const message = JSON.parse(body);
@@ -215,6 +245,7 @@ class RemoteMCPClient {
     const accessToken = await this.getAccessToken();
     const response = await fetch(this.url, {
       method: "POST",
+      signal: AbortSignal.timeout(60_000),
       headers: {
         Accept: "application/json, text/event-stream",
         Authorization: `Bearer ${accessToken}`,
@@ -238,13 +269,18 @@ class RemoteMCPClient {
 
   private async initialize(): Promise<void> {
     if (this.initialized) return;
-    await this.request("initialize", {
-      protocolVersion: "2025-03-26",
-      capabilities: {},
-      clientInfo: { name: "meowstik", version: "1.0.0" },
-    });
-    await this.notify("notifications/initialized");
-    this.initialized = true;
+    if (!this.initializing) {
+      this.initializing = (async () => {
+        await this.request("initialize", {
+          protocolVersion: "2025-03-26",
+          capabilities: {},
+          clientInfo: { name: "meowstik", version: "1.0.0" },
+        });
+        await this.notify("notifications/initialized");
+        this.initialized = true;
+      })().finally(() => { this.initializing = null; });
+    }
+    await this.initializing;
   }
 
   async callTool(name: string, args: Record<string, unknown> = {}): Promise<any> {
@@ -252,9 +288,9 @@ class RemoteMCPClient {
     return this.request("tools/call", { name, arguments: args });
   }
 
-  async listTools(): Promise<any> {
+  async listTools(cursor?: string): Promise<any> {
     await this.initialize();
-    return this.request("tools/list");
+    return this.request("tools/list", cursor ? { cursor } : {});
   }
 }
 
@@ -271,3 +307,30 @@ export const ionosMcpClient = new RemoteMCPClient(
     return token;
   },
 );
+
+const inspectorClients = new Map<string, MCPClient | RemoteMCPClient>([
+  ["puppeteer", mcpClient],
+  ["notebooklm", notebookLmMcpClient],
+  ["ionos", ionosMcpClient],
+]);
+
+export function listMcpServers(): Array<{ id: string; description: string; supported: boolean }> {
+  const registry = JSON.parse(fs.readFileSync(REGISTRY_PATH, "utf8")) as MCPRegistry;
+  return Object.entries(registry.servers).map(([id, definition]) => ({
+    id,
+    description: definition.description,
+    supported: "command" in definition || id === "ionos",
+  }));
+}
+
+export function getMcpInspectorClient(id: string): MCPClient | RemoteMCPClient | undefined {
+  const registry = JSON.parse(fs.readFileSync(REGISTRY_PATH, "utf8")) as MCPRegistry;
+  if (!Object.hasOwn(registry.servers, id)) return undefined;
+  const existing = inspectorClients.get(id);
+  if (existing) return existing;
+  const definition = registry.servers[id];
+  if (!("command" in definition)) return undefined;
+  const client = new MCPClient(id);
+  inspectorClients.set(id, client);
+  return client;
+}
