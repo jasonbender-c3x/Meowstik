@@ -158,6 +158,13 @@ GEMINI_API_KEY=your_key_from_aistudio
 
 **Library:** `@google/genai` v1.x
 
+Signed-in chat voice transcription sends locally recorded audio segments to
+Gemini only after the user stops or sends a voice turn. Requests are limited to
+10 MB of audio per segment and 60 transcription requests per IP per minute.
+Audio is not stored by the server; transcription errors are redacted rather than
+logging provider error contents. Browser speech recognition remains the
+immediate, editable draft and trigger monitor.
+
 ---
 
 ## Twilio — SMS & Voice

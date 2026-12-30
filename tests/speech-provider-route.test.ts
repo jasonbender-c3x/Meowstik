@@ -7,6 +7,10 @@ vi.mock("../server/homeDevAuth", () => ({
   isHomeDevMode: () => false,
   createHomeDevSession: vi.fn(),
 }));
+vi.mock("../server/googleAuth", () => ({
+  isAuthenticated: (req: express.Request, res: express.Response, next: express.NextFunction) =>
+    req.headers["x-test-auth"] === "yes" ? next() : res.status(401).json({ message: "Unauthorized" }),
+}));
 vi.mock("../server/integrations/expressive-tts", () => ({
   generateSingleSpeakerAudio: vi.fn(),
 }));
@@ -56,5 +60,23 @@ describe("speech provider route", () => {
     expect(synthesizeSpeech).toHaveBeenCalledWith(
       { style: "professional", cleanText: "Review complete." }, "Charon", "elevenlabs",
     );
+  });
+
+  it("requires authentication and validates transcription request types", async () => {
+    const url = `${baseUrl}/api/speech/transcribe`;
+    const body = JSON.stringify({ audioBase64: 123, mimeType: "audio/webm" });
+    const guest = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    });
+    expect(guest.status).toBe(401);
+
+    const authenticated = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-test-auth": "yes" },
+      body,
+    });
+    expect(authenticated.status).toBe(400);
   });
 });

@@ -119,6 +119,16 @@ fallback speech, it can request optional Piper synthesis from the Meowstik
 server; Piper runs on that server's CPU, and the client falls back to browser
 Web Speech when Piper is not configured or synthesis fails.
 
+Chat voice input records locally with `MediaRecorder` while browser
+`SpeechRecognition` provides an editable draft and detects wake/send phrases.
+Five-minute recording segments are held in the browser and uploaded to
+`POST /api/speech/transcribe` only when the user stops recording or sends a
+voice turn. The authenticated server route applies a per-IP rate limit and a
+10 MB per-segment bound before batch Gemini transcription; it does not persist
+the audio. A separate
+pluggable trigger-monitor interface watches for short playback commands, with
+browser `SpeechRecognition` as the default implementation.
+
 ---
 
 ## Directory Structure

@@ -175,6 +175,9 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
 
   /** Reference to SpeechRecognition instance */
   const recognitionRef = useRef<any>(null);
+  const shouldListenRef = useRef(false);
+  const restartDelayRef = useRef(250);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /** Reference to SpeechSynthesisUtterance instance */
   const synthesisRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -226,6 +229,20 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
      */
     recognition.onend = () => {
       setIsListening(false);
+      if (continuous && shouldListenRef.current) {
+        if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+        const delay = restartDelayRef.current;
+        restartDelayRef.current = Math.min(delay * 2, 5000);
+        restartTimerRef.current = setTimeout(() => {
+          restartTimerRef.current = null;
+          if (!shouldListenRef.current) return;
+          try {
+            recognition.start();
+          } catch {
+            setIsListening(false);
+          }
+        }, delay);
+      }
     };
 
     /**
@@ -241,11 +258,17 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
         'aborted': 'Speech recognition was aborted.',
         'service-not-allowed': 'Speech recognition service is not available in this browser.',
       };
-      // Timeouts surface as 'network'/'no-speech'/'aborted'; shut the mic off quietly
-      if (['network', 'no-speech', 'aborted'].includes(event.error)) {
+      if (event.error === 'network') {
+        shouldListenRef.current = false;
+        setError(friendlyMessages[event.error]);
         setIsListening(false);
         return;
       }
+      if (['no-speech', 'aborted'].includes(event.error)) {
+        setIsListening(false);
+        return;
+      }
+      shouldListenRef.current = false;
       setError(friendlyMessages[event.error] || `Speech recognition error: ${event.error}`);
       setIsListening(false);
     };
@@ -256,6 +279,7 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
      * @param {SpeechRecognitionEvent} event - Result event
      */
     recognition.onresult = (event: any) => {
+      restartDelayRef.current = 250;
       let finalTranscript = '';
       let interim = '';
 
@@ -283,6 +307,9 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
 
     // Cleanup: Abort recognition on unmount
     return () => {
+      shouldListenRef.current = false;
+      if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
       if (recognitionRef.current) {
         recognitionRef.current.abort();
       }
@@ -300,6 +327,10 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
    */
   const startListening = useCallback((appendMode: boolean = false) => {
     if (!recognitionRef.current) return;
+    shouldListenRef.current = true;
+    restartDelayRef.current = 250;
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    restartTimerRef.current = null;
 
     // Reset state - only clear transcript if not in append mode
     if (!appendMode) {
@@ -312,6 +343,7 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
     try {
       recognitionRef.current.start();
     } catch {
+      shouldListenRef.current = false;
       setError('Failed to start speech recognition');
     }
   }, []);
@@ -322,6 +354,9 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
    */
   const stopListening = useCallback(() => {
     if (!recognitionRef.current) return;
+    shouldListenRef.current = false;
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    restartTimerRef.current = null;
     recognitionRef.current.stop();
   }, []);
 
