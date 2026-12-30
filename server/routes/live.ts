@@ -32,6 +32,9 @@ router.post("/session", async (req, res) => {
       voiceName,
       systemInstruction,
       enableServerTools: req.isAuthenticated?.() === true,
+      // Meowstik exposes computer control as ordinary function declarations,
+      // which the native-audio model supports even without Google's built-in
+      // Computer Use capability.
       enableComputerUse: true,
       ownerId,
       nativeBrowserSessionId: browserSessionId,

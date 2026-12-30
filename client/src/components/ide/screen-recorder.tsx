@@ -1,6 +1,6 @@
 
 import { Button } from "@/components/ui/button";
-import { Loader2, Monitor, Mic, StopCircle, Video } from "lucide-react";
+import { StopCircle, Video } from "lucide-react";
 import { useState, useRef } from "react";
 import { toast } from "sonner";
 
@@ -27,26 +27,26 @@ export function ScreenRecorder() {
         if (micStream.getAudioTracks().length > 0) {
             const audioContext = new AudioContext();
             const dest = audioContext.createMediaStreamDestination();
-            
+
             if (stream.getAudioTracks().length > 0) {
                 const sysSource = audioContext.createMediaStreamSource(stream);
                 sysSource.connect(dest);
             }
-            
+
             const micSource = audioContext.createMediaStreamSource(micStream);
             micSource.connect(dest);
-            
+
             const combinedStream = new MediaStream([
                 ...stream.getVideoTracks(),
                 ...dest.stream.getAudioTracks()
             ]);
-            
+
             // Use combined stream
             mediaRecorderRef.current = new MediaRecorder(combinedStream, { mimeType: 'video/webm; codecs=vp9' });
         } else {
              mediaRecorderRef.current = new MediaRecorder(stream, { mimeType: 'video/webm; codecs=vp9' });
         }
-      } catch (e) {
+      } catch {
         console.warn("Microphone access denied or not available, recording system audio only if present.");
         mediaRecorderRef.current = new MediaRecorder(stream, { mimeType: 'video/webm; codecs=vp9' });
       }
@@ -99,9 +99,9 @@ export function ScreenRecorder() {
 
   if (isRecording) {
     return (
-      <Button 
-        variant="destructive" 
-        size="sm" 
+      <Button
+        variant="destructive"
+        size="sm"
         onClick={stopRecording}
         className="gap-2"
       >
@@ -112,9 +112,9 @@ export function ScreenRecorder() {
   }
 
   return (
-    <Button 
-      variant="outline" 
-      size="sm" 
+    <Button
+      variant="outline"
+      size="sm"
       onClick={startRecording}
       className="gap-2"
       title="Record screen and audio"

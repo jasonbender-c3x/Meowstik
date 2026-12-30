@@ -37,6 +37,7 @@ import publishingRouter from "./publishing";
 import deploymentsRouter from "./deployments";
 import networkingRouter from "./networking";
 import snapshotsRouter from "./snapshots";
+import domainsRouter from "./domains";
 
 import orchestratorRouter from "./orchestrator";
 import databaseAdminRouter from "./database-admin";
@@ -46,6 +47,7 @@ import personalityPacksRouter from "./personality-packs";
 import hardwareRouter from "./hardware";
 import todoRouter from "./todo";
 import promptComposerRouter from "./prompt-composer";
+import mcpInspectorRouter from "./mcp-inspector";
 import { errorHandler } from "./middleware";
 
 export function createApiRouter(): Router {
@@ -89,6 +91,7 @@ export function createApiRouter(): Router {
   router.use("/deployments", deploymentsRouter);
   router.use("/networking", networkingRouter);
   router.use("/snapshots", snapshotsRouter);
+  router.use("/domains", domainsRouter);
 
   router.use("/orchestrator", orchestratorRouter);
   router.use("/database", databaseAdminRouter);
@@ -98,6 +101,7 @@ export function createApiRouter(): Router {
   router.use("/hardware", hardwareRouter);
   router.use("/todos", todoRouter);
   router.use("/prompt-composer", promptComposerRouter);
+  router.use("/mcp-inspector", mcpInspectorRouter);
 
   router.use(errorHandler);
 

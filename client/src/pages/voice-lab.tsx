@@ -191,7 +191,7 @@ function VoiceCard({ voice, isPlaying, isLoading, isHighlighted, onPlay, onStop 
           flexGrow: 1,
         }}
       >
-        "{voice.demo}"
+        &quot;{voice.demo}&quot;
       </p>
 
       {/* Play button */}

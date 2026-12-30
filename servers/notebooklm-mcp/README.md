@@ -4,9 +4,10 @@ This package exposes the repository's Playwright-based NotebookLM integration
 through a stdio Model Context Protocol server.
 
 The server uses a persistent Playwright profile and saved session cookies. It
-does not accept Google passwords through MCP. If the saved session is missing
-or expired, run the server with `NOTEBOOKLM_HEADLESS=false` and use the
-`notebooklm_manual_login` tool.
+does not accept Google passwords through MCP. The repository MCP configurations
+launch this server headed so `notebooklm_manual_login` can open the Google
+authentication page; direct launches remain headless unless
+`NOTEBOOKLM_HEADLESS=false` is set.
 
 ## Configuration
 

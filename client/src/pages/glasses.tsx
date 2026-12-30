@@ -1,7 +1,7 @@
 
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ArrowLeft, Glasses, Camera, Eye, Cpu, Wifi, Zap, Brain, Scan } from "lucide-react";
+import { ArrowLeft, Glasses, Camera, Eye, Wifi, Zap, Brain, Scan } from "lucide-react";
 import { Link } from "wouter";
 
 import arGlassesImage from "@assets/generated_images/ar_smart_glasses_with_holographic_display.png";
@@ -82,17 +82,17 @@ export default function GlassesPage() {
           <div className="max-w-4xl mx-auto p-6 space-y-8">
             {/* Hero Image */}
             <div className="rounded-2xl overflow-hidden border border-cyan-500/30">
-              <img 
-                src={arGlassesImage} 
-                alt="AR smart glasses with holographic display" 
+              <img
+                src={arGlassesImage}
+                alt="AR smart glasses with holographic display"
                 className="w-full h-64 md:h-80 object-cover"
                 data-testid="img-glasses-hero"
               />
               <div className="p-6 bg-gradient-to-br from-cyan-500/10 via-purple-500/10 to-pink-500/10">
                 <h2 className="text-2xl font-bold mb-3">Unified Perception</h2>
                 <p className="text-lg text-muted-foreground">
-                  Beyond the wrist lies a more seamless integration. Eye-worn displays with embedded cameras 
-                  bring Meowstik directly into your field of view — seeing what you see, offering 
+                  Beyond the wrist lies a more seamless integration. Eye-worn displays with embedded cameras
+                  bring Meowstik directly into your field of view — seeing what you see, offering
                   contextual guidance overlaid on reality itself.
                 </p>
               </div>
@@ -105,8 +105,8 @@ export default function GlassesPage() {
                 {features.map((feature, index) => {
                   const Icon = feature.icon;
                   return (
-                    <div 
-                      key={index} 
+                    <div
+                      key={index}
                       className="border border-border rounded-lg bg-muted/20 p-6 hover:bg-muted/30 transition-colors"
                       data-testid={`glasses-feature-${index}`}
                     >
@@ -127,18 +127,18 @@ export default function GlassesPage() {
 
             {/* Chaos Image */}
             <div className="rounded-2xl overflow-hidden border border-pink-500/30">
-              <img 
-                src={arChaosImage} 
-                alt="AR glasses cutting through cable chaos" 
+              <img
+                src={arChaosImage}
+                alt="AR glasses cutting through cable chaos"
                 className="w-full h-64 md:h-80 object-cover"
                 data-testid="img-glasses-chaos"
               />
               <div className="p-6 bg-gradient-to-br from-pink-500/10 to-orange-500/10">
                 <h3 className="text-xl font-semibold mb-2">AI to the Rescue</h3>
                 <p className="text-muted-foreground">
-                  When you can barely see through the chaos, the AI sees for you. Point at any cable in a 
-                  nightmare rat's nest and ask "where does this go?" — watch as a glowing trace line 
-                  cuts through the mess, guiding you to the destination port. No more pulling random cables 
+                  When you can barely see through the chaos, the AI sees for you. Point at any cable in a
+                  nightmare rat&apos;s nest and ask &quot;where does this go?&quot; — watch as a glowing trace line
+                  cuts through the mess, guiding you to the destination port. No more pulling random cables
                   and hoping for the best.
                 </p>
               </div>
@@ -149,33 +149,33 @@ export default function GlassesPage() {
               <h3 className="text-xl font-semibold mb-4">Real-World Use Cases</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="rounded-xl overflow-hidden border border-cyan-500/20">
-                  <img 
-                    src={arRouterImage} 
-                    alt="AR glasses identifying router model" 
+                  <img
+                    src={arRouterImage}
+                    alt="AR glasses identifying router model"
                     className="w-full h-48 object-cover"
                     data-testid="img-ar-router"
                   />
                   <div className="p-4 bg-background/30">
-                    <p className="font-medium text-cyan-400 mb-2">"What model is this router?"</p>
+                    <p className="font-medium text-cyan-400 mb-2">&quot;What model is this router?&quot;</p>
                     <p className="text-sm text-muted-foreground">
-                      A field tech in a hard hat looks at unfamiliar equipment. The AI instantly 
-                      identifies the make, model, firmware version, and pulls up the relevant 
+                      A field tech in a hard hat looks at unfamiliar equipment. The AI instantly
+                      identifies the make, model, firmware version, and pulls up the relevant
                       documentation overlay.
                     </p>
                   </div>
                 </div>
                 <div className="rounded-xl overflow-hidden border border-purple-500/20">
-                  <img 
-                    src={arCableImage} 
-                    alt="AR tracing cable through cable mess" 
+                  <img
+                    src={arCableImage}
+                    alt="AR tracing cable through cable mess"
                     className="w-full h-48 object-cover"
                     data-testid="img-ar-cable"
                   />
                   <div className="p-4 bg-background/30">
-                    <p className="font-medium text-purple-400 mb-2">"Trace this Cat-6 for me"</p>
+                    <p className="font-medium text-purple-400 mb-2">&quot;Trace this Cat-6 for me&quot;</p>
                     <p className="text-sm text-muted-foreground">
-                      Hold up the cable end. The AR overlay highlights the entire path through 
-                      the infrastructure, showing exactly which port it terminates at and what 
+                      Hold up the cable end. The AR overlay highlights the entire path through
+                      the infrastructure, showing exactly which port it terminates at and what
                       device it connects to.
                     </p>
                   </div>
@@ -201,11 +201,11 @@ export default function GlassesPage() {
                 <h3 className="text-xl font-semibold mb-4">The Vision</h3>
                 <div className="space-y-4 text-muted-foreground">
                   <p>
-                    Your devices become extensions of a unified intelligence — phone, watch, laptop, glasses — 
+                    Your devices become extensions of a unified intelligence — phone, watch, laptop, glasses —
                     all working together, adapting together, evolving together.
                   </p>
                   <p>
-                    The AI doesn't just respond to commands. It anticipates. It observes. It learns your 
+                    The AI doesn&apos;t just respond to commands. It anticipates. It observes. It learns your
                     workflows and surfaces information before you ask.
                   </p>
                   <p className="italic text-sm text-muted-foreground/70">
@@ -219,7 +219,7 @@ export default function GlassesPage() {
             <div className="border border-cyan-500/30 rounded-lg bg-gradient-to-br from-cyan-500/5 to-purple-500/5 p-6 text-center">
               <h3 className="text-xl font-semibold mb-2">Coming Soon</h3>
               <p className="text-muted-foreground mb-4">
-                Meowstik Vision is in early concept phase. We're tracking AR hardware developments 
+                Meowstik Vision is in early concept phase. We&apos;re tracking AR hardware developments
                 and preparing the software foundation.
               </p>
               <div className="flex justify-center gap-4">

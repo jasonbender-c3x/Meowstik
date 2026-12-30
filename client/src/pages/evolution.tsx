@@ -1,7 +1,7 @@
 
 /**
  * Feedback Page (Simplified)
- * 
+ *
  * Simple interface for:
  * 1. Submitting feedback with comment + thumbs up/down
  * 2. Viewing pending feedback
@@ -17,11 +17,11 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { 
-  ThumbsUp, 
-  ThumbsDown, 
-  GitPullRequest, 
-  Loader2, 
+import {
+  ThumbsUp,
+  ThumbsDown,
+  GitPullRequest,
+  Loader2,
   ExternalLink,
   CheckCircle,
   MessageSquare,
@@ -50,7 +50,7 @@ interface Repo {
 export default function EvolutionPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
+
   const [comment, setComment] = useState("");
   const [rating, setRating] = useState<"positive" | "negative" | null>(null);
   const [selectedRepo, setSelectedRepo] = useState<string>("");
@@ -224,7 +224,7 @@ export default function EvolutionPage() {
                 <h2 className="text-lg font-semibold">Submit Feedback</h2>
               </div>
               <p className="text-sm text-muted-foreground">
-                Share what's working or what could be better
+                Share what&apos;s working or what could be better
               </p>
               <div className="flex gap-4 justify-center">
                 <Button
@@ -283,7 +283,7 @@ export default function EvolutionPage() {
               {/* Repo Selection */}
               <div className="flex items-end gap-4">
                 <div className="flex-1 space-y-2">
-                  <label className="text-sm font-medium">Target Repository</label>
+                  <span className="text-sm font-medium">Target Repository</span>
                   <Select
                     value={selectedRepo}
                     onValueChange={setSelectedRepo}
@@ -330,7 +330,7 @@ export default function EvolutionPage() {
                   <ScrollArea className="h-64">
                     <div className="p-3 space-y-2">
                       {feedback.map((item) => (
-                        <div
+                        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
                           key={item.id}
                           className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
                             selectedFeedback.has(item.id) ? "bg-primary/10 border-primary" : "hover:bg-muted/50"

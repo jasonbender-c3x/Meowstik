@@ -1,7 +1,7 @@
 
 /**
  * useSilenceDetection Hook
- * 
+ *
  * Detects silence in audio input for auto-send functionality in Mode A.
  * - Monitors audio levels from MediaStream
  * - Triggers callback after configurable silence duration
@@ -31,7 +31,6 @@ export function useSilenceDetection(
   const {
     silenceThreshold = 0.02,
     silenceDuration = 2000,
-    sampleInterval = 100,
     enabled = true,
   } = options;
 
