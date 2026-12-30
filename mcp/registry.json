@@ -1,6 +1,13 @@
 {
   "version": 1,
   "servers": {
+    "google-workspace": {
+      "description": "Opt-in owner-bound Google Workspace chat adapter (requires an authenticated MCP endpoint and approved schema-compatible tool mappings)",
+      "transport": "streamable-http",
+      "url": "https://workspacemcp.googleapis.com/mcp/v1",
+      "enabled": false,
+      "toolMappings": {}
+    },
     "puppeteer": {
       "description": "Browser automation for local workflows",
       "package": "@meowstik/server-puppeteer",

@@ -29,6 +29,7 @@ import * as os from "os";
 import { z } from "zod";
 import { copilotService } from "./copilot-service";
 import { ionosMcpClient, notebookLmMcpClient } from "./mcp-client";
+import { googleWorkspaceMcpAdapter, type GoogleWorkspaceCaller } from "./google-workspace-mcp";
 import * as gmail from "../integrations/gmail";
 import * as drive from "../integrations/google-drive";
 import * as calendar from "../integrations/google-calendar";
@@ -95,7 +96,7 @@ export class ToolDispatcher {
     };
   }
 
-  async executeToolCall(toolCall: ToolCall, messageId?: string, chatId?: string): Promise<ToolExecutionResult> {
+  async executeToolCall(toolCall: ToolCall, messageId?: string, chatId?: string, caller?: GoogleWorkspaceCaller): Promise<ToolExecutionResult> {
     const startTime = Date.now();
     let taskId: string | null = null;
     let toolCallLogId: string | null = null;
@@ -125,7 +126,10 @@ export class ToolDispatcher {
 
       let result: unknown;
 
-      switch (toolCall.type as any) {
+      const workspaceResult = await googleWorkspaceMcpAdapter.execute(toolCall.type, toolCall.parameters, caller);
+      if (workspaceResult.handled) {
+        result = workspaceResult.result;
+      } else switch (toolCall.type as any) {
         case "web_search": result = await this.executeWebSearch(toolCall); break;
         case "domain_search": result = await this.executeDomainSearch(toolCall); break;
         case "notebooklm_initialize":

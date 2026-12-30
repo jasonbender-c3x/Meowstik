@@ -1,11 +1,6 @@
 
 import { Router } from "express";
-import driveRouter from "./drive";
-import gmailRouter from "./gmail";
-import calendarRouter from "./calendar";
-import docsRouter from "./docs";
-import sheetsRouter from "./sheets";
-import tasksRouter from "./tasks";
+import { createWorkspaceRouter } from "./workspace";
 import speechRouter from "./speech";
 import authRouter from "./auth";
 import terminalRouter from "./terminal";
@@ -56,12 +51,7 @@ export function createApiRouter(): Router {
   const router = Router();
 
   router.use("/auth", authRouter);
-  router.use("/drive", driveRouter);
-  router.use("/gmail", gmailRouter);
-  router.use("/calendar", calendarRouter);
-  router.use("/docs", docsRouter);
-  router.use("/sheets", sheetsRouter);
-  router.use("/tasks", tasksRouter);
+  router.use(createWorkspaceRouter());
   router.use("/speech", speechRouter);
   router.use("/tts", speechRouter); // Alias for compatibility with Voice Lab
   router.use("/terminal", terminalRouter);
