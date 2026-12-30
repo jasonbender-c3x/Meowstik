@@ -91,6 +91,12 @@ The chat handler selects request-scoped declarations through
 through `server/services/tool-dispatcher.ts`. The separate `/api/jit/*`
 endpoints also expose predictions and compressed manifests.
 
+Optional model-authored next-turn bridge blocks are filtered incrementally from
+chat text before streaming and persistence. Valid lines are sent in the final
+event and held only in the browser's per-chat, single-use, five-minute cache.
+On the next send, speech uses the existing TTS queue and is interrupted when
+response text or audio arrives; ordinary SSE and sentence streaming continue.
+
 ## Domain Search Flow
 
 Authenticated users can submit a domain to `POST /api/domains/search` from the

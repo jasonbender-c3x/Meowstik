@@ -4,6 +4,8 @@
  * sentences as soon as they complete.
  */
 
+import { SmallTalkFilter, stripSmallTalk } from "@shared/next-turn-small-talk";
+
 export type StreamingSpeechMode = "mute" | "low" | "normal" | "experimental";
 
 const LOW_MODE_MAX_SENTENCES = 2;
@@ -12,7 +14,7 @@ const LEADING_STYLE_TAG_RE = /^(\[style:\s*[a-zA-Z]+\])\s*/i;
 const INLINE_STYLE_TAG_RE = /\[style:\s*[a-zA-Z]+\]/i;
 
 export function sanitizeForSpeech(text: string): string {
-  return text
+  return stripSmallTalk(text)
     .replace(/```\w*\n?/g, "")
     .replace(/```/g, "")
     .replace(/`([^`]+)`/g, "$1")
@@ -47,6 +49,7 @@ export class StreamingSentenceSplitter {
   private inCodeBlock = false;
   private emitted = 0;
   private finished = false;
+  private smallTalkFilter = new SmallTalkFilter();
 
   constructor(private mode: StreamingSpeechMode = "normal") {
     this.finished = mode === "mute";
@@ -58,12 +61,13 @@ export class StreamingSentenceSplitter {
 
   push(delta: string): string[] {
     if (this.finished) return [];
-    this.buffer += delta;
+    this.buffer += this.smallTalkFilter.push(delta);
     return this.drain(false);
   }
 
   flush(): string[] {
     if (this.finished) return [];
+    this.buffer += this.smallTalkFilter.flush();
     const out = this.drain(true);
     this.buffer = "";
     return out;

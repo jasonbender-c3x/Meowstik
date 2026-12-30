@@ -76,7 +76,9 @@ export function ChatMessageList({
         );
       })}
 
-      {isLoading && <ChatMessage messageRole="ai" content="" isThinking={true} />}
+      {isLoading && (!messages.length || messages[messages.length - 1].role === "user" ||
+        !messages[messages.length - 1].content) &&
+        <ChatMessage messageRole="ai" content="" isThinking={true} />}
 
       <div ref={scrollRef} className="h-4" />
     </div>

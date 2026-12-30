@@ -43,6 +43,9 @@ some registered commands may download packages.
 The core loop: user sends a message → Gemini generates a response with optional tool calls → tools execute in parallel → results fed back → Gemini continues. This loop runs until `end_turn` is called.
 
 - Streaming responses via SSE
+- A thinking indicator appears until the response starts. When voice is enabled,
+  an optional context-aware bridge from the previous response may play first;
+  it is single-use, expires after five minutes, and falls back to silence.
 - Multi-turn conversation history
 - Message attachments (images, files)
 - Tool call visibility (UI shows each tool executing with timing)
@@ -71,6 +74,8 @@ High-quality voice output using Google's 2025 Chirp3-HD neural voices. See [TTS.
 - Optional local Piper CPU synthesis for client fallback speech; Web Speech remains the fallback when Piper is unavailable
 - Read to Me shows its narration and approximately highlights the active word during generated audio playback. Timing is estimated from decoded audio duration and syllable counts, not provider timestamps or forced alignment; other speech surfaces do not yet highlight words.
 - Chat speech honors the Settings page Text-to-Speech toggle, API/browser mode, and selected API voice
+- Bridges use the same speech provider and may incur its normal synthesis latency
+  and charges; they do not require another model request.
 - Speech is split into sentence-sized audio requests instead of one response-sized file
 - No fallback audio is generated: if HD speech generation or playback fails, the text remains in chat and nothing is spoken (browser speech is used only when explicitly selected as the TTS mode)
 - Browser chat clients advertise streamed TTS handling so the server fallback is not duplicated for ordinary text responses

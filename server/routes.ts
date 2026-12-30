@@ -96,6 +96,7 @@ import { type ToolCall } from "@shared/schema";
 import { recognizeFamilyMember } from "./services/family-recognition";
 import { parseVoiceStyle, stripAllVoiceTags } from "./services/style-parser";
 import { sanitizeTextForTTS, splitTextForTTS, type VerbosityMode } from "@shared/tts";
+import { SmallTalkFilter } from "@shared/next-turn-small-talk";
 
 import { createApiRouter } from "./routes/index";
 import diagRouter from "./routes/diag";
@@ -949,6 +950,24 @@ export async function registerRoutes(
 
       let fullResponse = "";
       let cleanContentForStorage = "";
+      const nextTurnSmallTalk: string[] = [];
+      const streamModelText = (filter: SmallTalkFilter, text: string) => {
+        const visible = filter.push(text);
+        if (visible) res.write(`data: ${JSON.stringify({ text: visible })}\n\n`);
+        return visible;
+      };
+      const finishModelText = (filter: SmallTalkFilter) => {
+        const visible = filter.flush();
+        if (visible) res.write(`data: ${JSON.stringify({ text: visible })}\n\n`);
+        nextTurnSmallTalk.push(...filter.lines);
+        return visible;
+      };
+      const filterToolText = (text: string) => {
+        const filter = new SmallTalkFilter();
+        const visible = filter.push(text) + filter.flush();
+        nextTurnSmallTalk.push(...filter.lines);
+        return visible;
+      };
       const toolResults: Array<{
         toolId: string;
         type: string;
@@ -969,6 +988,7 @@ export async function registerRoutes(
       const allParsedToolCalls: ToolCall[] = [];
 
       let initialTurnUsage: typeof usageMetadata | undefined;
+      const initialTextFilter = new SmallTalkFilter();
       for await (const chunk of result) {
         // FIX: Explicitly capture "Thinking" content from Gemini 2.0 Flash Thinking
         // Check for thought parts in the chunk candidates
@@ -1001,11 +1021,7 @@ export async function registerRoutes(
         const text = chunk.text || "";
         if (text) {
           fullResponse += text;
-          cleanContentForStorage += text;
-          // Stream text to client if any
-          res.write(`data: ${JSON.stringify({ text })}
-
-`);
+          cleanContentForStorage += streamModelText(initialTextFilter, text);
         }
 
         // Capture function calls from the response
@@ -1019,6 +1035,7 @@ export async function registerRoutes(
           initialTurnUsage = chunk.usageMetadata as any;
         }
       }
+      cleanContentForStorage += finishModelText(initialTextFilter);
 
       if (initialTurnUsage) {
         usageMetadata.promptTokenCount += initialTurnUsage.promptTokenCount || 0;
@@ -1124,7 +1141,7 @@ export async function registerRoutes(
                 || (toolResult.result as { content?: string })?.content
                 || "";
               if (rawContent) {
-                const cleanContent = stripAllVoiceTags(rawContent).replace(/\\r?\\n/g, "\n");
+                const cleanContent = stripAllVoiceTags(filterToolText(rawContent)).replace(/\\r?\\n/g, "\n");
                 // Stream the content to the client
                 res.write(`data: ${JSON.stringify({ text: cleanContent })}
 
@@ -1147,7 +1164,7 @@ export async function registerRoutes(
               const { utterance, voice } = toolCall.parameters as { utterance: string; voice?: string };
               // Strip ALL voice-style tags (e.g. [style: warm]) from display text;
               // the raw utterance (with tags) is still forwarded to the TTS engine below.
-              const cleanUtterance = stripAllVoiceTags(utterance || "").replace(/\\r?\\n/g, "\n");
+              const cleanUtterance = stripAllVoiceTags(filterToolText(utterance || "")).replace(/\\r?\\n/g, "\n");
 
               if (cleanUtterance.trim()) {
                 // Always write spoken text to the chat window
@@ -1395,13 +1412,13 @@ export async function registerRoutes(
           const loopFunctionCalls: FunctionCall[] = [];
           let loopParsedResponse: { toolCalls?: ToolCall[] } | null = null;
           let loopTurnUsage: typeof usageMetadata | undefined;
+          const loopTextFilter = new SmallTalkFilter();
           
           for await (const chunk of loopResult) {
             const text = chunk.text || "";
             if (text) {
               loopResponse += text;
-              cleanContentForStorage += text;
-              res.write(`data: ${JSON.stringify({ text })}\n\n`);
+              cleanContentForStorage += streamModelText(loopTextFilter, text);
             }
             
             // Collect function calls
@@ -1413,6 +1430,7 @@ export async function registerRoutes(
               loopTurnUsage = chunk.usageMetadata as any;
             }
           }
+          cleanContentForStorage += finishModelText(loopTextFilter);
 
           if (loopTurnUsage) {
              usageMetadata.promptTokenCount += loopTurnUsage.promptTokenCount || 0;
@@ -1707,6 +1725,7 @@ export async function registerRoutes(
       res.write(
         `data: ${JSON.stringify({
           done: true,
+          nextTurnSmallTalk: nextTurnSmallTalk.slice(-3),
           debugInteractionId,
           debugMessageId: savedAiMessage.id,
           toolResults: toolResults.length > 0 ? toolResults : undefined,
