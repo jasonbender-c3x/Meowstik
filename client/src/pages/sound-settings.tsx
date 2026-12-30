@@ -1,7 +1,7 @@
 
 /**
  * Sound Settings Page - Configure Voice & Audio
- * 
+ *
  * Features:
  * - 6-position verbosity slider configuration
  * - Cost comparison for different settings
@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, DollarSign, Gauge, Volume2, Zap, TrendingUp } from "lucide-react";
 import { Link } from "wouter";
@@ -83,11 +83,10 @@ const COST_BREAKDOWN = {
 export default function SoundSettingsPage() {
   const { verbosityMode, setVerbosityMode } = useTTS();
   const [monthlyMessages, setMonthlyMessages] = useState(1000);
-  const [useGeminiLive, setUseGeminiLive] = useState(false);
 
   const calculateCosts = () => {
     const config = VERBOSITY_CONFIGS.find(c => c.mode === verbosityMode) || VERBOSITY_CONFIGS[2];
-    
+
     // Text responses are independent of speech verbosity.
     const outputChars = monthlyMessages * 400;
     const spokenChars = monthlyMessages * ({
@@ -99,7 +98,7 @@ export default function SoundSettingsPage() {
 
     // LLM costs
     const inputChars = monthlyMessages * 200; // avg user input
-    
+
     const geminiFlashCost = (
       (inputChars / 1000) * COST_BREAKDOWN.geminiFlash.inputCost +
       (outputChars / 1000) * COST_BREAKDOWN.geminiFlash.outputCost
@@ -111,7 +110,7 @@ export default function SoundSettingsPage() {
     );
 
     // TTS costs (if not muted)
-    const ttsCost = config.mode !== "mute" 
+    const ttsCost = config.mode !== "mute"
       ? spokenChars * COST_BREAKDOWN.tts.cost
       : 0;
 
@@ -169,7 +168,7 @@ export default function SoundSettingsPage() {
               <CardHeader>
                 <CardTitle>Current Verbosity Level</CardTitle>
                 <CardDescription>
-                  Controls how verbose Meowstik's responses are
+                  Controls how verbose Meowstik&apos;s responses are
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -223,8 +222,8 @@ export default function SoundSettingsPage() {
                     <div
                       key={config.mode}
                       className={`p-4 border rounded-lg ${
-                        config.mode === verbosityMode 
-                          ? 'border-primary bg-primary/5' 
+                        config.mode === verbosityMode
+                          ? 'border-primary bg-primary/5'
                           : 'border-border'
                       }`}
                     >

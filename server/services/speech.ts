@@ -37,6 +37,7 @@
  */
 
 import { GoogleGenAI } from "@google/genai";
+import { createGoogleGenAI, isVertexAIConfigured } from "./google-genai";
 
 const MAX_AUDIO_SIZE_BYTES = 10 * 1024 * 1024; // 10MB limit for audio uploads
 
@@ -78,12 +79,11 @@ export class SpeechService {
   private isAvailable: boolean = false;
 
   constructor() {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (apiKey) {
-      this.genAI = new GoogleGenAI({ apiKey });
+    if (isVertexAIConfigured()) {
+      this.genAI = createGoogleGenAI();
       this.isAvailable = true;
     } else {
-      console.warn("[SpeechService] GEMINI_API_KEY not found - transcription will rely on frontend");
+      console.warn("[SpeechService] Vertex AI not configured - transcription will rely on frontend");
     }
   }
 
@@ -93,7 +93,7 @@ export class SpeechService {
   getServiceStatus(): ServiceStatus {
     return {
       available: this.isAvailable,
-      reason: this.isAvailable ? undefined : "GEMINI_API_KEY not configured"
+      reason: this.isAvailable ? undefined : "Vertex AI not configured"
     };
   }
 

@@ -25,6 +25,7 @@ import * as path from 'path';
 // =============================================================================
 
 const OUTPUT_DIR = path.resolve(process.cwd(), 'notebooklm-ingest');
+const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 
 const CODE_EXTENSIONS = new Set([
   '.ts', '.tsx', '.js', '.jsx', '.html', '.css', '.scss', '.sql',
@@ -57,6 +58,16 @@ const BINARY_EXTENSIONS = new Set([
 
 const stats = { server: 0, client: 0, other: 0, docs: 0, logs: 0, skipped: 0 };
 
+interface OutputTarget {
+  bucket: Bucket;
+  fileName: string;
+  title: string;
+  generatedFiles: string[];
+  currentPath: string;
+  partNumber: number;
+  bytesWritten: number;
+}
+
 // =============================================================================
 // MAIN
 // =============================================================================
@@ -72,32 +83,20 @@ async function main() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   console.log(`📂 Output directory: ${OUTPUT_DIR}`);
 
-  const serverPath = path.join(OUTPUT_DIR, 'server.txt');
-  const clientPath = path.join(OUTPUT_DIR, 'client.txt');
-  const otherPath  = path.join(OUTPUT_DIR, 'other.txt');
-  const docsPath   = path.join(OUTPUT_DIR, 'docs.txt');
-  const logsPath   = path.join(OUTPUT_DIR, 'logs.txt');
-
-  const serverStream = fs.createWriteStream(serverPath);
-  const clientStream = fs.createWriteStream(clientPath);
-  const otherStream  = fs.createWriteStream(otherPath);
-  const docsStream   = fs.createWriteStream(docsPath);
-  const logsStream   = fs.createWriteStream(logsPath);
-
-  writeHeader(serverStream, 'MEOWSTIK — SERVER SOURCE CODE');
-  writeHeader(clientStream, 'MEOWSTIK — CLIENT SOURCE CODE');
-  writeHeader(otherStream,  'MEOWSTIK — OTHER SOURCE CODE (scripts, shared, root, etc.)');
-  writeHeader(docsStream,   'MEOWSTIK — DOCUMENTATION');
-  writeHeader(logsStream,   'MEOWSTIK — LOGS & MEMORY');
+  const serverTarget = createOutputTarget('server', 'server.txt', 'MEOWSTIK — SERVER SOURCE CODE');
+  const clientTarget = createOutputTarget('client', 'client.txt', 'MEOWSTIK — CLIENT SOURCE CODE');
+  const otherTarget  = createOutputTarget('other', 'other.txt', 'MEOWSTIK — OTHER SOURCE CODE (scripts, shared, root, etc.)');
+  const docsTarget   = createOutputTarget('docs', 'docs.txt', 'MEOWSTIK — DOCUMENTATION');
+  const logsTarget   = createOutputTarget('logs', 'logs.txt', 'MEOWSTIK — LOGS & MEMORY');
 
   console.log('🔍 Scanning repository…');
-  processDirectory(process.cwd(), serverStream, clientStream, otherStream, docsStream, logsStream);
+  processDirectory(process.cwd(), serverTarget, clientTarget, otherTarget, docsTarget, logsTarget);
 
-  serverStream.end();
-  clientStream.end();
-  otherStream.end();
-  docsStream.end();
-  logsStream.end();
+  writeOutputTarget(serverTarget);
+  writeOutputTarget(clientTarget);
+  writeOutputTarget(otherTarget);
+  writeOutputTarget(docsTarget);
+  writeOutputTarget(logsTarget);
 
   const total = stats.server + stats.client + stats.other + stats.docs + stats.logs;
   console.log('✅ Content processing complete.');
@@ -110,22 +109,28 @@ async function main() {
   console.log(`   Skipped : ${stats.skipped}`);
 
   // Filesystem map
-  const filesMapPath = path.join(OUTPUT_DIR, 'files.txt');
+  const filesTarget = createOutputTarget('other', 'files.txt', 'MEOWSTIK — FULL FILESYSTEM MAP');
   try {
     const fileList = generateFileList(process.cwd());
-    fs.writeFileSync(filesMapPath, fileList.join('\n'));
-    console.log('✅ Generated files.txt');
+    writeToTarget(filesTarget, `${fileList.join('\n')}\n`);
+    finalizeTarget(filesTarget);
+    console.log(`✅ Generated ${filesTarget.generatedFiles.join(', ')}`);
   } catch (err) {
     console.error('❌ Failed to generate files.txt', err);
   }
 
   console.log('\n🎉 Done! Upload these files to NotebookLM:');
-  console.log('   1. server.txt');
-  console.log('   2. client.txt');
-  console.log('   3. other.txt');
-  console.log('   4. docs.txt');
-  console.log('   5. logs.txt');
-  console.log('   6. files.txt');
+  const uploadFiles = [
+    ...serverTarget.generatedFiles,
+    ...clientTarget.generatedFiles,
+    ...otherTarget.generatedFiles,
+    ...docsTarget.generatedFiles,
+    ...logsTarget.generatedFiles,
+    ...filesTarget.generatedFiles,
+  ];
+  uploadFiles.forEach((fileName, index) => {
+    console.log(`   ${index + 1}. ${fileName}`);
+  });
 }
 
 // =============================================================================
@@ -134,11 +139,11 @@ async function main() {
 
 function processDirectory(
   currentPath: string,
-  serverStream: fs.WriteStream,
-  clientStream: fs.WriteStream,
-  otherStream: fs.WriteStream,
-  docsStream: fs.WriteStream,
-  logsStream: fs.WriteStream,
+  serverTarget: OutputTarget,
+  clientTarget: OutputTarget,
+  otherTarget: OutputTarget,
+  docsTarget: OutputTarget,
+  logsTarget: OutputTarget,
 ): void {
   let entries: string[];
   try {
@@ -161,7 +166,7 @@ function processDirectory(
     }
 
     if (stat.isDirectory()) {
-      processDirectory(fullPath, serverStream, clientStream, otherStream, docsStream, logsStream);
+      processDirectory(fullPath, serverTarget, clientTarget, otherTarget, docsTarget, logsTarget);
       continue;
     }
 
@@ -171,9 +176,9 @@ function processDirectory(
     if (BINARY_EXTENSIONS.has(ext)) { stats.skipped++; continue; }
 
     // Determine which stream receives this file
-    const dest = resolveDestination(relPath, ext, serverStream, clientStream, otherStream, docsStream, logsStream);
+    const dest = resolveDestination(relPath, ext, serverTarget, clientTarget, otherTarget, docsTarget, logsTarget);
     if (dest) {
-      appendFileToStream(fullPath, relPath, dest.stream);
+      appendFileToTarget(fullPath, relPath, dest);
       stats[dest.bucket]++;
     } else {
       stats.skipped++;
@@ -186,31 +191,31 @@ type Bucket = 'server' | 'client' | 'other' | 'docs' | 'logs';
 function resolveDestination(
   relPath: string,
   ext: string,
-  serverStream: fs.WriteStream,
-  clientStream: fs.WriteStream,
-  otherStream: fs.WriteStream,
-  docsStream: fs.WriteStream,
-  logsStream: fs.WriteStream,
-): { stream: fs.WriteStream; bucket: Bucket } | null {
+  serverTarget: OutputTarget,
+  clientTarget: OutputTarget,
+  otherTarget: OutputTarget,
+  docsTarget: OutputTarget,
+  logsTarget: OutputTarget,
+): OutputTarget | null {
   const parts = relPath.split(path.sep);
   const topLevel = parts[0];
 
   // Logs (always wins for log dirs)
   if (parts.some(p => LOGS_DIRS.has(p))) {
-    return { stream: logsStream, bucket: 'logs' };
+    return logsTarget;
   }
 
   // Docs directory or markdown/text files
   if (parts.some(p => DOCS_DIRS.has(p)) || DOC_EXTENSIONS.has(ext)) {
-    return { stream: docsStream, bucket: 'docs' };
+    return docsTarget;
   }
 
   // Only code/config files below this point
   if (!CODE_EXTENSIONS.has(ext)) return null;
 
-  if (topLevel === SERVER_ROOT) return { stream: serverStream, bucket: 'server' };
-  if (topLevel === CLIENT_ROOT) return { stream: clientStream, bucket: 'client' };
-  return { stream: otherStream, bucket: 'other' };
+  if (topLevel === SERVER_ROOT) return serverTarget;
+  if (topLevel === CLIENT_ROOT) return clientTarget;
+  return otherTarget;
 }
 
 // =============================================================================
@@ -239,24 +244,104 @@ function generateFileList(startPath: string): string[] {
   return fileList;
 }
 
-function writeHeader(stream: fs.WriteStream, title: string): void {
-  stream.write(`################################################################################\n`);
-  stream.write(`# ${title}\n`);
-  stream.write(`# Generated: ${new Date().toISOString()}\n`);
-  stream.write(`################################################################################\n\n`);
+function createOutputTarget(bucket: Bucket, fileName: string, title: string): OutputTarget {
+  cleanupExistingSplitFiles(fileName);
+  const currentPath = buildPartPath(fileName, 1);
+  const header = buildHeader(title, 1);
+  fs.writeFileSync(currentPath, header);
+
+  return {
+    bucket,
+    fileName,
+    title,
+    generatedFiles: [path.basename(currentPath)],
+    currentPath,
+    partNumber: 1,
+    bytesWritten: Buffer.byteLength(header, 'utf8'),
+  };
 }
 
-function appendFileToStream(filePath: string, relPath: string, stream: fs.WriteStream): void {
+function buildHeader(title: string, partNumber: number): string {
+  return `################################################################################\n# ${title}\n# Part ${partNumber}\n# Generated: ${new Date().toISOString()}\n################################################################################\n\n`;
+}
+
+function buildPartPath(baseFileName: string, partNumber: number): string {
+  return path.join(OUTPUT_DIR, baseFileName.replace(/\.txt$/i, `-${String(partNumber).padStart(2, '0')}.txt`));
+}
+
+function appendFileToTarget(filePath: string, relPath: string, target: OutputTarget): void {
   try {
     const content = fs.readFileSync(filePath, 'utf8');
-    stream.write(`\n================================================================================\n`);
-    stream.write(`FILE: ${relPath}\n`);
-    stream.write(`================================================================================\n\n`);
-    stream.write(content);
-    stream.write(`\n\n`);
+    writeToTarget(target, `\n================================================================================\nFILE: ${relPath}\n================================================================================\n\n${content}\n\n`);
   } catch (err) {
     console.warn(`⚠️  Could not read ${relPath}:`, err);
   }
+}
+
+function sliceToByteLimit(content: string, maxBytes: number): string {
+  let end = Math.min(content.length, maxBytes);
+  let chunk = content.slice(0, end);
+  while (chunk.length > 0 && Buffer.byteLength(chunk, 'utf8') > maxBytes) {
+    end -= 1;
+    chunk = content.slice(0, end);
+  }
+  return chunk;
+}
+
+function rotateTarget(target: OutputTarget): void {
+  target.partNumber += 1;
+  target.currentPath = buildPartPath(target.fileName, target.partNumber);
+  const header = buildHeader(target.title, target.partNumber);
+  fs.writeFileSync(target.currentPath, header);
+  target.bytesWritten = Buffer.byteLength(header, 'utf8');
+  target.generatedFiles.push(path.basename(target.currentPath));
+}
+
+function writeToTarget(target: OutputTarget, content: string): void {
+  let remaining = content;
+
+  while (remaining.length > 0) {
+    const availableBytes = MAX_OUTPUT_BYTES - target.bytesWritten;
+    if (availableBytes <= 0) {
+      rotateTarget(target);
+      continue;
+    }
+
+    const chunk = sliceToByteLimit(remaining, availableBytes);
+    if (!chunk) {
+      rotateTarget(target);
+      continue;
+    }
+
+    fs.appendFileSync(target.currentPath, chunk);
+    target.bytesWritten += Buffer.byteLength(chunk, 'utf8');
+    remaining = remaining.slice(chunk.length);
+  }
+}
+
+function cleanupExistingSplitFiles(baseFileName: string): void {
+  if (!fs.existsSync(OUTPUT_DIR)) {
+    return;
+  }
+
+  const baseName = baseFileName.replace(/\.txt$/i, '');
+  for (const fileName of fs.readdirSync(OUTPUT_DIR)) {
+    if (fileName === baseFileName || new RegExp(`^${baseName}-\\d{2}\\.txt$`).test(fileName)) {
+      fs.rmSync(path.join(OUTPUT_DIR, fileName), { force: true });
+    }
+  }
+}
+
+function finalizeTarget(target: OutputTarget): void {
+  if (target.partNumber === 1) {
+    const finalPath = path.join(OUTPUT_DIR, target.fileName);
+    fs.renameSync(target.currentPath, finalPath);
+    target.generatedFiles = [target.fileName];
+  }
+}
+
+function writeOutputTarget(target: OutputTarget): void {
+  finalizeTarget(target);
 }
 
 // Run

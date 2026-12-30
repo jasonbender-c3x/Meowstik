@@ -7,6 +7,17 @@ responses, and sends response paragraphs to a local Python TTS bridge as they
 arrive. The bridge calls Meowstik's existing speech endpoint one paragraph at a
 time, and the extension plays each returned audio chunk in order.
 
+## Vision and context
+
+The "Borg Queen & The General" vision positions Meowstik as the persona,
+orchestrator, and human-machine interface, with Gemini as a worker for complex
+tasks. The goal is a hands-free, conversational workflow that routes vocal
+intent to Gemini or other tools, including `@mcp-connector` invocations.
+
+The Dec 14, 2026 concept also envisions a shared NotebookLM memory pool for
+Gemini and Meowstik conversations. This is a goal, not a feature provided by
+the voice bridge described here.
+
 ## Run locally
 
 1. Start Meowstik with the speech endpoint available at

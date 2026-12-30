@@ -123,33 +123,42 @@ export default function SettingsPage() {
   });
 
   const { data: authStatus, isLoading: authLoading } = useQuery({
-    queryKey: ['/api/auth/google/status'],
+    queryKey: ['/api/auth/google-workspace/status'],
     queryFn: async () => {
-      const res = await fetch('/api/auth/google/status');
-      return res.json() as Promise<{ authenticated: boolean; hasTokens: boolean }>;
+      const res = await fetch('/api/auth/google-workspace/status');
+      return res.json() as Promise<{
+        authenticated: boolean;
+      }>;
     },
     // Poll every 4s only while waiting for OAuth to complete; once connected, stop polling.
     refetchInterval: (query) => {
-      const data = query.state.data as { authenticated: boolean; hasTokens: boolean } | undefined;
-      return data?.hasTokens ? false : 4000;
+      const data = query.state.data as { authenticated: boolean } | undefined;
+      return data?.authenticated ? false : 4000;
     },
   });
 
   const revokeMutation = useMutation({
     mutationFn: async () => {
-      await fetch('/api/auth/google/revoke', { method: 'POST' });
+      const response = await fetch('/api/auth/google-workspace/revoke', { method: 'POST' });
+      if (!response.ok) throw new Error('Failed to disconnect Google Workspace');
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/auth/google/status'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/google-workspace/status'] });
     },
   });
 
   const handleConnectGoogle = () => {
-    window.open('/api/auth/google', '_blank');
+    window.open('/api/auth/google-workspace', '_blank');
   };
 
   const handleDisconnectGoogle = () => {
     revokeMutation.mutate();
+  };
+
+  const handleReconnectGoogle = async () => {
+    await fetch('/api/auth/google-workspace/revoke', { method: 'POST' });
+    queryClient.invalidateQueries({ queryKey: ['/api/auth/google-workspace/status'] });
+    window.open('/api/auth/google-workspace', '_blank');
   };
 
   useEffect(() => {
@@ -209,14 +218,14 @@ export default function SettingsPage() {
                 <Brain className="h-5 w-5 text-primary" />
                 <h2 className="text-xl font-semibold">AI Model</h2>
               </div>
-              
+
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="model-toggle" className="font-medium">Flash Mode</Label>
                     <p className="text-sm text-muted-foreground">
-                      {settings.model === "flash" 
-                        ? "Gemini 2.5 Flash - Fast and efficient" 
+                      {settings.model === "flash"
+                        ? "Gemini 2.5 Flash - Fast and efficient"
                         : "Gemini 3 Pro - Maximum capability (default)"}
                     </p>
                   </div>
@@ -228,7 +237,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Toggle on for faster responses with Gemini Flash. Toggle off for Gemini 3's advanced reasoning.
+                  Toggle on for faster responses with Gemini Flash. Toggle off for Gemini 3&apos;s advanced reasoning.
                 </p>
               </div>
             </section>
@@ -238,11 +247,11 @@ export default function SettingsPage() {
                 <Palette className="h-5 w-5 text-primary" />
                 <h2 className="text-xl font-semibold">Appearance</h2>
               </div>
-              
+
               <div className="space-y-4">
                 <Label htmlFor="theme-select">Theme</Label>
-                <Select 
-                  value={settings.theme} 
+                <Select
+                  value={settings.theme}
                   onValueChange={(value) => updateSetting('theme', value)}
                 >
                   <SelectTrigger id="theme-select" data-testid="select-theme">
@@ -262,7 +271,7 @@ export default function SettingsPage() {
                 <Sparkles className="h-5 w-5 text-primary" />
                 <h2 className="text-xl font-semibold">Custom Branding</h2>
               </div>
-              
+
               {brandingLoading ? (
                 <div className="flex items-center justify-center p-8">
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -270,7 +279,7 @@ export default function SettingsPage() {
               ) : (
                 <div className="space-y-6">
                   <p className="text-sm text-muted-foreground">
-                    Customize your AI assistant's identity, name, and signatures for a personalized experience.
+                    Customize your AI assistant&apos;s identity, name, and signatures for a personalized experience.
                   </p>
 
                   <div className="space-y-4">
@@ -288,7 +297,7 @@ export default function SettingsPage() {
                         data-testid="input-agent-name"
                       />
                       <p className="text-xs text-muted-foreground">
-                        The primary name of your AI assistant (e.g., "Catpilot" instead of "Meowstik")
+                        The primary name of your AI assistant (e.g., &quot;Catpilot&quot; instead of &quot;Meowstik&quot;)
                       </p>
                     </div>
 
@@ -306,7 +315,7 @@ export default function SettingsPage() {
                         data-testid="input-display-name"
                       />
                       <p className="text-xs text-muted-foreground">
-                        Full display name shown in UI (e.g., "Catpilot Pro")
+                        Full display name shown in UI (e.g., &quot;Catpilot Pro&quot;)
                       </p>
                     </div>
 
@@ -433,14 +442,14 @@ export default function SettingsPage() {
                 <Mic className="h-5 w-5 text-primary" />
                 <h2 className="text-xl font-semibold">Voice & Audio</h2>
               </div>
-              
+
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="voice-toggle" className="font-medium">Text-to-Speech</Label>
                     <p className="text-sm text-muted-foreground">Read AI responses aloud</p>
                   </div>
-                  <Switch 
+                  <Switch
                     id="voice-toggle"
                     checked={settings.voiceEnabled}
                     onCheckedChange={(checked) => updateSetting('voiceEnabled', checked)}
@@ -452,8 +461,8 @@ export default function SettingsPage() {
                   <>
                     <div className="space-y-3">
                       <Label htmlFor="tts-mode">TTS Mode</Label>
-                      <Select 
-                        value={settings.ttsMode} 
+                      <Select
+                        value={settings.ttsMode}
                         onValueChange={(value: "api" | "browser") => updateSetting('ttsMode', value)}
                       >
                         <SelectTrigger id="tts-mode" data-testid="select-tts-mode">
@@ -469,7 +478,7 @@ export default function SettingsPage() {
                           <SelectItem value="browser">
                             <div>
                               <div className="font-medium">Browser (Fallback)</div>
-                              <div className="text-xs text-muted-foreground">Uses your device's built-in voices</div>
+                              <div className="text-xs text-muted-foreground">Uses your device&apos;s built-in voices</div>
                             </div>
                           </SelectItem>
                         </SelectContent>
@@ -482,8 +491,8 @@ export default function SettingsPage() {
                     {settings.ttsMode === "api" && (
                       <div className="space-y-3">
                         <Label htmlFor="tts-voice">Voice</Label>
-                        <Select 
-                          value={settings.ttsVoice} 
+                        <Select
+                          value={settings.ttsVoice}
                           onValueChange={(value) => updateSetting('ttsVoice', value)}
                         >
                           <SelectTrigger id="tts-voice" data-testid="select-tts-voice">
@@ -541,13 +550,13 @@ export default function SettingsPage() {
                 <Bell className="h-5 w-5 text-primary" />
                 <h2 className="text-xl font-semibold">Notifications</h2>
               </div>
-              
+
               <div className="flex items-center justify-between">
                 <div>
                   <Label htmlFor="notifications-toggle" className="font-medium">Enable Notifications</Label>
                   <p className="text-sm text-muted-foreground">Get notified about important updates</p>
                 </div>
-                <Switch 
+                <Switch
                   id="notifications-toggle"
                   checked={settings.notifications}
                   onCheckedChange={(checked) => updateSetting('notifications', checked)}
@@ -561,14 +570,14 @@ export default function SettingsPage() {
                 <Shield className="h-5 w-5 text-primary" />
                 <h2 className="text-xl font-semibold">Privacy & Data</h2>
               </div>
-              
+
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="history-toggle" className="font-medium">Save Chat History</Label>
                     <p className="text-sm text-muted-foreground">Keep your conversation history</p>
                   </div>
-                  <Switch 
+                  <Switch
                     id="history-toggle"
                     checked={settings.saveHistory}
                     onCheckedChange={(checked) => updateSetting('saveHistory', checked)}
@@ -579,9 +588,9 @@ export default function SettingsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="stream-toggle" className="font-medium">Stream Responses</Label>
-                    <p className="text-sm text-muted-foreground">See AI responses as they're generated</p>
+                    <p className="text-sm text-muted-foreground">See AI responses as they&apos;re generated</p>
                   </div>
-                  <Switch 
+                  <Switch
                     id="stream-toggle"
                     checked={settings.streamResponses}
                     onCheckedChange={(checked) => updateSetting('streamResponses', checked)}
@@ -596,7 +605,7 @@ export default function SettingsPage() {
                 <Link2 className="h-5 w-5 text-primary" />
                 <h2 className="text-xl font-semibold">Connected Accounts</h2>
               </div>
-              
+
               <div className="space-y-4">
                 <div className="flex items-center justify-between p-4 rounded-lg bg-background border border-border">
                   <div className="flex items-center gap-3">
@@ -611,30 +620,35 @@ export default function SettingsPage() {
                     <div>
                       <Label className="font-medium">Google Account</Label>
                       <p className="text-sm text-muted-foreground">
-                        {authLoading ? 'Checking...' : authStatus?.authenticated ? 'Connected - Gmail, Calendar, Drive, Docs, Sheets, Tasks' : 'Not connected'}
+                        {authLoading ? 'Checking...' : authStatus?.authenticated ? 'Connected - Gmail, Calendar, Drive, Docs, Sheets, Tasks, Chat' : 'Not connected'}
                       </p>
                     </div>
                   </div>
-                  
+
                   {authLoading ? (
                     <Button variant="outline" size="sm" disabled>
                       <Loader2 className="h-4 w-4 animate-spin" />
                     </Button>
                   ) : authStatus?.authenticated ? (
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      onClick={handleDisconnectGoogle}
-                      disabled={revokeMutation.isPending}
-                      className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
-                      data-testid="button-disconnect-google"
-                    >
-                      {revokeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Disconnect'}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button variant="default" size="sm" onClick={handleReconnectGoogle}>
+                        Reauthorize
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleDisconnectGoogle}
+                        disabled={revokeMutation.isPending}
+                        className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+                        data-testid="button-disconnect-google"
+                      >
+                        {revokeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Disconnect'}
+                      </Button>
+                    </div>
                   ) : (
-                    <Button 
-                      variant="default" 
-                      size="sm" 
+                    <Button
+                      variant="default"
+                      size="sm"
                       onClick={handleConnectGoogle}
                       className="gap-2"
                       data-testid="button-connect-google"
@@ -644,9 +658,9 @@ export default function SettingsPage() {
                     </Button>
                   )}
                 </div>
-                
+
                 <p className="text-sm text-muted-foreground">
-                  Connect your Google account to enable access to Gmail, Calendar, Drive, Docs, Sheets, and Tasks directly from the chat.
+                  Connect your Google account to enable read/write access to Gmail, Calendar, Drive, Docs, Sheets, Tasks, and Chat directly from the chat.
                 </p>
               </div>
             </section>
@@ -656,7 +670,7 @@ export default function SettingsPage() {
                 <Database className="h-5 w-5 text-primary" />
                 <h2 className="text-xl font-semibold">Knowledge Ingestion</h2>
               </div>
-              
+
               <div className="space-y-6">
                 <p className="text-sm text-muted-foreground">
                   Ingest historical conversations from Gmail and Drive, processing them to build persistent memory across all your AI interactions.
@@ -686,7 +700,7 @@ export default function SettingsPage() {
                     <Label htmlFor="auto-ingest" className="font-medium">Auto-Ingest New Conversations</Label>
                     <p className="text-sm text-muted-foreground">Automatically process new LLM conversations</p>
                   </div>
-                  <Switch 
+                  <Switch
                     id="auto-ingest"
                     checked={settings.knowledgeAutoIngest}
                     onCheckedChange={(checked) => updateSetting('knowledgeAutoIngest', checked)}
@@ -706,7 +720,7 @@ export default function SettingsPage() {
             <div className="border border-border rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 p-6">
               <h2 className="text-lg font-semibold mb-2">About Meowstik</h2>
               <p className="text-muted-foreground text-sm mb-3">
-                Meowstik is a purrfect AI assistant powered by Google's Gemini models, with integrated Google Workspace services. Always curious, always helpful!
+                Meowstik is a purrfect AI assistant powered by Google&apos;s Gemini models, with integrated Google Workspace services. Always curious, always helpful!
               </p>
               <p className="text-xs text-muted-foreground">Version 9.lives</p>
             </div>

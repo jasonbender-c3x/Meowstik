@@ -1,0 +1,22 @@
+{
+  "name": "@meowstik/server-notebooklm",
+  "version": "1.0.0",
+  "description": "NotebookLM MCP server for Meowstik",
+  "type": "module",
+  "main": "dist/servers/notebooklm-mcp/src/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/servers/notebooklm-mcp/src/index.js",
+    "dev": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.26.0",
+    "playwright": "^1.57.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.5.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}

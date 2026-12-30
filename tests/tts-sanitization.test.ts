@@ -14,6 +14,13 @@ describe("sanitizeTextForTTS", () => {
       .toBe("Heading. Bold and italic link inline text");
   });
 
+  it("strips style tags and spoken stage directions", () => {
+    expect(sanitizeTextForTTS("[style: cheerful, upbeat] Hello. [emotion: calm] World.", "normal"))
+      .toBe("Hello. World.");
+    expect(sanitizeTextForTTS("<tone>Warm</tone> **Hello** _sighs_ there.", "normal"))
+      .toBe("Hello there.");
+  });
+
   it("returns no speech in mute mode", () => {
     expect(sanitizeTextForTTS("Hello world", "mute")).toBe("");
   });

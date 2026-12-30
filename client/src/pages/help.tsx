@@ -36,12 +36,6 @@ export default function HelpPage() {
       category: "Features"
     },
     {
-      question: "How do I use the code editor?",
-      answer: "Navigate to /editor to access the built-in HTML/CSS/JS code editor. You can write code and see live previews of your work. Hunt those bugs like a cat stalking prey!",
-      icon: Keyboard,
-      category: "Features"
-    },
-    {
       question: "Is my conversation history saved?",
       answer: "Yes, all your conversations are automatically saved and organized in the sidebar. You can access past chats at any time by clicking on them. We never forget, just like cats remember where you hide the treats!",
       icon: MessageSquare,
@@ -87,7 +81,7 @@ export default function HelpPage() {
                 <div>
                   <h2 className="font-semibold text-lg mb-2">Welcome to Meowstik! 🐱</h2>
                   <p className="text-muted-foreground">
-                    Here you'll find answers to common questions and guidance on how to get the most out of your purrfect AI assistant.
+                    Here you&apos;ll find answers to common questions and guidance on how to get the most out of your purrfect AI assistant.
                   </p>
                 </div>
               </div>
@@ -169,7 +163,7 @@ export default function HelpPage() {
                 Need More Help?
               </h2>
               <p className="text-muted-foreground">
-                If you have additional questions or need personalized assistance, feel free to ask Meowstik directly in the chat. This curious cat is designed to help you with a wide range of tasks and questions. Just say "meow"! 🐾
+                If you have additional questions or need personalized assistance, feel free to ask Meowstik directly in the chat. This curious cat is designed to help you with a wide range of tasks and questions. Just say &quot;meow&quot;! 🐾
               </p>
             </div>
           </div>

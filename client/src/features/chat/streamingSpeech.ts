@@ -8,12 +8,17 @@ export type StreamingSpeechMode = "mute" | "low" | "normal" | "experimental";
 
 const LOW_MODE_MAX_SENTENCES = 2;
 const FENCE = "```";
+const LEADING_STYLE_TAG_RE = /^(\[style:\s*[a-zA-Z]+\])\s*/i;
+const INLINE_STYLE_TAG_RE = /\[style:\s*[a-zA-Z]+\]/i;
 
 export function sanitizeForSpeech(text: string): string {
   return text
     .replace(/```\w*\n?/g, "")
     .replace(/```/g, "")
     .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[(?:style|emotion|tone|voice|speaking\s*style)\s*:[^\]]*\]\s*/gi, "")
+    .replace(/<\s*(?:style|emotion|tone|voice)(?:\s+[^>]*)?>[\s\S]*?<\s*\/\s*(?:style|emotion|tone|voice)\s*>/gi, "")
+    .replace(/(?:\*|_){1,2}\s*(?:laughs?|chuckles?|sighs?|gasps?| pauses?|whispers?| sings?)\s*(?:\*|_){1,2}/gi, "")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/\*([^*]+)\*/g, "$1")
     .replace(/#{1,6}\s*/g, "")
@@ -22,6 +27,19 @@ export function sanitizeForSpeech(text: string): string {
     .replace(/\n{2,}/g, ". ")
     .replace(/\n/g, " ")
     .trim();
+}
+
+/**
+ * Sanitizes text for API TTS while preserving a single leading `[style: name]`
+ * tag so `/api/tts/generate` (`parseVoiceStyle`) can apply expressive pacing
+ * and ElevenLabs persona selection per sentence or atomic phrase.
+ */
+export function sanitizeForStyledSpeech(text: string): string {
+  const trimmed = text.trimStart();
+  const tagMatch = trimmed.match(LEADING_STYLE_TAG_RE);
+  const clean = sanitizeForSpeech(trimmed);
+  if (!clean) return "";
+  return tagMatch ? `${tagMatch[1]} ${clean}` : clean;
 }
 
 export class StreamingSentenceSplitter {
@@ -53,8 +71,9 @@ export class StreamingSentenceSplitter {
 
   private emit(raw: string, out: string[], paragraphEnd = false) {
     if (this.finished) return;
-    const sentence = sanitizeForSpeech(raw);
-    if (sentence && /[\p{L}\p{N}]/u.test(sentence)) {
+    const sentence = sanitizeForStyledSpeech(raw);
+    const plain = sanitizeForSpeech(raw);
+    if (sentence && plain && /[\p{L}\p{N}]/u.test(plain)) {
       out.push(sentence);
       this.emitted++;
     }
@@ -86,10 +105,31 @@ export class StreamingSentenceSplitter {
 
       const fence = this.buffer.indexOf(FENCE);
       const region = fence === -1 ? this.buffer : this.buffer.slice(0, fence);
+
+      // Atomic mid-sentence [style: ...] split: if a style tag appears after
+      // existing prose (not at index 0), emit the preceding phrase first so
+      // the new tag starts its own styled TTS chunk.
+      const trimmedStartOffset = region.length - region.trimStart().length;
+      const leadingTag = region.slice(trimmedStartOffset).match(LEADING_STYLE_TAG_RE);
+      const searchFrom = trimmedStartOffset + (leadingTag ? leadingTag[0].length : 0);
+      const nextStyleMatch = INLINE_STYLE_TAG_RE.exec(region.slice(searchFrom));
+      const nextStyleIdx = nextStyleMatch ? searchFrom + nextStyleMatch.index : -1;
+
       const re = /[.!?]+(?=\s)|\n[ \t]*\n/;
       const m = re.exec(region);
+      const sentEnd = m ? m.index + m[0].length : -1;
+
+      if (nextStyleIdx !== -1 && (sentEnd === -1 || nextStyleIdx < sentEnd)) {
+        const prefix = region.slice(0, nextStyleIdx);
+        if (sanitizeForSpeech(prefix)) {
+          this.emit(prefix, out, false);
+          this.buffer = this.buffer.slice(nextStyleIdx);
+          continue;
+        }
+      }
+
       if (m) {
-        const end = m.index + m[0].length;
+        const end = sentEnd;
         const isParagraph = m[0].startsWith("\n");
         this.emit(region.slice(0, end), out, isParagraph);
         this.buffer = this.buffer.slice(end);

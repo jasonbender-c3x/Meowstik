@@ -4,7 +4,7 @@
  */
 
 import { Page } from 'playwright';
-import { AuthOptions, AuthenticationError } from './types';
+import { AuthOptions, AuthenticationError } from './types.js';
 import fs from 'fs/promises';
 import path from 'path';
 

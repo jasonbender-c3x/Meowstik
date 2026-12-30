@@ -7,25 +7,20 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
-import { 
-  MessageSquare, 
-  Sparkles, 
-  BookOpen, 
-  Zap, 
-  Image, 
-  Music, 
-  Mic, 
-  Globe, 
-  GitBranch, 
+import {
+  MessageSquare,
+  Sparkles,
+  BookOpen,
+  Image,
+  Music,
+  Mic,
+  Globe,
+  GitBranch,
   FileText,
   ArrowRight,
   Bot,
-  Brain,
-  Workflow,
-  Phone,
   Mail,
   Calendar,
-  Database,
   Settings,
   ChevronRight,
   Home
@@ -69,7 +64,6 @@ const integrations = [
   { name: "Gmail", icon: Mail, href: "/google" },
   { name: "Calendar", icon: Calendar, href: "/google" },
   { name: "GitHub", icon: GitBranch, href: "/google" },
-  { name: "SMS/Voice", icon: Phone, href: "/communications" },
   { name: "Browser", icon: Globe, href: "/browser" },
   { name: "Files", icon: FileText, href: "/" }
 ];
@@ -150,7 +144,7 @@ export default function LandingPage() {
                 >
                   <img src={logo} alt="Meowstik" className="h-24 w-24 md:h-32 md:w-32" />
                 </motion.div>
-                
+
                 <motion.div
                   initial={{ y: 20, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
@@ -208,7 +202,7 @@ export default function LandingPage() {
                     transition={{ delay: 0.1 * i }}
                   >
                     <Link href={feature.href}>
-                      <div 
+                      <div
                         className={`h-full cursor-pointer hover:shadow-lg transition-all bg-gradient-to-br ${feature.color} border border-border rounded-lg p-6`}
                         data-testid={`card-feature-${feature.title.toLowerCase().replace(/\s+/g, '-')}`}
                       >
@@ -233,9 +227,9 @@ export default function LandingPage() {
                 const Icon = integration.icon;
                 return (
                   <Link key={integration.name} href={integration.href}>
-                    <div 
+                    <div
                       className="cursor-pointer hover:bg-muted/50 transition-colors border border-border rounded-lg p-4 flex items-center gap-3"
-                      data-testid={`card-integration-${integration.name.toLowerCase().replace(/[\/\s]+/g, '-')}`}
+                      data-testid={`card-integration-${integration.name.toLowerCase().replace(/[/\s]+/g, '-')}`}
                     >
                       <Icon className="h-5 w-5 text-muted-foreground" />
                       <span className="font-medium text-sm">{integration.name}</span>
@@ -259,7 +253,7 @@ export default function LandingPage() {
             <div className="grid gap-4 md:grid-cols-2">
               {docSections.map((doc) => (
                 <Link key={doc.title} href={doc.href}>
-                  <div 
+                  <div
                     className="cursor-pointer hover:bg-muted/50 transition-colors h-full border border-border rounded-lg p-6"
                     data-testid={`card-doc-${doc.title.toLowerCase().replace(/\s+/g, '-')}`}
                   >
@@ -280,7 +274,7 @@ export default function LandingPage() {
             <div className="grid gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
               {exhibits.map((exhibit) => (
                 <Link key={exhibit.title} href={exhibit.href}>
-                  <div 
+                  <div
                     className="cursor-pointer hover:bg-muted/50 transition-colors border border-border rounded-lg p-4 flex items-center justify-between"
                     data-testid={`card-exhibit-${exhibit.title.toLowerCase().replace(/\s+/g, '-')}`}
                   >

@@ -49,4 +49,17 @@ describe("StreamingSentenceSplitter", () => {
     expect(s.push("Hello world")).toEqual([]);
     expect(s.flush()).toEqual(["Hello world"]);
   });
+
+  it("preserves per-sentence and mid-sentence [style: ...] tags as atomic chunks", () => {
+    expect(
+      run("normal", [
+        "[style: empathetic] That bug was rough. [style: whisper] Wait for it ",
+        "[style: excited] we fixed it!",
+      ])
+    ).toEqual([
+      "[style: empathetic] That bug was rough.",
+      "[style: whisper] Wait for it",
+      "[style: excited] we fixed it!",
+    ]);
+  });
 });

@@ -3,8 +3,7 @@
  * SHARED TTS TEXT HELPERS
  * =============================================================================
  *
- * Speech preparation for the voice chain. The voice is Google Chirp 3 HD
- * (see server/integrations/expressive-tts.ts).
+ * Speech preparation for the Google and optional ElevenLabs voice chains.
  *
  * CALLING CONTRACT — READ THIS BEFORE USING sanitizeTextForTTS:
  * ------------------------------------------------------------
@@ -62,6 +61,9 @@ export function sanitizeTextForTTS(text: string, verbosityMode: VerbosityMode = 
     // Leftover style tags only — the live tag was already parsed out and
     // carried separately by parseVoiceStyle(); see the file header.
     .replace(/\[style:\s*[a-zA-Z]+\]\s*/gi, " ")
+    .replace(/\[(?:style|emotion|tone|voice|speaking\s*style)\s*:[^\]]*\]\s*/gi, " ")
+    .replace(/<\s*(?:style|emotion|tone|voice)(?:\s+[^>]*)?>[\s\S]*?<\s*\/\s*(?:style|emotion|tone|voice)\s*>/gi, " ")
+    .replace(/(?:\*|_){1,2}\s*(?:laughs?|chuckles?|sighs?|gasps?| pauses?|whispers?| sings?)\s*(?:\*|_){1,2}/gi, " ")
     .replace(/!?\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/https?:\/\/\S+|www\.\S+/gi, "")
     .replace(/<[^<>]*>/g, " ")
@@ -84,32 +86,39 @@ export function sanitizeTextForTTS(text: string, verbosityMode: VerbosityMode = 
 }
 
 /**
- * Splits already-sanitized text into UTF-8-bounded chunks for TTS requests.
- * Chunk boundaries are word-safe; a single over-long word is split by
- * character. Every chunk carries the same ParsedSpeech.style — chunking
- * never re-parses the style.
+ * Splits already-sanitized text into sentence-sized, UTF-8-bounded chunks for
+ * TTS requests. Sentence boundaries are preferred so normal responses do not
+ * become one giant audio file; unusually long sentences are still split at
+ * word boundaries and, when necessary, by character.
  */
 export function splitTextForTTS(text: string, maxBytes = 4500): string[] {
   const encoder = new TextEncoder();
   const chunks: string[] = [];
-  let chunk = "";
-  for (const word of text.split(/\s+/)) {
-    if (!word) continue;
-    const candidate = chunk ? `${chunk} ${word}` : word;
-    if (encoder.encode(candidate).length <= maxBytes) {
-      chunk = candidate;
-      continue;
+  // [\s\S] (not .) so matching spans newlines: unpunctuated lines such as
+  // `gh` table rows must not be dropped from spoken terminal output.
+  const sentences = text.match(/[\s\S]*?(?:[.!?]+(?=\s|$)|$)/g)?.filter(Boolean) || [];
+
+  for (const sentence of sentences) {
+    let chunk = "";
+    for (const word of sentence.trim().split(/\s+/)) {
+      if (!word) continue;
+      const candidate = chunk ? `${chunk} ${word}` : word;
+      if (encoder.encode(candidate).length <= maxBytes) {
+        chunk = candidate;
+        continue;
+      }
+      if (chunk) chunks.push(chunk);
+      chunk = "";
+      for (const char of word) {
+        if (encoder.encode(chunk + char).length > maxBytes) {
+          if (chunk) chunks.push(chunk);
+          chunk = "";
+        }
+        chunk += char;
+      }
     }
     if (chunk) chunks.push(chunk);
-    chunk = "";
-    for (const char of word) {
-      if (encoder.encode(chunk + char).length > maxBytes) {
-        if (chunk) chunks.push(chunk);
-        chunk = "";
-      }
-      chunk += char;
-    }
   }
-  if (chunk) chunks.push(chunk);
+
   return chunks;
 }

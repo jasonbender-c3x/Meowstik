@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Menu, AlertTriangle, Code2, Terminal, PanelRight, PanelRightClose } from "lucide-react";
 import { VerbositySlider } from "@/components/ui/verbosity-slider";
 import { LocalDriveButton } from "@/components/ui/local-drive-button";
@@ -21,13 +22,15 @@ import { ChatWelcomeScreen } from "./ChatWelcomeScreen";
 
 export default function ChatPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(true);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
+  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(false);
   const [workbenchTab, setWorkbenchTab] = useState<"editor" | "terminal">(
     "editor"
   );
   const [isDesktopViewport, setIsDesktopViewport] = useState(false);
   const [errorCount, setErrorCount] = useState(0);
+  const [executionErrorInteractionId, setExecutionErrorInteractionId] = useState<string | null>(null);
+  const [executionErrorMessageId, setExecutionErrorMessageId] = useState<string | null>(null);
   const [, navigate] = useLocation();
 
   const { isSupported: isTTSSupported } = useTTS();
@@ -55,6 +58,7 @@ export default function ChatPage() {
     loadMoreMessages,
     handleSendMessage,
     handleStopGeneration,
+    turnAwareness,
   } = useChat({
     currentChatId,
     chats,
@@ -63,7 +67,21 @@ export default function ChatPage() {
     loadChats,
     setIsWorkbenchOpen,
     setWorkbenchTab,
+    onExecutionError: (interactionId, messageId) => {
+      setExecutionErrorInteractionId(interactionId ?? null);
+      setExecutionErrorMessageId(messageId ?? null);
+    },
   });
+
+  const openErrorDetails = () => {
+    if (executionErrorMessageId) {
+      navigate(`/debug?messageId=${encodeURIComponent(executionErrorMessageId)}`);
+    } else if (executionErrorInteractionId) {
+      navigate(`/debug?interaction=${encodeURIComponent(executionErrorInteractionId)}`);
+    } else {
+      navigate("/debug?tab=errors");
+    }
+  };
 
   // Close sidebar on mobile after creating a new chat
   const wrappedNewChat = async () => {
@@ -72,11 +90,9 @@ export default function ChatPage() {
     return id;
   };
 
-  // Expand/collapse sidebar based on auth state
+  // Keep the history sidebar collapsed for new sessions and guests.
   useEffect(() => {
-    if (isAuthenticated) {
-      setIsSidebarCollapsed(false);
-    } else {
+    if (!isAuthenticated) {
       setIsSidebarCollapsed(true);
     }
   }, [isAuthenticated]);
@@ -103,7 +119,9 @@ export default function ChatPage() {
           const data = await res.json();
           setErrorCount(data.errorCount || 0);
         }
-      } catch {}
+      } catch (error) {
+        console.warn("[Status] Failed to check errors:", error);
+      }
     };
     checkErrors();
     const interval = setInterval(checkErrors, 30000);
@@ -146,14 +164,24 @@ export default function ChatPage() {
                 </div>
                 <div className="flex items-center gap-1">
                   <LocalDriveButton />
-                  {errorCount > 0 && (
+                  {turnAwareness && (
+                    <Badge
+                      variant={turnAwareness.nearingLimit ? "destructive" : "outline"}
+                      title={`Context: ${turnAwareness.contextMessages} messages from ${turnAwareness.contextTurns} configured turns`}
+                    >
+                      {turnAwareness.nearingLimit
+                        ? `${turnAwareness.remainingIterations ?? 0} loop turns left`
+                        : `${turnAwareness.contextMessages}/${turnAwareness.contextTurns * 2} context`}
+                    </Badge>
+                  )}
+                  {(errorCount > 0 || executionErrorInteractionId || executionErrorMessageId) && (
                     <Button
                       variant="ghost"
                       size="icon"
-                      onClick={() => navigate("/debug?tab=errors")}
+                      onClick={openErrorDetails}
                       className="rounded-full h-11 w-11 ring-2 ring-red-400 shadow-[0_0_12px_rgba(248,113,113,0.6)]"
                       data-testid="button-error-indicator-mobile"
-                      title={`${errorCount} API error(s) - click to view`}
+                      title={executionErrorInteractionId || executionErrorMessageId ? "Execution error - open interaction details" : `${errorCount} API error(s) - click to view`}
                     >
                       <AlertTriangle className="h-6 w-6 text-red-400" />
                     </Button>
@@ -164,6 +192,16 @@ export default function ChatPage() {
 
               {/* Desktop header controls */}
               <div className="hidden lg:flex absolute top-4 right-4 z-30 gap-2 items-center">
+                {turnAwareness && (
+                  <Badge
+                    variant={turnAwareness.nearingLimit ? "destructive" : "outline"}
+                    title={`Context: ${turnAwareness.contextMessages} messages from ${turnAwareness.contextTurns} configured turns`}
+                  >
+                    {turnAwareness.nearingLimit
+                      ? `${turnAwareness.remainingIterations ?? 0} loop turns left`
+                      : `${turnAwareness.contextMessages}/${turnAwareness.contextTurns * 2} context`}
+                  </Badge>
+                )}
                 <div className="flex items-center gap-1 rounded-full border bg-background/80 p-1 backdrop-blur">
                   <Button
                     variant={
@@ -221,14 +259,14 @@ export default function ChatPage() {
 
                 <LocalDriveButton />
 
-                {errorCount > 0 && (
+                {(errorCount > 0 || executionErrorInteractionId || executionErrorMessageId) && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => navigate("/debug?tab=errors")}
+                    onClick={openErrorDetails}
                     className="rounded-full h-11 w-11 ring-2 ring-red-400 shadow-[0_0_12px_rgba(248,113,113,0.6)]"
                     data-testid="button-error-indicator"
-                    title={`${errorCount} API error(s) - click to view`}
+                    title={executionErrorInteractionId || executionErrorMessageId ? "Execution error - open interaction details" : `${errorCount} API error(s) - click to view`}
                   >
                     <AlertTriangle className="h-6 w-6 text-red-400" />
                   </Button>

@@ -71,9 +71,12 @@ Domain-specific storage units that organize learned information:
 
 Knowledge Routing directs extracted knowledge to the appropriate bucket files, building persistent memory from past interactions.
 
-### 3. JIT Tool Protocol: Dynamic Tool Injection
+### 3. JIT Tool Protocol: Request-Scoped Tool Selection
 
-Dynamically discover and integrate new tools as needed, powered by the **Model Context Protocol (MCP)**. Instead of relying on fixed pre-defined tools, the system adapts by acquiring new capabilities on the fly.
+The chat server classifies each authenticated message and sends Gemini only the
+matching native tool declarations. MCP-backed tools are still registered and
+dispatched through the server; arbitrary MCP schema discovery is a future
+extension rather than part of the current JIT path.
 
 ### 4. Multi-Instance Architecture
 
@@ -165,7 +168,7 @@ export default function VisionPage() {
               Vision
             </h1>
             <p className="text-sm text-muted-foreground">
-              Meowstik's long-term vision and roadmap
+              Meowstik&apos;s long-term vision and roadmap
             </p>
           </div>
         </div>
@@ -180,7 +183,7 @@ export default function VisionPage() {
                 {visionContent}
               </ReactMarkdown>
             </article>
-            
+
             <div className="border border-border rounded-lg bg-muted/20 p-6">
               <h3 className="text-lg font-semibold mb-6">Project Statistics</h3>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -206,7 +209,7 @@ export default function VisionPage() {
                 </div>
               </div>
             </div>
-            
+
             <div className="mt-8 text-center text-sm text-muted-foreground">
               <p>Last Updated: December 2025</p>
               <p>Ideas extracted from conversation history and vision documents</p>

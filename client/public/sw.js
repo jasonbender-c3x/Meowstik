@@ -60,6 +60,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  if (new URL(event.request.url).pathname === '/api/experiments/csrf-token') return;
   
   event.respondWith(
     (async () => {

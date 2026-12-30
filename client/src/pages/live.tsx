@@ -8,7 +8,6 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -43,6 +42,7 @@ interface TranscriptEntry {
 }
 
 type ConnectionState = "disconnected" | "connecting" | "connected" | "error";
+type BrowserConnectionState = "unavailable" | "connected" | "error";
 
 const VOICES = [
   { value: "Kore", label: "Kore - Clear Female" },
@@ -69,9 +69,11 @@ export default function LivePage() {
   const [vadSensitivity, setVadSensitivity] = useState(0.015);
   const [userInterimTranscript, setUserInterimTranscript] = useState("");
   const [enableSTT, setEnableSTT] = useState(true);
+  const [controlMode, setControlMode] = useState<"user" | "ai">("user");
+  const [browserState, setBrowserState] = useState<BrowserConnectionState>("unavailable");
+  const [browserFrame, setBrowserFrame] = useState<string | null>(null);
 
   const sessionIdRef = useRef<string | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const playbackContextRef = useRef<AudioContext | null>(null);
   const nextStartTimeRef = useRef<number>(0);
@@ -105,15 +107,15 @@ export default function LivePage() {
 
   const handleBargeIn = useCallback(() => {
     audioQueueRef.current.forEach(source => {
-      try { source.stop(); } catch {}
+      try { source.stop(); } catch { /* source may already be stopped */ }
     });
     audioQueueRef.current = [];
-    
+
     if (speakingTimeoutRef.current) {
       clearTimeout(speakingTimeoutRef.current);
       speakingTimeoutRef.current = null;
     }
-    
+
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: "interrupt" }));
     }
@@ -124,13 +126,7 @@ export default function LivePage() {
   const speechRecognition = useSpeechRecognition(
     useCallback((result: { isFinal: boolean; transcript: string }) => {
       if (result.isFinal) {
-        // Send final transcript through text channel for faster response initiation
-        if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && result.transcript.trim()) {
-          wsRef.current.send(JSON.stringify({
-            type: "text",
-            text: result.transcript,
-          }));
-        }
+        // Audio is authoritative. Recognition is display-only to avoid duplicate turns.
         addTranscriptEntry("user", result.transcript);
         setUserInterimTranscript("");
       } else {
@@ -159,28 +155,27 @@ export default function LivePage() {
       }
       userSpeechBufferRef.current = [];
       setUserInterimTranscript("");
-      
+
       // Start speech recognition for transcription
       if (continuousMode && enableSTT && speechRecognitionRef.current && !speechRecognitionRef.current.isListening) {
         speechRecognitionRef.current.start();
       }
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
     }, [continuousMode, isSpeaking, handleBargeIn]),
-    
+
     onSpeechEnd: useCallback(() => {
       console.log("[Live] User stopped speaking");
-      
+
       // Stop speech recognition
       if (speechRecognitionRef.current && speechRecognitionRef.current.isListening) {
         speechRecognitionRef.current.stop();
       }
-      
+
       // Clear interim transcript
       setUserInterimTranscript("");
     }, []),
-    
-    onVolumeChange: useCallback((volume: number) => {
-      // Could be used for visual feedback in the UI
-    }, []),
+
+    onVolumeChange: useCallback(() => {}, []),
   };
 
   const vad = useVoiceActivityDetection(
@@ -205,15 +200,10 @@ export default function LivePage() {
     setError(null);
 
     try {
-      const sessionId = generateUUID();
-      sessionIdRef.current = sessionId;
-      console.log("[Live] Connecting with session ID:", sessionId);
-
       const response = await fetch("/api/live/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sessionId,
           voiceName: selectedVoice,
         }),
       });
@@ -223,6 +213,12 @@ export default function LivePage() {
       if (!data.success) {
         throw new Error(data.error || "Failed to create session");
       }
+      const sessionId = data.sessionId as string;
+      if (!sessionId) throw new Error("Live server did not return a session ID");
+      sessionIdRef.current = sessionId;
+      console.log("[Live] Connecting with session ID:", sessionId);
+
+      setBrowserState(data.browserSessionId ? "connected" : "error");
 
       const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
       const ws = new WebSocket(`${wsProtocol}//${window.location.host}/api/live/stream/${sessionId}`);
@@ -232,7 +228,6 @@ export default function LivePage() {
         console.log("[Live] WebSocket connected");
         setConnectionState("connected");
         connectionStateRef.current = "connected";
-        
         // Auto-start listening in continuous mode
         if (continuousMode) {
           setTimeout(() => {
@@ -246,7 +241,7 @@ export default function LivePage() {
       ws.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data);
-          
+
           if (message.type === "audio") {
             playAudioChunk(message.data);
             setIsSpeaking(true);
@@ -259,6 +254,10 @@ export default function LivePage() {
             setIsSpeaking(false);
           } else if (message.type === "error") {
             setError(message.error);
+          } else if (message.type === "controlChanged") {
+            setControlMode(message.mode === "ai" ? "ai" : "user");
+          } else if (message.type === "browserFrame") {
+            setBrowserFrame(message.data);
           }
         } catch (err) {
           console.error("[Live] Failed to parse message:", err);
@@ -286,31 +285,31 @@ export default function LivePage() {
       setError(err instanceof Error ? err.message : "Failed to connect");
       setConnectionState("error");
     }
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [selectedVoice, addTranscriptEntry, continuousMode]);
 
   const disconnect = useCallback(async () => {
     stopListening();
-    
+
     if (speakingTimeoutRef.current) {
       clearTimeout(speakingTimeoutRef.current);
       speakingTimeoutRef.current = null;
     }
-    
+
     audioQueueRef.current.forEach(source => {
-      try { source.stop(); } catch {}
+      try { source.stop(); } catch { /* source may already be stopped */ }
     });
     audioQueueRef.current = [];
-    
+
     if (playbackContextRef.current) {
-      try { playbackContextRef.current.close(); } catch {}
+      try { playbackContextRef.current.close(); } catch { /* context may already be closed */ }
       playbackContextRef.current = null;
     }
-    
+
     if (wsRef.current) {
       wsRef.current.close();
       wsRef.current = null;
     }
-
     if (sessionIdRef.current) {
       try {
         await fetch(`/api/live/session/${sessionIdRef.current}`, {
@@ -321,11 +320,13 @@ export default function LivePage() {
       }
       sessionIdRef.current = null;
     }
-
     setConnectionState("disconnected");
+    setBrowserState("unavailable");
+    setBrowserFrame(null);
     setIsListening(false);
     setIsSpeaking(false);
     setInterimText("");
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, []);
 
   const startListening = useCallback(async () => {
@@ -346,7 +347,7 @@ export default function LivePage() {
 
       audioContextRef.current = new AudioContext({ sampleRate: 16000 });
       console.log(`[Live] AudioContext created with sampleRate: ${audioContextRef.current.sampleRate}`);
-      
+
       // Load the AudioWorklet processor
       try {
         await audioContextRef.current.audioWorklet.addModule("/audio-processor.js");
@@ -368,21 +369,21 @@ export default function LivePage() {
           // event.data is the ArrayBuffer containing Int16 PCM data
           const pcmBuffer = event.data;
           const uint8Array = new Uint8Array(pcmBuffer);
-          
+
           // Optimized Base64 conversion
           let binaryString = "";
           const len = uint8Array.byteLength;
           const CHUNK_SIZE = 0x8000; // 32KB chunks to avoid stack overflow
-          
+
           for (let i = 0; i < len; i += CHUNK_SIZE) {
             binaryString += String.fromCharCode.apply(
               null,
               uint8Array.subarray(i, Math.min(i + CHUNK_SIZE, len)) as unknown as number[]
             );
           }
-          
+
           const base64 = btoa(binaryString);
-          
+
           wsRef.current.send(JSON.stringify({
             type: "audio",
             data: base64,
@@ -441,7 +442,7 @@ export default function LivePage() {
         playbackContextRef.current = new AudioContext({ sampleRate: 24000 });
         nextStartTimeRef.current = playbackContextRef.current.currentTime + 0.1; // Start with 100ms buffer
       }
-      
+
       const audioContext = playbackContextRef.current;
 
       const binaryString = atob(base64Data);
@@ -461,19 +462,19 @@ export default function LivePage() {
       const source = audioContext.createBufferSource();
       source.buffer = audioBuffer;
       source.connect(audioContext.destination);
-      
+
       // Scheduler Logic (Jitter Buffer)
       const currentTime = audioContext.currentTime;
       // If we've fallen behind (underrun), reset nextStartTime to now + small buffer
       if (nextStartTimeRef.current < currentTime) {
         nextStartTimeRef.current = currentTime + 0.05; // 50ms catch-up buffer
       }
-      
+
       source.start(nextStartTimeRef.current);
-      
+
       // Advance nextStartTime by the duration of this chunk
       nextStartTimeRef.current += audioBuffer.duration;
-      
+
       source.onended = () => {
         const index = audioQueueRef.current.indexOf(source);
         if (index > -1) {
@@ -521,6 +522,9 @@ export default function LivePage() {
                 <h1 className="text-lg font-semibold">Live Voice</h1>
               </div>
               <p className="text-sm text-muted-foreground">Real-time AI voice conversation</p>
+              <Badge variant={controlMode === "ai" ? "default" : "secondary"}>
+                {controlMode === "ai" ? "AI has control" : "You have control"}
+              </Badge>
             </div>
           </div>
 
@@ -563,6 +567,49 @@ export default function LivePage() {
       </header>
 
       <main className="flex-1 container mx-auto px-4 py-6 flex flex-col gap-4 max-w-3xl overflow-hidden">
+        <div className="flex items-center justify-between rounded-lg border p-3">
+          <div>
+            <p className="font-medium">{controlMode === "ai" ? "AI has control" : "You have control"}</p>
+            <p className="text-xs text-muted-foreground">
+              {controlMode === "ai" ? "AI actions are enabled until you take over." : "AI actions are paused until you hand off control."}
+            </p>
+          </div>
+          <section className="rounded-lg border p-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-medium">Native headed browser</p>
+                <p className="text-xs text-muted-foreground">
+                  {browserState === "connected"
+                    ? "Native headed browser connected; its current page is shown below."
+                    : browserState === "error"
+                      ? "Native browser unavailable; no page is being controlled."
+                      : "No native browser session created."}
+                </p>
+              </div>
+              <Badge variant={browserState === "connected" ? "default" : "secondary"}>
+                {browserState === "connected" ? "Connected" : "Unavailable"}
+              </Badge>
+            </div>
+            {browserFrame ? (
+              <img src={browserFrame} alt="Native headed browser view" className="max-h-[420px] w-full rounded border object-contain bg-black" />
+            ) : browserState === "connected" ? (
+              <p className="text-xs text-muted-foreground">
+                The headed browser is open locally. Its page will appear here as soon as the first frame is captured.
+              </p>
+            ) : null}
+          </section>
+          {connectionState === "connected" && (
+            <Button
+              variant={controlMode === "ai" ? "destructive" : "default"}
+              onClick={() => {
+                const nextMode = controlMode === "ai" ? "user" : "ai";
+                wsRef.current?.send(JSON.stringify({ type: "control", mode: nextMode }));
+              }}
+            >
+              {controlMode === "ai" ? "Stop AI / Take over" : "Hand off to AI"}
+            </Button>
+          )}
+        </div>
         {showSettings && connectionState === "disconnected" && (
           <div className="border border-border rounded-lg bg-muted/20 p-6 animate-in fade-in slide-in-from-top-2">
             <h3 className="text-base font-semibold mb-4">Voice Settings</h3>
@@ -597,7 +644,7 @@ export default function LivePage() {
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {continuousMode 
+                    {continuousMode
                       ? "Automatically detects when you speak and responds naturally"
                       : "Press the mic button each time you want to speak"}
                   </p>
@@ -640,7 +687,7 @@ export default function LivePage() {
                       />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {enableSTT 
+                      {enableSTT
                         ? "Transcribes speech for faster AI response and interim feedback"
                         : "Uses audio-only processing (slightly slower)"}
                     </p>

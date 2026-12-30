@@ -245,7 +245,7 @@ export default function PreviewPage() {
       {/* Header */}
       <header className="border-b bg-card px-4 py-3 flex-shrink-0">
         <div className="flex items-center gap-4">
-          <Link href="/editor">
+          <Link href="/">
             <Button variant="ghost" size="icon" data-testid="button-back-editor">
               <ArrowLeft className="h-4 w-4" />
             </Button>
@@ -324,9 +324,9 @@ export default function PreviewPage() {
             <div className="flex items-center justify-center h-full text-muted-foreground">
               <div className="text-center">
                 <p className="text-lg mb-2">No code to preview</p>
-                <Link href="/editor">
-                  <Button variant="outline" data-testid="button-go-editor">
-                    Go to Editor
+                <Link href="/">
+                  <Button variant="outline" data-testid="button-return-chat">
+                    Return to Chat
                   </Button>
                 </Link>
               </div>

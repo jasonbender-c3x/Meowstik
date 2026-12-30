@@ -52,6 +52,8 @@ import { ToolActivityIndicator, updateToolActivity, type ToolActivity } from "@/
  * - Button: Consistent styled button component
  */
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import type { TurnAwareness } from "@/features/chat/useChat";
 
 /**
  * Lucide Icons - Used for visual elements
@@ -61,7 +63,7 @@ import { Button } from "@/components/ui/button";
  * - Lightbulb: Icon for brainstorming prompt
  * - Code2: Icon for coding/debug prompt
  */
-import { Menu, Sparkles, Compass, Lightbulb, Code2, Volume2, VolumeX, ChevronLeft, ChevronRight, PawPrint, Moon, Fish, Heart, Zap, BookOpen, AlertTriangle, Link, Mail, Calendar, FileText, Github, PanelRight, PanelRightClose, Terminal } from "lucide-react";
+import { Menu, Sparkles, Compass, Lightbulb, Code2, ChevronLeft, ChevronRight, PawPrint, Moon, Fish, Heart, Zap, BookOpen, AlertTriangle, Mail, Calendar, FileText, Github, PanelRight, PanelRightClose, Terminal } from "lucide-react";
 import { VerbositySlider } from "@/components/ui/verbosity-slider";
 import { LocalDriveButton } from "@/components/ui/local-drive-button";
 import { useLocation } from "wouter";
@@ -110,17 +112,17 @@ interface Attachment {
 
 /**
  * Home Component - Main Chat Interface
- * 
+ *
  * This is the primary page of Meowstik, providing a full-featured
  * conversational AI interface. It manages the complete chat lifecycle:
- * 
+ *
  * State Management:
  * - isSidebarOpen: Controls mobile sidebar visibility
  * - messages: Array of messages in the current chat
  * - isLoading: True while waiting for AI response
  * - chats: List of all chat sessions for sidebar
  * - currentChatId: ID of the active chat session
- * 
+ *
  * Data Flow:
  * ┌─────────────────────────────────────────────────────────────────┐
  * │  User Input → handleSendMessage() → POST /api/chats/:id/messages│
@@ -131,7 +133,7 @@ interface Attachment {
  * │      ↓                                                          │
  * │  On complete → Reload messages with real IDs                   │
  * └─────────────────────────────────────────────────────────────────┘
- * 
+ *
  * @returns {JSX.Element} The complete home page with chat interface
  */
 export default function Home() {
@@ -151,7 +153,7 @@ export default function Home() {
    * When true, sidebar shows only icons
    * Default: collapsed for guests (no history), expanded for logged-in users
    */
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false); // Start expanded to show labels
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true); // Start collapsed; users can expand it
 
   /**
    * Messages array for the current chat session
@@ -182,7 +184,6 @@ export default function Home() {
    * Thinking state - true from message send until the first SSE event arrives
    * Used to show the pre-response "thinking" indicator before content starts streaming
    */
-  const [isThinking, setIsThinking] = useState(false);
 
   /**
    * AbortController reference for canceling in-flight requests
@@ -207,7 +208,7 @@ export default function Home() {
    * Used to auto-scroll to bottom when new messages arrive
    */
   const scrollRef = useRef<HTMLDivElement>(null);
-  
+
   /**
    * Reference to the last message element
    * Used to scroll new messages into view from the top
@@ -218,12 +219,15 @@ export default function Home() {
    * Text-to-Speech hook for reading AI responses aloud
    * Includes verbosity mode for controlling what gets spoken
    */
-  const { 
-    isMuted, toggleMuted, speak, isSpeaking, stopSpeaking, 
-    isSupported: isTTSSupported, isUsingBrowserTTS,
-    shouldPlayHDAudio, shouldPlayBrowserTTS, unlockAudio, isAudioUnlocked, playTestTone,
-    registerHDAudio, verbosityMode, playAudioBase64
+  const {
+    isSupported: isTTSSupported,
+    shouldPlayHDAudio, unlockAudio,
+    enqueueAudio, verbosityMode
   } = useTTS();
+
+  // Turn/context awareness from the server (ported from ChatPage/useChat so
+  // the active "/" route shows the countdown badges too).
+  const [turnAwareness, setTurnAwareness] = useState<TurnAwareness | null>(null);
 
   /**
    * Authentication state from Replit Auth
@@ -244,7 +248,7 @@ export default function Home() {
    */
   const [errorCount, setErrorCount] = useState(0);
   const [, navigate] = useLocation();
-  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(true);
+  const [isWorkbenchOpen, setIsWorkbenchOpen] = useState(false);
   const [workbenchTab, setWorkbenchTab] = useState<"editor" | "terminal">("editor");
   const [isDesktopViewport, setIsDesktopViewport] = useState(false);
 
@@ -258,6 +262,7 @@ export default function Home() {
    */
   useEffect(() => {
     loadChats(true); // Auto-select default chat on initial load
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, []);
 
   useEffect(() => {
@@ -302,6 +307,7 @@ export default function Home() {
       }, 300);
       return () => clearTimeout(timer);
     }
+// eslint-disable-next-line react-hooks/exhaustive-deps -- dependency is intentionally stable for this lifecycle effect
   }, [pendingEditorMessage, chats, isLoading]);
 
   /**
@@ -329,15 +335,10 @@ export default function Home() {
   }, [messages, isLoading]);
 
   /**
-   * Effect: Expand sidebar for authenticated users
-   * Guests keep sidebar collapsed (no chat history), logged-in users see it expanded
+   * Keep the sidebar collapsed for guests.
    */
   useEffect(() => {
-    if (isAuthenticated) {
-      setIsSidebarCollapsed(false); // Expand for logged-in users
-    } else {
-      setIsSidebarCollapsed(true); // Keep collapsed for guests
-    }
+    if (!isAuthenticated) setIsSidebarCollapsed(true);
   }, [isAuthenticated]);
 
   /**
@@ -352,7 +353,9 @@ export default function Home() {
           const data = await res.json();
           setErrorCount(data.errorCount || 0);
         }
-      } catch {}
+      } catch (error) {
+        console.warn("[Status] Failed to check errors:", error);
+      }
     };
     checkErrors();
     const interval = setInterval(checkErrors, 30000);
@@ -365,10 +368,10 @@ export default function Home() {
 
   /**
    * Fetch all chat sessions from the server
-   * 
+   *
    * Endpoint: GET /api/chats
    * Updates the chats state with the list of all chat sessions
-   * 
+   *
    * @example
    * await loadChats();
    * // chats state now contains: [{ id: '1', title: 'Chat 1', ... }, ...]
@@ -391,13 +394,13 @@ export default function Home() {
 
   /**
    * Fetch messages for a specific chat session (paginated)
-   * 
+   *
    * Endpoint: GET /api/chats/:chatId?limit=30
    * Updates the messages state with the chat's recent message history
    * Sets hasMoreMessages flag for lazy-loading older messages
-   * 
+   *
    * @param {string} chatId - The ID of the chat to load messages for
-   * 
+   *
    * @example
    * await loadChatMessages('abc-123');
    * // messages state now contains last 30 messages from that chat
@@ -425,13 +428,13 @@ export default function Home() {
 
   /**
    * Load older messages when user scrolls up or clicks "Load More"
-   * 
+   *
    * Uses cursor-based pagination with the oldest message ID as cursor
    * Prepends older messages to the existing messages array
    */
   const loadMoreMessages = async () => {
     if (!currentChatId || isLoadingMore || messages.length === 0) return;
-    
+
     setIsLoadingMore(true);
     try {
       // Use the oldest message ID as cursor
@@ -460,7 +463,7 @@ export default function Home() {
 
   /**
    * Send a message and handle streaming AI response
-   * 
+   *
    * This function implements the complete message sending flow:
    * 1. Create a new chat if none exists
    * 2. Add user message to UI immediately (optimistic update)
@@ -468,15 +471,15 @@ export default function Home() {
    * 4. Read Server-Sent Events (SSE) stream for AI response
    * 5. Update UI in real-time as tokens arrive
    * 6. Reload final messages when stream completes
-   * 
+   *
    * Streaming Response Format (SSE):
    * data: {"text": "partial token"}
    * data: {"text": "more text"}
    * data: {"done": true}
-   * 
+   *
    * @param {string} content - The message content to send
    * @param {Attachment[]} attachments - Optional file/screenshot attachments
-   * 
+   *
    * @example
    * handleSendMessage("What is the capital of France?", []);
    * // UI shows user message immediately
@@ -486,14 +489,14 @@ export default function Home() {
     let requestId: string | undefined;
     let sseTimeoutId: ReturnType<typeof setTimeout> | null = null;
     const runningTools = new Set<string>();
-    
+
     // Unlock audio on user gesture (required for browser autoplay policy)
     try {
       await unlockAudio();
     } catch (e) {
       console.warn("[handleSendMessage] Audio unlock failed:", e);
     }
-    
+
     try {
       let chatId = currentChatId;
 
@@ -521,24 +524,27 @@ export default function Home() {
       requestId = tempUserMessage.id;
       setToolActivity({ chatId, requestId: tempUserMessage.id, activities: [] });
       setIsLoading(true);
-      setIsThinking(true);
       // Get model preference from localStorage settings
       const storedSettings = localStorage.getItem('meowstic-settings');
-      const modelMode = storedSettings ? JSON.parse(storedSettings).model : 'pro';
-      
+      const parsedSettings = storedSettings ? JSON.parse(storedSettings) : {};
+      const modelMode = parsedSettings.model || 'pro';
+
       // Create AbortController for this request
       const abortController = new AbortController();
       abortControllerRef.current = abortController;
-      
+
       const response = await fetch(`/api/chats/${chatId}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include', // Ensure cookies are sent with request
         signal: abortController.signal, // Allow aborting the request
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           content,
           model: modelMode, // "pro" or "flash"
           verbosityMode: verbosityMode, // "mute", "low", "normal", "high", "demo-hd", "podcast"
+          knowledgeConversationTurns: parsedSettings.knowledgeConversationTurns,
+          clientTtsEnabled:
+            parsedSettings.voiceEnabled !== false && verbosityMode !== "mute",
           attachments: attachments.map(a => ({
             filename: a.filename,
             type: a.type,
@@ -564,7 +570,7 @@ export default function Home() {
       // Step 4: Handle streaming response (Server-Sent Events)
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
-      
+
       if (!reader) {
         throw new Error('No response body');
       }
@@ -573,45 +579,9 @@ export default function Home() {
       let aiMessageContent = '';
       let buffer = '';
       let streamMetadata: any = null;
-      let speechEventsReceived = 0;
-      let cleanContentForTTS = '';
-      
-      // Audio playback queue for sequential playback of streaming TTS chunks
-      const audioQueue: Array<{ base64: string; mimeType: string; utterance: string }> = [];
-      let isPlayingAudio = false;
-      
-      const playNextInQueue = async () => {
-        if (isPlayingAudio || audioQueue.length === 0) return;
-        isPlayingAudio = true;
-        const item = audioQueue.shift()!;
-        try {
-          const played = await playAudioBase64(item.base64, item.mimeType);
-          if (!played) {
-            console.warn('[TTS] AudioContext failed, trying HTML Audio');
-            try {
-              const audioBlob = new Blob(
-                [Uint8Array.from(atob(item.base64), c => c.charCodeAt(0))],
-                { type: item.mimeType }
-              );
-              const audioUrl = URL.createObjectURL(audioBlob);
-              const audio = new Audio(audioUrl);
-              audio.volume = 1.0;
-              registerHDAudio(audio);
-              await new Promise<void>((resolve, reject) => {
-                audio.onended = () => { URL.revokeObjectURL(audioUrl); registerHDAudio(null); resolve(); };
-                audio.onerror = () => { URL.revokeObjectURL(audioUrl); registerHDAudio(null); reject(new Error('Audio playback error')); };
-                audio.play().catch(reject);
-              });
-            } catch (fallbackErr) {
-              console.error('[TTS] All playback methods failed:', fallbackErr);
-            }
-          }
-        } catch (err) {
-          console.error('[TTS] Playback error:', err);
-        }
-        isPlayingAudio = false;
-        playNextInQueue();
-      };
+
+      // HD speech chunks go through the shared tts-context queue; there is
+      // no local queue and no generated fallback audio.
 
       // Read the stream until done
       // Safety: if the server drops the connection without sending "done",
@@ -632,14 +602,14 @@ export default function Home() {
       };
       resetSseTimeout();
 
-      while (true) {
+      while (reader) {
         const { done, value } = await reader.read();
         if (done) break;
         resetSseTimeout();
 
         // Decode bytes to text and add to buffer
         buffer += decoder.decode(value, { stream: true });
-        
+
         // Parse complete lines (SSE format: "data: {...}\n")
         const lines = buffer.split('\n');
         buffer = lines.pop() || ''; // Keep incomplete line in buffer
@@ -659,7 +629,11 @@ export default function Home() {
                   ? { ...current, activities: updateToolActivity(current.activities, activityEvent) }
                   : current);
               }
-              
+
+              if (data.turnAwareness) {
+                setTurnAwareness(data.turnAwareness as TurnAwareness);
+              }
+
               // Handle AI error response (markdown error instead of JSON)
               if (data.error && data.errorType === 'ai_error_response') {
                 console.error('[Chat] AI returned error response:', data.message);
@@ -699,7 +673,7 @@ export default function Home() {
                   ];
                 });
               }
-              
+
               // Handle finalContent event - authoritative final content from server
               if (data.finalContent !== undefined) {
                 aiMessageContent = data.finalContent;
@@ -720,8 +694,8 @@ export default function Home() {
 
               // Handle speech events (streaming TTS or say tool)
               if (data.speech) {
-                const speechData = data.speech as { 
-                  utterance: string; 
+                const speechData = data.speech as {
+                  utterance: string;
                   audioGenerated?: boolean;
                   audioBase64?: string;
                   mimeType?: string;
@@ -729,24 +703,14 @@ export default function Home() {
                   streaming?: boolean;
                   index?: number;
                 };
-                speechEventsReceived++;
                 const hdPermitted = shouldPlayHDAudio();
-                const browserTTSPermitted = shouldPlayBrowserTTS();
-                
-                
+
                 if (speechData.audioGenerated && speechData.audioBase64 && hdPermitted) {
-                  audioQueue.push({
-                    base64: speechData.audioBase64,
-                    mimeType: speechData.mimeType || 'audio/mpeg',
-                    utterance: speechData.utterance || '',
-                  });
-                  playNextInQueue();
-                } else if (speechData.audioGenerated === false && speechData.utterance) {
-                  // say tool explicitly failed: always attempt browser TTS so the
-                  // utterance is not silently lost, regardless of verbosity mode.
-                  speak(speechData.utterance);
-                } else if (browserTTSPermitted && speechData.utterance) {
-                  speak(speechData.utterance);
+                  enqueueAudio(speechData.audioBase64, speechData.mimeType || 'audio/mpeg');
+                } else if (speechData.audioGenerated === false) {
+                  // No fallback audio is generated; the utterance text is
+                  // already in the chat.
+                  console.warn('[TTS] Speech audio was not generated; not generating fallback audio');
                 }
               }
 
@@ -771,26 +735,23 @@ export default function Home() {
               // Handle metadata event (tool results, file ops, autoexec)
               if (data.metadata) {
                 streamMetadata = data.metadata;
-                
+
                 // Handle tool results - check for send_chat and file_put
                 if (streamMetadata.toolResults) {
                   for (const toolResult of streamMetadata.toolResults) {
                     // Handle send_chat tool - extract content for TTS
                     if (toolResult.type === 'send_chat' && toolResult.success && toolResult.result) {
                       const { content } = toolResult.result as { content: string };
-                      // Track clean content for browser TTS (avoid speaking raw JSON)
                       // Note: Don't replace aiMessageContent here - send_chat content is already
                       // streamed via text events, so replacing would overwrite say/thinking content
-                      if (content) {
-                        cleanContentForTTS = content;
-                      }
+                      void content;
                     }
-                    
+
                     // Handle file_put tool - save to editor when destination is 'editor'
                     if (toolResult.type === 'file_put' && toolResult.success && toolResult.result) {
-                      const result = toolResult.result as { 
-                        path: string; 
-                        destination: string; 
+                      const result = toolResult.result as {
+                        path: string;
+                        destination: string;
                         content: string;
                         mimeType?: string;
                       };
@@ -805,7 +766,7 @@ export default function Home() {
                           'json': 'json', 'md': 'markdown', 'sql': 'sql'
                         };
                         const language = langMap[ext] || 'plaintext';
-                        
+
                         localStorage.setItem("meowstik-editor-llm-code", result.content);
                         localStorage.setItem("meowstik-editor-llm-language", language);
                         localStorage.setItem("meowstik-editor-llm-filename", filename);
@@ -816,7 +777,7 @@ export default function Home() {
                     }
                   }
                 }
-                
+
                 // Update the temp message with metadata
                 setMessages((prev) => {
                   const filtered = prev.filter(m => !m.id.startsWith('temp-ai-'));
@@ -842,17 +803,10 @@ export default function Home() {
                   ? { ...current, activities: current.activities.map((activity) =>
                       activity.status === "running" ? { ...activity, status: "interrupted" } : activity) }
                   : current);
-                
-                // Only use browser TTS if NO speech events arrived (no HD audio or streaming TTS)
-                const textToSpeak = cleanContentForTTS || aiMessageContent;
-                const browserTTSPermitted = shouldPlayBrowserTTS();
-                
 
-                if (textToSpeak && speechEventsReceived === 0 && browserTTSPermitted) {
-                  speak(textToSpeak);
-                } else if (speechEventsReceived > 0) {
-                }
-                
+                // No fallback audio: if no speech events arrived, the reply
+                // text stands on its own.
+
                 // CRITICAL FIX: Replace temporary message with saved message from DB
                 // This avoids reloading ALL messages which could show stale data
                 if (data.savedMessage) {
@@ -872,7 +826,7 @@ export default function Home() {
                       } as unknown as (Message & { metadata?: any })
                     ];
                   });
-                  
+
                   // Use the saved message for autoexec check
                   if (data.pendingAutoexec) {
                     pollForAutoexecResult(chatId, data.savedMessage.id);
@@ -882,7 +836,7 @@ export default function Home() {
                   // This is the OLD behavior that can cause the stale message bug
                   console.warn('[SSE] No savedMessage in done event, falling back to full reload');
                   const updatedMessages = await loadChatMessages(chatId);
-                  
+
                   // Handle autoexec with updated messages
                   if (data.pendingAutoexec && updatedMessages) {
                     const aiMessage = updatedMessages.find(
@@ -893,7 +847,7 @@ export default function Home() {
                     }
                   }
                 }
-                
+
                 // Update chat list (timestamps changed)
                 await loadChats();
               }
@@ -952,7 +906,7 @@ export default function Home() {
 
   /**
    * Poll for autoexec result and send follow-up message to LLM
-   * 
+   *
    * When an autoexec command is executed asynchronously, this function
    * polls the message metadata until the autoexec result is available,
    * then sends the result as a new user message to get LLM feedback.
@@ -960,21 +914,21 @@ export default function Home() {
   const pollForAutoexecResult = async (chatId: string, messageId: string) => {
     const maxAttempts = 30; // 30 seconds max
     const pollInterval = 1000; // 1 second
-    
+
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
         const response = await fetch(`/api/messages/${messageId}/metadata`, { credentials: 'include' });
         if (response.ok) {
           const data = await response.json();
-          
+
           if (data.hasAutoexecResult) {
             // Autoexec completed - reload messages to show terminal output
             await loadChatMessages(chatId);
-            
+
             // Send the result to the LLM as a follow-up message
             const autoexec = data.metadata.autoexecResult;
             const followUpContent = `[Terminal Output]\nCommand: ${autoexec.command}\nExit Code: ${autoexec.exitCode}\nOutput:\n\`\`\`\n${autoexec.output || "(no output)"}\n\`\`\`\n\nPlease review the terminal output and respond accordingly.`;
-            
+
             // Send the follow-up message
             await handleSendMessage(followUpContent, []);
             return;
@@ -983,11 +937,11 @@ export default function Home() {
       } catch (error) {
         console.error('Error polling for autoexec result:', error);
       }
-      
+
       // Wait before next poll
       await new Promise(resolve => setTimeout(resolve, pollInterval));
     }
-    
+
     console.warn('Autoexec polling timed out');
   };
 
@@ -997,12 +951,12 @@ export default function Home() {
 
   /**
    * Create a new chat session
-   * 
+   *
    * Endpoint: POST /api/chats
    * Creates a new empty chat and sets it as the current chat
-   * 
+   *
    * @returns {Promise<string | null>} The new chat ID, or null if creation failed
-   * 
+   *
    * @example
    * const chatId = await handleNewChat();
    * if (chatId) {
@@ -1036,7 +990,7 @@ export default function Home() {
   /**
    * Handle chat selection from sidebar
    * Updates the current chat ID, triggering message load via useEffect
-   * 
+   *
    * @param {string} chatId - The ID of the chat to select
    */
   const handleChatSelect = (chatId: string) => {
@@ -1049,15 +1003,15 @@ export default function Home() {
 
   return (
     <div className="flex h-screen bg-background overflow-hidden font-sans">
-      {/* 
+      {/*
        * Sidebar Component
        * - Shows chat history
        * - Allows creating new chats
        * - Collapsible on mobile (controlled by isSidebarOpen)
        */}
-      <Sidebar 
-        isOpen={isSidebarOpen} 
-        setIsOpen={setIsSidebarOpen} 
+      <Sidebar
+        isOpen={isSidebarOpen}
+        setIsOpen={setIsSidebarOpen}
         onNewChat={handleNewChat}
         chats={chats}
         currentChatId={currentChatId}
@@ -1071,8 +1025,8 @@ export default function Home() {
         <ResizablePanelGroup direction="horizontal" className="h-full">
           <ResizablePanel defaultSize={isDesktopViewport && isWorkbenchOpen ? 58 : 100} minSize={35}>
             <div className="flex h-full flex-col relative">
-              
-              {/* 
+
+              {/*
                * Mobile Header
                * Only visible on screens smaller than lg breakpoint
                * Contains hamburger menu to open sidebar
@@ -1086,10 +1040,20 @@ export default function Home() {
                 </div>
                 <div className="flex items-center gap-1">
                   <LocalDriveButton />
+                  {turnAwareness && (
+                    <Badge
+                      variant={turnAwareness.nearingLimit ? "destructive" : "outline"}
+                      title={`Context: ${turnAwareness.contextMessages} messages from ${turnAwareness.contextTurns} configured turns`}
+                    >
+                      {turnAwareness.nearingLimit
+                        ? `${turnAwareness.remainingIterations ?? 0} loop turns left`
+                        : `${turnAwareness.contextMessages}/${turnAwareness.contextTurns * 2} context`}
+                    </Badge>
+                  )}
                   {errorCount > 0 && (
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => navigate("/debug?tab=errors")}
                       className="rounded-full h-11 w-11 ring-2 ring-red-400 shadow-[0_0_12px_rgba(248,113,113,0.6)]"
                       data-testid="button-error-indicator-mobile"
@@ -1106,6 +1070,16 @@ export default function Home() {
 
               {/* Desktop Header Controls */}
               <div className="hidden lg:flex absolute top-4 right-4 z-30 gap-2 items-center">
+                  {turnAwareness && (
+                    <Badge
+                      variant={turnAwareness.nearingLimit ? "destructive" : "outline"}
+                      title={`Context: ${turnAwareness.contextMessages} messages from ${turnAwareness.contextTurns} configured turns`}
+                    >
+                      {turnAwareness.nearingLimit
+                        ? `${turnAwareness.remainingIterations ?? 0} loop turns left`
+                        : `${turnAwareness.contextMessages}/${turnAwareness.contextTurns * 2} context`}
+                    </Badge>
+                  )}
                   <div className="flex items-center gap-1 rounded-full border bg-background/80 p-1 backdrop-blur">
                     <Button
                       variant={isWorkbenchOpen && workbenchTab === "editor" ? "secondary" : "ghost"}
@@ -1146,11 +1120,11 @@ export default function Home() {
                   </div>
 
                   <LocalDriveButton />
-                  
+
                   {errorCount > 0 && (
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => navigate("/debug?tab=errors")}
                       className="rounded-full h-11 w-11 ring-2 ring-red-400 shadow-[0_0_12px_rgba(248,113,113,0.6)]"
                       data-testid="button-error-indicator"
@@ -1163,11 +1137,11 @@ export default function Home() {
                   {isTTSSupported && (
                     <VerbositySlider />
                   )}
-                  
+
                   {isAuthenticated ? (
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       className="rounded-full"
                       onClick={() => window.location.href = "/api/logout"}
                       title={`Logged in as ${user?.displayName || user?.email || "User"} - Click to logout`}
@@ -1180,9 +1154,9 @@ export default function Home() {
                       )}
                     </Button>
                   ) : (
-                    <Button 
-                      variant="default" 
-                      size="sm" 
+                    <Button
+                      variant="default"
+                      size="sm"
                       className="rounded-full"
                       onClick={() => window.location.href = "/api/login"}
                       data-testid="button-login"
@@ -1204,43 +1178,43 @@ export default function Home() {
                   <div className="absolute inset-0 bg-primary/20 blur-3xl rounded-full"></div>
                   <img src={logo} alt="Meowstik Logo" className="w-24 h-24 rounded-2xl relative z-10 shadow-2xl shadow-primary/20" data-testid="img-logo" />
                </div>
-               
+
               {/* Welcome Heading */}
               <h1 className="text-4xl md:text-5xl font-display font-medium text-transparent bg-clip-text bg-gradient-to-r from-foreground to-foreground/60 mb-3 text-center tracking-tight" data-testid="text-welcome-title">
                 Meow there, {displayName}! 🐱
               </h1>
-              
+
               {/* Subtitle */}
               <h2 className="text-2xl md:text-3xl font-display font-light text-muted-foreground mb-12 text-center" data-testid="text-welcome-subtitle">
                 What can this curious cat help you with?
               </h2>
 
-              {/* 
+              {/*
                * Cat-Themed Quick Start Carousel
                * Animated card carousel with cat-themed prompts
                * Click cards to send prompts, use arrows to navigate
                */}
               <CatCardCarousel onSendMessage={handleSendMessage} />
-              
+
               {/* Quick Links */}
               <div className="mt-8 w-full max-w-4xl">
                 <h3 className="text-sm font-medium text-muted-foreground mb-3 text-center">Quick Links</h3>
                 <div className="flex flex-wrap justify-center gap-2">
-                  <a href="https://mail.google.com" target="_blank" rel="noopener" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-gmail">
+                  <a href="https://mail.google.com" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-gmail">
                     <Mail className="h-4 w-4 text-red-500" /> Gmail
                   </a>
-                  <a href="https://calendar.google.com" target="_blank" rel="noopener" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-calendar">
+                  <a href="https://calendar.google.com" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-calendar">
                     <Calendar className="h-4 w-4 text-blue-500" /> Calendar
                   </a>
-                  <a href="https://drive.google.com" target="_blank" rel="noopener" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-drive">
+                  <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-drive">
                     <FileText className="h-4 w-4 text-yellow-500" /> Drive
                   </a>
-                  <a href="https://github.com" target="_blank" rel="noopener" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-github">
+                  <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors" data-testid="link-github">
                     <Github className="h-4 w-4" /> GitHub
                   </a>
                 </div>
               </div>
-              
+
               {/* Copyright */}
               <div className="mt-8 text-xs text-muted-foreground/50">
                 © {new Date().getFullYear()} Jason Bender
@@ -1265,7 +1239,7 @@ export default function Home() {
                   </button>
                 </div>
               )}
-              
+
               {/* Render each message using ChatMessage component */}
               {messages.map((msg, index) => {
                 // For AI messages, find the previous user message as promptSnapshot
@@ -1278,16 +1252,16 @@ export default function Home() {
                     }
                   }
                 }
-                
+
                 const isLastMessage = index === messages.length - 1;
-                
+
                 return (
                   <div key={msg.id} ref={isLastMessage ? lastMessageRef : undefined}>
-                    <ChatMessage 
+                    <ChatMessage
                       id={msg.id}
                       chatId={currentChatId || undefined}
-                      role={msg.role as "user" | "ai"} 
-                      content={msg.content} 
+                      messageRole={msg.role as "user" | "ai"}
+                      content={msg.content}
                       metadata={(msg as any).metadata}
                       createdAt={msg.createdAt}
                       promptSnapshot={promptSnapshot}
@@ -1299,15 +1273,15 @@ export default function Home() {
               {toolActivity?.chatId === currentChatId && (
                 <ToolActivityIndicator activities={toolActivity.activities} />
               )}
-              
-              {/* 
+
+              {/*
                * AI Thinking Indicator
                * Shows animated "thinking" state while waiting for response
                */}
               {isLoading && (
-                <ChatMessage role="ai" content="" isThinking={true} />
+                <ChatMessage messageRole="ai" content="" isThinking={true} />
               )}
-              
+
               {/* Scroll anchor - auto-scroll target */}
               <div ref={scrollRef} className="h-4" />
             </div>
@@ -1315,8 +1289,8 @@ export default function Home() {
               </div>
 
               <div className="w-full bg-gradient-to-t from-background via-background to-transparent pt-4 pb-2 px-4 z-20">
-                <ChatInputArea 
-                  onSend={handleSendMessage} 
+                <ChatInputArea
+                  onSend={handleSendMessage}
                   isLoading={isLoading}
                   promptHistory={messages.filter(m => m.role === 'user').map(m => m.content)}
                   onStop={handleStopGeneration}
@@ -1366,7 +1340,7 @@ const CAT_CARDS = [
 
 /**
  * CatCardCarousel - Animated carousel of cat-themed prompt cards
- * 
+ *
  * Features:
  * - 10 cat-themed cards with different icons/colors
  * - Shows 4 cards at a time (2 on mobile)
@@ -1404,7 +1378,7 @@ function CatCardCarousel({ onSendMessage }: { onSendMessage: (content: string, a
       >
         <ChevronLeft className="h-6 w-6" />
       </Button>
-      
+
       <Button
         variant="ghost"
         size="icon"
@@ -1496,10 +1470,10 @@ function CatCardCarousel({ onSendMessage }: { onSendMessage: (content: string, a
 
 /**
  * CardButton - Clickable prompt suggestion card
- * 
+ *
  * Used on the welcome screen to provide quick-start prompts.
  * Features an icon, main text, and subtext, with hover effects.
- * 
+ *
  * Visual Design:
  * ┌──────────────────────┐
  * │ ┌────┐               │
@@ -1510,16 +1484,16 @@ function CatCardCarousel({ onSendMessage }: { onSendMessage: (content: string, a
  * │ to see the Northern  │  ← Subtext (muted)
  * │ Lights               │
  * └──────────────────────┘
- * 
+ *
  * @param {object} props - Component properties
  * @param {React.ReactNode} props.icon - Icon element (Lucide icon)
  * @param {string} props.text - Main text label
  * @param {string} props.subtext - Secondary descriptive text
  * @param {() => void} props.onClick - Click handler (sends prompt)
  * @param {string} props.testId - data-testid for testing
- * 
+ *
  * @returns {JSX.Element} Styled button card
- * 
+ *
  * @example
  * <CardButton
  *   icon={<Compass className="w-6 h-6 text-blue-500" />}
@@ -1529,23 +1503,3 @@ function CatCardCarousel({ onSendMessage }: { onSendMessage: (content: string, a
  *   testId="button-prompt-trip"
  * />
  */
-function CardButton({ icon, text, subtext, onClick, testId }: { icon: React.ReactNode, text: string, subtext: string, onClick: () => void, testId: string }) {
-    return (
-        <button 
-            onClick={onClick}
-            data-testid={testId}
-            className="flex flex-col items-start p-4 h-40 bg-secondary/30 hover:bg-secondary/60 border border-transparent hover:border-primary/10 rounded-2xl transition-all duration-200 text-left group relative overflow-hidden"
-        >
-            {/* Icon container with hover scale effect */}
-            <div className="mb-auto p-2 bg-background rounded-full shadow-sm group-hover:scale-110 transition-transform duration-200">
-                {icon}
-            </div>
-            
-            {/* Text content */}
-            <div className="mt-4">
-                <div className="font-medium text-foreground">{text}</div>
-                <div className="text-sm text-muted-foreground opacity-80">{subtext}</div>
-            </div>
-        </button>
-    )
-}

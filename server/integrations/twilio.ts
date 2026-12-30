@@ -10,10 +10,16 @@
  */
 
 import twilio from "twilio";
+import { networkingManager } from "../services/networking-manager";
 
 const accountSid = process.env.TWILIO_ACCOUNT_SID;
 const authToken = process.env.TWILIO_AUTH_TOKEN;
 const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
+
+async function getStatusCallbackUrl(): Promise<string | undefined> {
+  const baseUrl = await networkingManager.getPreferredPublicBaseUrl();
+  return baseUrl ? `${baseUrl}/api/twilio/status` : undefined;
+}
 
 let client: twilio.Twilio | null = null;
 
@@ -159,11 +165,18 @@ export async function makeCall(to: string, twimlUrl: string): Promise<{
     throw new Error("TWILIO_PHONE_NUMBER not configured");
   }
 
+  const statusCallback = await getStatusCallbackUrl();
   const call = await getClient().calls.create({
     url: twimlUrl,
     from: twilioPhoneNumber,
     to,
     record: true,
+    ...(statusCallback
+      ? {
+          statusCallback,
+          statusCallbackMethod: "POST" as const,
+        }
+      : {}),
   });
 
   return {
@@ -187,6 +200,7 @@ export async function makeCallWithMessage(to: string, message: string): Promise<
     throw new Error("TWILIO_PHONE_NUMBER not configured");
   }
 
+  const statusCallback = await getStatusCallbackUrl();
   const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Say voice="Polly.Joanna">${escapeXml(message)}</Say>
@@ -197,6 +211,12 @@ export async function makeCallWithMessage(to: string, message: string): Promise<
     from: twilioPhoneNumber,
     to,
     record: true,
+    ...(statusCallback
+      ? {
+          statusCallback,
+          statusCallbackMethod: "POST" as const,
+        }
+      : {}),
   });
 
   return {
@@ -347,6 +367,4 @@ export default {
   callWithGreetingToConference,
   redirectCall,
 };
-
-
 
