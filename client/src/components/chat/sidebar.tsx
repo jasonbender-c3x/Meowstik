@@ -97,7 +97,8 @@ import {
   Shield,
   FileText,
   GitBranch,
-  Save
+  Save,
+  Search
 } from "lucide-react";
 
 import { useAppSession } from "@/hooks/use-app-session";

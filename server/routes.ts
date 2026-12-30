@@ -872,9 +872,9 @@ export async function registerRoutes(
       const toolDeclarations = useVoice
         ? jitResult.declarations
         : jitResult.declarations.filter((tool) => tool.name !== "say");
-      if (useVoice && authStatus.isAuthenticated && process.env.TTS_PROVIDER === "elevenlabs") {
-        res.write(`data: ${JSON.stringify({ serverSpeech: true })}\n\n`);
-      }
+      // Client streaming via /api/tts/generate supports both Google and ElevenLabs
+      // via selectTTSProvider, so do not block client streaming with serverSpeech=true
+      // (explicit `say` tool calls still suppress duplicate client speech via speechEventsReceived).
       
       console.log(
         `[Routes] Auth Status: ${authStatus.isAuthenticated ? "AUTHENTICATED" : "GUEST"} - ` +

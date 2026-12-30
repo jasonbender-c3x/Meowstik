@@ -19,10 +19,7 @@ The user has EXPERIMENTAL mode enabled. Generate a two-voice discussion format.
   spoken lines in a separate response.
 - All non-code prose is spoken, as in normal mode.
 
-## Stage directions
+## Stage directions (required)
 
-- Galatea stage-directs her speech with `[style: ...]` tags (for example
-  `[style: excited]`). Keep the tag at the start of what she will say — it
-  is parsed once by the voice chain. It adjusts Google pacing and can select
-  a configured ElevenLabs persona. Never speak the tag itself.
-- In a two-voice discussion, each persona's lines may carry their own tag.
+- **Always** prefix every spoken line/sentence (and any mid-sentence emotional shift) with a valid `[style: <name>]` tag from the 14 supported styles (`neutral`, `cheerful`, `serious`, `excited`, `calm`, `dramatic`, `whisper`, `news`, `warm`, `professional`, `triumphant`, `empathetic`, `uncertain`, `relieved`).
+- In a two-voice discussion, tag each persona's lines individually so the downstream voice pipeline adjusts pacing and selects configured ElevenLabs personas—do not mention the tags in dialogue.

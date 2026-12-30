@@ -10,7 +10,7 @@
  * ╚══════════════════════════════════════════════════════════════════════════════╝
  */
 
-import { sanitizeForSpeech } from "@/features/chat/streamingSpeech";
+import { sanitizeForSpeech, sanitizeForStyledSpeech } from "@/features/chat/streamingSpeech";
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { sanitizeTextForTTS, type VerbosityMode } from "@shared/tts";
 import { playLocalFirst, requestLocalSpeech } from "@/lib/local-tts";
@@ -347,14 +347,16 @@ export function TTSProvider({ children }: { children: ReactNode }) {
             const abortController = new AbortController();
             activeFetchAbortRef.current = abortController;
             try {
-              const localAudio = await requestLocalSpeech(item.content, abortController.signal);
+              const plainLocalText = sanitizeForSpeech(item.content);
+              if (!plainLocalText) continue;
+              const localAudio = await requestLocalSpeech(plainLocalText, abortController.signal);
               if (!isCurrent()) break;
               await playLocalFirst(
                 localAudio,
                 (audio) => playAudioBase64(audio.audioBase64, audio.mimeType, undefined, generation),
                 async () => {
                   if (!isCurrent()) return;
-                  const browserPlayed = await speakWithBrowserTTS(item.content, settings, generation);
+                  const browserPlayed = await speakWithBrowserTTS(plainLocalText, settings, generation);
                   if (!browserPlayed && isCurrent()) {
                     console.error("[TTS] Browser playback is unavailable");
                   }
@@ -387,10 +389,10 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   const enqueueSpeech = useCallback((text: string) => {
     const settings = readTTSSettings();
     if (isMuted || verbosityMode === "mute" || !settings.voiceEnabled) return;
-    const cleanText = sanitizeForSpeech(text);
-    if (!cleanText) return;
+    const styledText = sanitizeForStyledSpeech(text);
+    if (!styledText) return;
 
-    audioQueueRef.current.push({ type: 'text', content: cleanText });
+    audioQueueRef.current.push({ type: 'text', content: styledText });
     processQueue();
   }, [isMuted, verbosityMode, processQueue]);
 

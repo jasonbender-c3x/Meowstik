@@ -5,19 +5,19 @@ packages:
   - servers/*
   - workspace/*
 
-onlyBuiltDependencies:
-  - '@firebase/util'
-  - '@nut-tree-fork/nut-js'
-  - '@playwright/browser-chromium'
-  - '@playwright/browser-webkit'
-  - better-sqlite3
-  - cpu-features
-  - electron
-  - electron-winstaller
-  - es5-ext
-  - esbuild
-  - keytar
-  - node-pty
-  - protobufjs
-  - ssh2
-  - tree-sitter-bash
+allowBuilds:
+  '@firebase/util': true
+  '@modelcontextprotocol/ext-apps': true
+  '@playwright/browser-chromium': false
+  '@playwright/browser-webkit': false
+  better-sqlite3: true
+  cpu-features: true
+  electron: true
+  electron-winstaller: true
+  esbuild: true
+  keytar: true
+  node-pty: true
+  protobufjs: true
+  puppeteer: true
+  ssh2: true
+  tree-sitter-bash: true
