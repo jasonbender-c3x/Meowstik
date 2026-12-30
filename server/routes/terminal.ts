@@ -5,6 +5,7 @@ import * as path from "path";
 import { z } from "zod";
 import { broadcastTerminalSpeech, getTrafficLog } from "../websocket-terminal";
 import { broadcastToTerminals, executeLocalCommand } from "../services/ssh-service";
+import { isSpeechSafeTerminalCommand } from "../services/terminal-speech-policy";
 
 const router = Router();
 
@@ -76,7 +77,7 @@ router.post("/execute", async (req, res) => {
       appendToOutputFile(`[STDERR] ${result.stderr}`);
     }
 
-    if (/^(?:env\s+)?gh(?:\s|$)/.test(trimmedCommand)) {
+    if (isSpeechSafeTerminalCommand(trimmedCommand)) {
       broadcastTerminalSpeech(result.stdout || result.stderr || `GitHub CLI exited with code ${result.exitCode}.`);
     }
 

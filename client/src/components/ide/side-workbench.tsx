@@ -122,6 +122,11 @@ export function SideWorkbench({
   onSendToChat,
 }: SideWorkbenchProps) {
   const { enqueueSpeech } = useTTS();
+  // Keep the latest speech enqueue in a ref so mute/verbosity changes (which
+  // change enqueueSpeech's identity) never tear down the terminal WebSocket
+  // or kill the running PTY.
+  const enqueueSpeechRef = useRef(enqueueSpeech);
+  enqueueSpeechRef.current = enqueueSpeech;
   const [files, setFiles] = useState<EditorFile[]>(() => [createNewFile()]);
   const [activeFileId, setActiveFileId] = useState("");
   const [theme, setTheme] = useState<"vs-dark" | "light">("vs-dark");
@@ -491,7 +496,7 @@ export function SideWorkbench({
           const content = message.data?.content;
           if (typeof content === "string" && content.trim()) {
             for (const chunk of splitTextForTTS(content, 1800)) {
-              enqueueSpeech(chunk);
+              enqueueSpeechRef.current(chunk);
             }
           }
           return;
@@ -541,7 +546,7 @@ export function SideWorkbench({
     };
 
     wsRef.current = ws;
-  }, [activeTab, enqueueSpeech, startShell]);
+  }, [activeTab, startShell]);
 
   useEffect(() => {
     connectTerminal();

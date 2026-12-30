@@ -95,7 +95,9 @@ export function sanitizeTextForTTS(text: string, verbosityMode: VerbosityMode = 
 export function splitTextForTTS(text: string, maxBytes = 4500): string[] {
   const encoder = new TextEncoder();
   const chunks: string[] = [];
-  const sentences = text.match(/.*?(?:[.!?]+(?=\s|$)|$)/g)?.filter(Boolean) || [];
+  // [\s\S] (not .) so matching spans newlines: unpunctuated lines such as
+  // `gh` table rows must not be dropped from spoken terminal output.
+  const sentences = text.match(/[\s\S]*?(?:[.!?]+(?=\s|$)|$)/g)?.filter(Boolean) || [];
 
   for (const sentence of sentences) {
     let chunk = "";

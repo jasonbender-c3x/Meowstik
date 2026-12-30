@@ -2,6 +2,7 @@ import { format } from "date-fns";
 import { useCallback, useMemo, useState } from "react";
 import { renderMarkdown } from "@/lib/markdown";
 import { useTTS } from "@/contexts/tts-context";
+import { Crown } from "lucide-react";
 
 interface ChatMessageProps {
   id?: string;
@@ -44,7 +45,22 @@ export function ChatMessage({
   const isAI = messageRole === "ai" || messageRole === "assistant";
 
   const bgClass = messageRole === "user" ? "bg-background" : messageRole === "system" ? "bg-muted/50" : "bg-card";
-  const avatar = isAI ? "😻" : messageRole === "system" ? "⚙️" : "👨‍💻";
+  // The human here is the Unicreator, not a generic "user": a crown badge,
+  // not an emoji. Internal role strings stay "user"; this is display only.
+  const avatar = isAI ? (
+    "😻"
+  ) : messageRole === "system" ? (
+    "⚙️"
+  ) : (
+    <span
+      role="img"
+      aria-label="Unicreator"
+      title="Unicreator"
+      className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-primary"
+    >
+      <Crown className="h-4 w-4" aria-hidden="true" />
+    </span>
+  );
 
   const htmlContent = useMemo(() => renderMarkdown(content), [content]);
 

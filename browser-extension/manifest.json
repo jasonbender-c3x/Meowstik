@@ -41,11 +41,6 @@
       ],
       "css": ["content/content-style.css"],
       "run_at": "document_idle"
-    },
-    {
-      "matches": ["https://gemini.google.com/*"],
-      "js": ["content/gemini.js"],
-      "run_at": "document_idle"
     }
   ],
   "commands": {

@@ -33,16 +33,21 @@ High-quality voice output using Google's 2025 Chirp3-HD neural voices. See [TTS.
 - Plain text input — no SSML required
 - `say` tool: AI can trigger voice output mid-conversation
 - Chat speech honors the Settings page Text-to-Speech toggle, API/browser mode, and selected API voice
-- Server-generated fallback speech is split into sentence-sized audio requests instead of one response-sized file
+- Speech is split into sentence-sized audio requests instead of one response-sized file
+- No fallback audio is generated: if HD speech generation or playback fails, the text remains in chat and nothing is spoken (browser speech is used only when explicitly selected as the TTS mode)
 - Browser chat clients advertise streamed TTS handling so the server fallback is not duplicated for ordinary text responses
 
 ### GitHub CLI output speech
 
 Completed local `gh ...` command results can be read from the terminal command
 path instead of captured from screen pixels. Meowstik strips terminal control
-sequences, splits the result into speech-sized chunks, and sends it through the
-existing Chirp/API TTS path, with browser speech as the configured fallback.
-Interactive PTY key echo is intentionally excluded from speech.
+sequences, splits the result into speech-sized chunks (multiline table rows
+included), and sends it through the existing Chirp/API TTS path. A speech-safety
+policy (`server/services/terminal-speech-policy.ts`) fails closed: only single
+plain `gh` commands are spoken — credential-producing subcommands such as
+`gh auth token`, env/secret dumps, and compound shell pipelines are never read
+aloud, and sensitive tokens are redacted from spoken output. Interactive PTY
+key echo is intentionally excluded from speech.
 
 ---
 

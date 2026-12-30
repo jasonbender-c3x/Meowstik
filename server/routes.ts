@@ -1071,7 +1071,6 @@ export async function registerRoutes(
       const MAX_TOOLS_PER_TURN = 20; // Limit tool calls per turn to prevent runaway
       let totalToolsExecuted = 0;
       let shouldEndTurn = false;
-      let limitAwarenessSent = false;
       let agenticHistory = [...history, { role: "user", parts: userParts }];
       
       // Helper function to execute tools and return results
@@ -1343,8 +1342,9 @@ export async function registerRoutes(
           // Provide tool results to the model as a user message
           const remainingIterations = MAX_LOOP_ITERATIONS - loopIteration;
           const remainingTools = MAX_TOTAL_TOOLS - totalToolsExecuted;
-          if (!limitAwarenessSent && (remainingIterations <= 5 || remainingTools <= 10)) {
-            limitAwarenessSent = true;
+          // Emit on every iteration once near the limit so the client's
+          // remaining-turns countdown stays current instead of freezing.
+          if (remainingIterations <= 5 || remainingTools <= 10) {
             res.write(`data: ${JSON.stringify({
               turnAwareness: {
                 contextTurns,

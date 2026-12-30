@@ -120,6 +120,12 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   const activeSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const audioQueueRef = useRef<AudioQueueItem[]>([]);
   const isProcessingQueueRef = useRef(false);
+  // Bumped by stopSpeaking() to invalidate any in-flight queue work: workers
+  // capture the generation they started in and re-check it after every
+  // await, so stopped speech can never start playing late.
+  const queueGenerationRef = useRef(0);
+  // Aborts the pending /api/tts/generate request when speech is stopped.
+  const activeFetchAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     localStorage.setItem(TTS_STORAGE_KEY, String(isMuted));
@@ -141,8 +147,14 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const stopSpeaking = useCallback(() => {
+    // Invalidate in-flight work first, then abort the pending TTS request.
+    // isProcessingQueueRef is deliberately left alone: the running worker
+    // owns it and clears/restarts it when it observes the generation change,
+    // which keeps two workers from ever overlapping.
+    queueGenerationRef.current += 1;
+    activeFetchAbortRef.current?.abort();
+    activeFetchAbortRef.current = null;
     audioQueueRef.current = [];
-    isProcessingQueueRef.current = false;
 
     if (audioRef.current) {
       audioRef.current.pause();
@@ -165,13 +177,19 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     setIsUsingBrowserTTS(false);
   }, []);
 
-  const playAudioBase64 = useCallback(async (base64: string, mimeType?: string): Promise<boolean> => {
+  const playAudioBase64 = useCallback(async (
+    base64: string,
+    mimeType?: string,
+    generation: number = queueGenerationRef.current,
+  ): Promise<boolean> => {
+    const isCurrent = () => generation === queueGenerationRef.current;
     try {
       const ctx = getOrCreateAudioContext();
       if (!ctx) return false;
 
       if (ctx.state === 'suspended') {
         await ctx.resume();
+        if (!isCurrent()) return false;
       }
 
       const binaryStr = atob(base64);
@@ -181,6 +199,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       }
 
       const audioBuffer = await ctx.decodeAudioData(bytes.buffer.slice(0));
+      if (!isCurrent()) return false;
 
       return new Promise<boolean>((resolve) => {
         const source = ctx.createBufferSource();
@@ -190,8 +209,12 @@ export function TTSProvider({ children }: { children: ReactNode }) {
         setIsSpeaking(true);
 
         source.onended = () => {
-          activeSourceRef.current = null;
-          setIsSpeaking(false);
+          // Only clear shared state if this source is still the active one;
+          // a newer source may already have taken over.
+          if (activeSourceRef.current === source) {
+            activeSourceRef.current = null;
+            setIsSpeaking(false);
+          }
           resolve(true);
         };
 
@@ -199,16 +222,23 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       });
     } catch (err) {
       console.error("[TTS] HD Playback failed:", mimeType || "audio/mpeg", err);
-      setIsSpeaking(false);
+      if (isCurrent()) setIsSpeaking(false);
       return false;
     }
   }, [getOrCreateAudioContext]);
 
+  // Only used when the user explicitly selected browser TTS mode. There is
+  // no generated fallback audio: if HD generation/playback fails, the text
+  // remains on screen and nothing is spoken.
   const speakWithBrowserTTS = useCallback(async (
     text: string,
     settings: StoredTTSSettings,
+    generation: number = queueGenerationRef.current,
   ): Promise<boolean> => {
     if (!("speechSynthesis" in window)) {
+      return false;
+    }
+    if (generation !== queueGenerationRef.current) {
       return false;
     }
 
@@ -239,51 +269,78 @@ export function TTSProvider({ children }: { children: ReactNode }) {
   const processQueue = useCallback(async () => {
     if (isProcessingQueueRef.current || audioQueueRef.current.length === 0) return;
     isProcessingQueueRef.current = true;
+    const generation = queueGenerationRef.current;
+    const isCurrent = () => generation === queueGenerationRef.current;
+    // Read settings once for the whole queue drain, not per chunk.
+    const settings = readTTSSettings();
 
-    while (audioQueueRef.current.length > 0) {
-      const item = audioQueueRef.current.shift()!;
+    try {
+      while (isCurrent() && audioQueueRef.current.length > 0) {
+        const item = audioQueueRef.current.shift()!;
 
-      if (item.type === 'text') {
-        const settings = readTTSSettings();
-        if (!settings.voiceEnabled) continue;
+        if (item.type === 'text') {
+          if (!settings.voiceEnabled) continue;
 
-        if (settings.ttsMode === "api") {
-          try {
-            const response = await fetch("/api/tts/generate", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify({
-                text: item.content,
-                voice: settings.ttsVoice,
-              }),
-            });
-            const data = await response.json();
-            if (!response.ok || !data.audioBase64) {
-              throw new Error(data.error || "API speech generation failed");
+          if (settings.ttsMode === "api") {
+            const abortController = new AbortController();
+            activeFetchAbortRef.current = abortController;
+            try {
+              const response = await fetch("/api/tts/generate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                signal: abortController.signal,
+                body: JSON.stringify({
+                  text: item.content,
+                  voice: settings.ttsVoice,
+                }),
+              });
+              if (!isCurrent()) break;
+              const data = await response.json();
+              if (!isCurrent()) break;
+              if (!response.ok || !data.audioBase64) {
+                throw new Error(data.error || "API speech generation failed");
+              }
+              const played = await playAudioBase64(
+                data.audioBase64,
+                data.mimeType || "audio/mpeg",
+                generation,
+              );
+              if (!isCurrent()) break;
+              if (!played) {
+                // No fallback audio is generated; the text stays on screen.
+                console.error("[TTS] API speech audio could not be played; not generating fallback audio");
+              }
+            } catch (error) {
+              if (!isCurrent() || abortController.signal.aborted) break;
+              console.error("[TTS] API playback failed; not generating fallback audio:", error);
+            } finally {
+              if (activeFetchAbortRef.current === abortController) {
+                activeFetchAbortRef.current = null;
+              }
             }
-            const played = await playAudioBase64(data.audioBase64, data.mimeType || "audio/mpeg");
-            if (!played) throw new Error("API speech audio could not be played");
-          } catch (error) {
-            console.error("[TTS] API playback failed:", error);
-            const browserPlayed = await speakWithBrowserTTS(item.content, settings);
+          } else {
+            const browserPlayed = await speakWithBrowserTTS(item.content, settings, generation);
+            if (!isCurrent()) break;
             if (!browserPlayed) {
-              console.error("[TTS] API and browser playback both failed");
+              console.error("[TTS] Browser playback is unavailable");
             }
           }
         } else {
-          const browserPlayed = await speakWithBrowserTTS(item.content, settings);
-          if (!browserPlayed) {
-            console.error("[TTS] Browser playback is unavailable");
-          }
+          await playAudioBase64(item.content, item.mimeType, generation);
+          if (!isCurrent()) break;
         }
-      } else {
-        await playAudioBase64(item.content, item.mimeType);
+      }
+    } finally {
+      isProcessingQueueRef.current = false;
+      if (audioQueueRef.current.length > 0) {
+        // New speech was enqueued while this (now stale) worker was winding
+        // down; hand the queue to a fresh worker in the current generation.
+        void processQueue();
+      } else if (isCurrent()) {
+        setIsSpeaking(false);
       }
     }
-
-    isProcessingQueueRef.current = false;
-    setIsSpeaking(false);
   }, [playAudioBase64, speakWithBrowserTTS]);
 
   const enqueueSpeech = useCallback((text: string) => {
