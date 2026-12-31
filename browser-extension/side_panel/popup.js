@@ -161,11 +161,80 @@ class MeowstikPopup {
     chrome.runtime.sendMessage({ type: 'get_connection_status' }, (response) => {
       if (chrome.runtime.lastError || !response) {
         this.updateConnectionStatus(null);
+        this.connectCompanionStream();
         return;
       }
       if (this.serverUrl && typeof response.wsUrl === 'string') this.serverUrl.value = response.wsUrl;
       this.updateConnectionStatus(response);
+      this.connectCompanionStream(response.wsUrl);
     });
+  }
+
+  resolveCompanionWsUrl(rawUrl) {
+    try {
+      const candidate = (rawUrl || this.serverUrl?.value || 'http://localhost:5000').trim();
+      const parsed = new URL(candidate);
+      const wsProto = parsed.protocol === 'https:' || parsed.protocol === 'wss:' ? 'wss:' : 'ws:';
+      return `${wsProto}//${parsed.host}/ws/companion`;
+    } catch {
+      return 'ws://localhost:5000/ws/companion';
+    }
+  }
+
+  connectCompanionStream(rawUrl) {
+    const targetUrl = this.resolveCompanionWsUrl(rawUrl);
+    if (this.companionWs && this.companionWsUrl === targetUrl && this.companionWs.readyState <= 1) {
+      return;
+    }
+    if (this.companionWs) {
+      try {
+        this.companionWs.close();
+      } catch {
+        // Ignore close failures
+      }
+    }
+    this.companionWsUrl = targetUrl;
+    clearTimeout(this.companionReconnectTimer);
+
+    try {
+      const ws = new WebSocket(targetUrl);
+      this.companionWs = ws;
+
+      ws.addEventListener('open', () => {
+        ws.send(JSON.stringify({
+          type: 'companion:hello',
+          senderId: 'chrome-side-panel',
+          role: 'extension',
+        }));
+      });
+
+      ws.addEventListener('message', (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'companion:state' && msg.mode) {
+            this.companion?.setMode(msg.mode);
+            if (typeof msg.mouthOpen === 'number') {
+              this.companion?.setMouthOpen(msg.mouthOpen);
+            }
+          } else if (msg.type === 'companion:lipsync' && typeof msg.mouthOpen === 'number') {
+            this.companion?.setMouthOpen(msg.mouthOpen);
+          }
+        } catch {
+          // Ignore malformed frames
+        }
+      });
+
+      ws.addEventListener('close', () => {
+        if (this.companionWs === ws) {
+          this.companionWs = null;
+          this.companionReconnectTimer = setTimeout(() => {
+            this.connectCompanionStream(this.companionWsUrl);
+          }, 4000);
+        }
+      });
+    } catch {
+      // Extension may be pointed at an offline local server
+    }
   }
 
   saveServerUrl() {

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import type { Chat, Message } from "@shared/schema";
 import { useTTS } from "@/contexts/tts-context";
+import { companionBus } from "@/lib/companion-bus";
 import { playSound } from "@/lib/soundboard";
 import { StreamingSentenceSplitter, ThinkingTextFilter } from "./streamingSpeech";
 import { SmallTalkCache } from "./smallTalkCache";
@@ -103,6 +104,18 @@ export function useChat({
     string | null
   >(() => localStorage.getItem("meowstik-editor-send-message"));
   const [turnAwareness, setTurnAwareness] = useState<TurnAwareness | null>(null);
+
+  // Drive companion "thinking" state while Gemini streams or executes tools
+  useEffect(() => {
+    if (isLoading) {
+      companionBus.setActivity("chat", "thinking", "Thinking…");
+    } else {
+      companionBus.clearActivity("chat");
+    }
+    return () => {
+      companionBus.clearActivity("chat");
+    };
+  }, [isLoading]);
 
   // Load messages when switching chats
   useEffect(() => {
