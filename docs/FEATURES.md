@@ -4,6 +4,38 @@ Current feature set of Meowstik as it exists today.
 
 ---
 
+## Thought buckets
+
+Signed-in users can open **Thought buckets** from the chat sidebar, submit a wall
+of text, and search the resulting itemized thoughts by item, bucket, or original
+message. Each item expands to the original submitted message. The classifier
+uses the seed domains and may suggest new ones; it can make mistakes.
+Submission sends the text to Vertex AI. It does not process chat automatically
+or create GitHub issues; the user reviews and triages items.
+
+---
+
+## Experiments Arena
+
+The authenticated `/experiments` page runs a temporary conversation between two
+configurable system prompts. Set a topic, names, temperatures, and one to ten
+alternating turns; stop the run at any time. The conservative and progressive
+starter prompts are editable examples, not a scored contest: no winner is
+automatically declared or guaranteed. The transcript stays in the page and is
+cleared on a new run or reload. Each turn uses Vertex AI and may incur costs.
+
+---
+
+## MCP Inspector
+
+Administrators can open `/mcp-inspector` from the sidebar, load the tools of a
+registered MCP server, inspect descriptions and input schemas, and run a tool
+with JSON arguments after acknowledging that it may perform actions. Results,
+including tool errors, are shown as JSON. Discovery can start a local process;
+some registered commands may download packages.
+
+---
+
 ## ✅ Chat & Agentic Loop
 
 **Status: Active**
@@ -11,14 +43,22 @@ Current feature set of Meowstik as it exists today.
 The core loop: user sends a message → Gemini generates a response with optional tool calls → tools execute in parallel → results fed back → Gemini continues. This loop runs until `end_turn` is called.
 
 - Streaming responses via SSE
+- A thinking indicator appears until the response starts. When voice is enabled,
+  an optional context-aware bridge from the previous response may play first;
+  it is single-use, expires after five minutes, and falls back to silence.
+  Streaming thinking text remains visible while the bridge plays.
 - Multi-turn conversation history
 - Message attachments (images, files)
 - Tool call visibility (UI shows each tool executing with timing)
 - Structured response parsing
+- Turn-limit awareness: the configured conversation context size is sent with each request,
+  shown in the chat header, and the model receives remaining agentic-loop/tool budgets.
+  Near-limit responses prompt the model to stop safely and summarize rather than being
+  silently truncated.
 
 ---
 
-## ✅ Voice Synthesis — Google Cloud TTS (Chirp3-HD)
+## ✅ Voice Synthesis — Google Cloud TTS and ElevenLabs
 
 **Status: Active**
 
@@ -28,6 +68,30 @@ High-quality voice output using Google's 2025 Chirp3-HD neural voices. See [TTS.
 - Expressive style tags: `[style: cheerful]`, `[style: sad]`, `[style: tense]`, etc.
 - Plain text input — no SSML required
 - `say` tool: AI can trigger voice output mid-conversation
+- Optional ElevenLabs personas switch by style or per `say` call; configure
+  their voice IDs and provider as described in [Integrations](./INTEGRATIONS.md#elevenlabs-tts-optional).
+  Experimental mode can alternate characters; speech settings previews do not
+  change the server's default provider.
+- Optional local Piper CPU synthesis for client fallback speech; Web Speech remains the fallback when Piper is unavailable
+- Read to Me shows its narration and approximately highlights the active word during generated audio playback. Timing is estimated from decoded audio duration and syllable counts, not provider timestamps or forced alignment; other speech surfaces do not yet highlight words.
+- Chat speech honors the Settings page Text-to-Speech toggle, API/browser mode, and selected API voice
+- Bridges use the same speech provider and may incur its normal synthesis latency
+  and charges; they do not require another model request.
+- Speech is split into sentence-sized audio requests instead of one response-sized file
+- No fallback audio is generated: if HD speech generation or playback fails, the text remains in chat and nothing is spoken (browser speech is used only when explicitly selected as the TTS mode)
+- Browser chat clients advertise streamed TTS handling so the server fallback is not duplicated for ordinary text responses
+
+### GitHub CLI output speech
+
+Completed local `gh ...` command results can be read from the terminal command
+path instead of captured from screen pixels. Meowstik strips terminal control
+sequences, splits the result into speech-sized chunks (multiline table rows
+included), and sends it through the existing Chirp/API TTS path. A speech-safety
+policy (`server/services/terminal-speech-policy.ts`) fails closed: only single
+plain `gh` commands are spoken — credential-producing subcommands such as
+`gh auth token`, env/secret dumps, and compound shell pipelines are never read
+aloud, and sensitive tokens are redacted from spoken output. Interactive PTY
+key echo is intentionally excluded from speech.
 
 ---
 
@@ -39,6 +103,32 @@ UI at `/voice-lab` for previewing all available voices in real time. Users can:
 - Listen to each voice with a test phrase
 - Set their preferred default voice
 - Preferences persisted per-user in `user_branding` table
+
+---
+
+## ◐ Voice Input & Barge-In
+
+The chat microphone records locally while browser speech recognition supplies
+the immediate editable draft and watches for wake phrases (`"Hey Meowstik"` /
+`"Hey Meowstic"`) and send phrases (`"send"` / `"send it"`). Stopping the
+microphone or sending a dictated turn uploads the recording asynchronously to
+Gemini for batch transcription; recordings rotate into five-minute local
+segments, so long sessions do not depend on a long-lived streaming socket. The
+segments remain in the browser until the user stops or sends, and each request
+is bounded by the speech service's 10 MB audio limit and a per-IP request limit.
+Cloud transcription requires a signed-in session; cloud failures preserve the
+browser transcript in the editable draft. Audio is not stored by Meowstik.
+
+While TTS is playing, a restartable browser speech trigger monitor recognizes
+short `stop`, `pause`, `resume`, `skip`, `back`, `summarize`, and `explain`
+commands. The monitor has a pluggable interface for a future host-local model;
+only exact command phrases interrupt playback, reducing self-transcription of
+ordinary TTS content. `skip` advances past the active speech item while
+preserving queued speech; `stop` clears playback. `back`, `summarize`, and
+`explain` interrupt playback; their follow-up requests are sent only when
+prefixed by the wake phrase to avoid accidental requests from TTS echo.
+Long-form audio is not uploaded until the user stops or sends the recording.
+Speaker diarization is not currently provided.
 
 ---
 
@@ -60,7 +150,7 @@ The AI uses style tags embedded in text to control TTS tone. See [TTS.md](./TTS.
 
 **Status: Active**
 
-Persistent memory stored in `logs/Short_Term_Memory.md` and managed by `server/services/prompt-composer.ts`. Injected into the system prompt on every turn so the AI always has session context.
+Persistent memory stored in `logs/Short_Term_Memory.md` and managed by `server/services/prompt-composer.ts`. Included in user-side context on every turn so the AI has session context without changing the system prompt.
 
 - AI appends to `logs/STM_APPEND.md`; `prompt-composer.ts` auto-merges it into the main memory file
 - `logs/cache.md` holds "thoughts forward" from the previous turn
@@ -211,6 +301,65 @@ Gemini-powered vision automation that analyzes screenshots to control the deskto
 - Takes a screenshot, analyzes it, determines where to click
 - Works without explicit coordinates — just describe what to do
 - Tools: `computer_screenshot` → `computer_click` / `computer_type` / `computer_key` / `computer_scroll`
+- Playwright kiosk touch input converts submitted page coordinates into an absolute mouse move and left click.
+
+---
+
+## ◐ Machine Vision Polling — Evaluation
+
+**Status: Proposed; no camera polling or emotional-state pipeline is implemented.**
+
+On-demand object and environment checks could help users verify specific visible
+conditions, such as whether objects remain on a table. They are feasible with
+image-capable models, but a picture cannot establish that an entire room is clean:
+occlusion, lighting, viewpoint, and subjective criteria require an **unknown**
+result and human confirmation. Facial movements can be described, but expressions
+do not reliably establish someone's internal emotional state. Do not treat them
+as a diagnosis, fact, or basis for consequential decisions; ask the person instead.
+
+Existing building blocks are narrower than this proposal:
+
+- [`camera-service.ts`](../server/services/camera-service.ts) can fetch a snapshot
+  from a hard-coded IP camera; the `camera` tool's snapshot action currently returns
+  a URL, not an analyzed image.
+- [`computer-use.ts`](../server/services/computer-use.ts) sends supplied desktop
+  screenshots to Gemini for UI analysis. Its desktop-specific prompt, PNG handling,
+  and response format are not a general camera analysis pipeline.
+- [`desktop-relay-service.ts`](../server/services/desktop-relay-service.ts) retains
+  desktop frames, but its `sendToVision` method currently only logs; it does not
+  analyze them.
+
+**Options:** Reusing Gemini's existing image API is the shortest prototype path,
+but sends images to a third party and incurs network latency, usage costs, and
+provider retention considerations. Local object-detection models can avoid image
+egress and work offline, but require model distribution, hardware resources, and
+validation for each environment. Neither option guarantees accurate results.
+Start with a user-triggered, single-image object/environment check; compare
+accuracy, latency, cost, and privacy before selecting a backend or adding polling.
+
+**Implementation steps:**
+
+1. Define observable, user-supplied criteria (for example, “no dishes on the
+   table”), a source, and a response containing capture time, observations,
+   uncertainty, and pass/fail/unknown. Never equate missing or stale frames,
+   provider errors, or unparseable responses with a pass.
+2. Add explicitly configured and authorized image sources and a provider interface.
+   Adapt image MIME handling and validate bounded image sizes and structured
+   responses; do not reuse the desktop prompt unchanged. Cloud processing must
+   require explicit opt-in and disclose the provider and data handling.
+3. If repeated checks are later requested, make them opt-in, bounded in frequency
+   and duration, non-overlapping, and cancellable. Stop on revocation, disconnect,
+   or expiry; report stale frames and failures instead of silently retrying forever.
+4. Require authorization and informed consent for people and spaces captured,
+   including bystanders. Show an active-capture indicator and stop control; avoid
+   retaining images, results, face identifiers, or logs by default. Define deletion
+   and access controls before enabling any storage. Restrict network sources to
+   approved devices and prevent arbitrary URL fetching and credential leakage.
+5. Test with consented images across lighting, viewpoints, and occlusion, including
+   no-frame, stale-frame, timeout, malformed-output, authorization, cancellation,
+   and provider-failure cases. Measure false passes and false alarms against
+   human-labeled criteria. Keep facial-expression tracking separately opt-in and
+   experimental; do not infer or persist emotional states from facial images.
 
 ---
 
@@ -222,6 +371,8 @@ Real-time voice conversation using Gemini's Live API:
 - Microphone input with silence detection
 - Streaming bidirectional audio
 - Low-latency responses
+- Uses Vertex AI's `gemini-live-2.5-flash-native-audio` model by default; Gemini 3 is opt-in for video-capable sessions
+- Replacing a session ID closes its existing headed browser before launching a new one
 - Available at `/live` route
 
 ---
@@ -270,15 +421,29 @@ Make arbitrary HTTP requests from within a conversation:
 
 ---
 
-## ◐ JIT tool-context API
+## ◐ Domain Search
 
-**Status: Implemented as separate API; not wired into chat**
+**Status: Active** — available at `/domains` for authenticated users.
+
+- RDAP lookup displays the registrar and registry expiration date when published.
+- Optional GoDaddy API access checks domain availability, estimates domain value, and suggests available alternatives with indicative registration and renewal prices.
+- The suggested Afternic list price is an estimate, not a live seller asking price or guaranteed Buy Now offer. Broker links let users pursue a private sale; RDAP registrant contact data is not exposed.
+- The read-only `domain_search` Gemini/JIT tool exposes the same lookup. Searches never register or purchase domains.
+
+GoDaddy features require the server-side `GODADDY_API_TOKEN`; RDAP lookup does not. See [INTEGRATIONS.md](./INTEGRATIONS.md#domain-search--godaddy-and-rdap) for provider access and data limitations.
+
+---
+
+## ✅ JIT tool-context API
+
+**Status: Active**
 
 `server/services/jit-tool-protocol.ts` predicts tool categories from keywords,
 falling back to Gemini prediction when no keyword matches and a Gemini API key is
-available. `/api/jit/predict` returns predictions and `/api/jit/context` returns
-a compressed category-filtered manifest. The ordinary chat path instead uses
-the declarations in `server/gemini-tools.ts` and the tool dispatcher.
+available. Authenticated chat requests use request-scoped tool declarations;
+`/api/jit/predict` and `/api/jit/context` also expose predictions and compressed
+category-filtered manifests. Domain lookups are available in the `domains`
+category.
 
 ---
 

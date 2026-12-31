@@ -37,7 +37,7 @@ import { apiRequest } from '@/lib/queryClient';
 
 /**
  * Configuration options for voice recognition
- * 
+ *
  * @property {string} [lang='en-US'] - Recognition language (BCP 47 format)
  */
 interface VoiceOptions {
@@ -53,40 +53,43 @@ interface UseVoiceReturn {
   isListening: boolean;
   isTranscribing: boolean;
   
+
   /** Final transcribed text (accumulated) */
   transcript: string;
-  
+
   /** Current interim (non-final) transcription */
   interimTranscript: string;
   
   /** Whether audio recording is available */
+
+  /** Whether Web Speech API is available */
   isSupported: boolean;
-  
+
   /** Start speech recognition (optionally append to existing transcript) */
   startListening: (appendMode?: boolean) => void;
-  
+
   /** Stop speech recognition */
   stopListening: () => void;
-  
+
   /** Reset transcript state (clears all accumulated text) */
   resetTranscript: () => void;
-  
+
   /** Speak text aloud */
   speak: (text: string, options?: SpeakOptions) => void;
-  
+
   /** Stop current speech */
   stopSpeaking: () => void;
-  
+
   /** Whether currently speaking */
   isSpeaking: boolean;
-  
+
   /** Any error that occurred */
   error: string | null;
 }
 
 /**
  * Options for text-to-speech synthesis
- * 
+ *
  * @property {number} [rate=1] - Speech rate (0.1 to 10)
  * @property {number} [pitch=1] - Pitch (0 to 2)
  * @property {number} [volume=1] - Volume (0 to 1)
@@ -107,27 +110,27 @@ interface SpeakOptions {
 
 /**
  * useVoice - Voice Input/Output Hook
- * 
+ *
  * Provides a complete interface for speech recognition (STT) and
  * speech synthesis (TTS) using the Web Speech API.
- * 
+ *
  * Speech Recognition Flow:
  * ┌─────────────────────────────────────────────────────────────────┐
  * │  User speaks → recording → cloud transcription → transcript    │
  * └─────────────────────────────────────────────────────────────────┘
- * 
+ *
  * Speech Synthesis Flow:
  * ┌─────────────────────────────────────────────────────────────────┐
  * │  speak(text) → SpeechSynthesisUtterance → Audio output         │
  * └─────────────────────────────────────────────────────────────────┘
- * 
+ *
  * @param {VoiceOptions} options - Configuration options
  * @returns {UseVoiceReturn} Voice state and control functions
- * 
+ *
  * @example
  * function VoiceInput() {
  *   const { isListening, transcript, startListening, stopListening, speak } = useVoice();
- *   
+ *
  *   return (
  *     <div>
  *       <button onClick={isListening ? stopListening : startListening}>
@@ -143,26 +146,29 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   // Destructure options with defaults
   const { lang = 'en-US' } = options;
   
+  const { lang = 'en-US', continuous = false, interimResults = true } = options;
+
   // ===========================================================================
   // STATE
   // ===========================================================================
-  
+
   /** Whether speech recognition is active */
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   
+
   /** Accumulated final transcript */
   const [transcript, setTranscript] = useState('');
-  
+
   /** Current interim (partial) transcript */
   const [interimTranscript, setInterimTranscript] = useState('');
-  
+
   /** Whether text-to-speech is active */
   const [isSpeaking, setIsSpeaking] = useState(false);
-  
+
   /** Error message if any */
   const [error, setError] = useState<string | null>(null);
-  
+
   // ===========================================================================
   // REFS
   // ===========================================================================
@@ -173,18 +179,27 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   const mountedRef = useRef(true);
   const sessionRef = useRef(0);
   
+
+  /** Reference to SpeechRecognition instance */
+  const recognitionRef = useRef<any>(null);
+  const shouldListenRef = useRef(false);
+  const restartDelayRef = useRef(250);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   /** Reference to SpeechSynthesisUtterance instance */
   const synthesisRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   // ===========================================================================
   // BROWSER SUPPORT CHECK
   // ===========================================================================
-  
+
   /**
    * Check if microphone recording is available
    */
   const isSupported = typeof navigator !== 'undefined' &&
     !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
+  const isSupported = typeof window !== 'undefined' &&
+    ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
 
   // ===========================================================================
   // SPEECH RECOGNITION SETUP
@@ -199,13 +214,130 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
       session.current++;
       if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
       streamRef.current?.getTracks().forEach(track => track.stop());
+
+  /**
+   * Effect: Initialize SpeechRecognition instance
+   * Sets up event handlers and configures recognition settings
+   */
+  useEffect(() => {
+    // Skip if not supported
+    if (!isSupported) return;
+
+    // Get the SpeechRecognition constructor (with webkit fallback)
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+
+    // Configure recognition settings
+    recognition.lang = lang;                    // Language for recognition
+    recognition.continuous = continuous;        // Keep listening after results
+    recognition.interimResults = interimResults; // Show partial results
+
+    /**
+     * Handle recognition start
+     * Called when the service has started capturing audio
+     */
+    recognition.onstart = () => {
+      setIsListening(true);
+      setError(null);
+    };
+
+    /**
+     * Handle recognition end
+     * Called when the service has disconnected
+     */
+    recognition.onend = () => {
+      setIsListening(false);
+      if (continuous && shouldListenRef.current) {
+        if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+        const delay = restartDelayRef.current;
+        restartDelayRef.current = Math.min(delay * 2, 5000);
+        restartTimerRef.current = setTimeout(() => {
+          restartTimerRef.current = null;
+          if (!shouldListenRef.current) return;
+          try {
+            recognition.start();
+          } catch {
+            setIsListening(false);
+          }
+        }, delay);
+      }
+    };
+
+    /**
+     * Handle recognition errors
+     * @param {SpeechRecognitionErrorEvent} event - Error event
+     */
+    recognition.onerror = (event: any) => {
+      const friendlyMessages: Record<string, string> = {
+        'not-allowed': 'Microphone access denied. Please allow microphone access in your browser settings.',
+        'no-speech': 'No speech detected. Please speak into your microphone.',
+        'audio-capture': 'No microphone found. Please connect a microphone.',
+        'network': 'Network error. Please check your connection.',
+        'aborted': 'Speech recognition was aborted.',
+        'service-not-allowed': 'Speech recognition service is not available in this browser.',
+      };
+      if (event.error === 'network') {
+        shouldListenRef.current = false;
+        setError(friendlyMessages[event.error]);
+        setIsListening(false);
+        return;
+      }
+      if (['no-speech', 'aborted'].includes(event.error)) {
+        setIsListening(false);
+        return;
+      }
+      shouldListenRef.current = false;
+      setError(friendlyMessages[event.error] || `Speech recognition error: ${event.error}`);
+      setIsListening(false);
+    };
+
+    /**
+     * Handle recognition results
+     * Called when the service returns a result
+     * @param {SpeechRecognitionEvent} event - Result event
+     */
+    recognition.onresult = (event: any) => {
+      restartDelayRef.current = 250;
+      let finalTranscript = '';
+      let interim = '';
+
+      // Process all results from the current event
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        if (result.isFinal) {
+          // Final result - add to accumulated transcript
+          finalTranscript += result[0].transcript;
+        } else {
+          // Interim result - temporary, may change
+          interim += result[0].transcript;
+        }
+      }
+
+      // Update state with results
+      if (finalTranscript) {
+        setTranscript(prev => prev + finalTranscript);
+      }
+      setInterimTranscript(interim);
+    };
+
+    // Store reference for control functions
+    recognitionRef.current = recognition;
+
+    // Cleanup: Abort recognition on unmount
+    return () => {
+      shouldListenRef.current = false;
+      if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+      if (recognitionRef.current) {
+        recognitionRef.current.abort();
+      }
     };
   }, []);
 
   // ===========================================================================
   // SPEECH RECOGNITION CONTROLS
   // ===========================================================================
-  
+
   /**
    * Start speech recognition
    * If appendMode is true, keeps existing transcript and appends new speech
@@ -300,6 +432,26 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
         setIsListening(false);
         setError('Could not start recording. Check microphone permissions and try again.');
       }
+  const startListening = useCallback((appendMode: boolean = false) => {
+    if (!recognitionRef.current) return;
+    shouldListenRef.current = true;
+    restartDelayRef.current = 250;
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    restartTimerRef.current = null;
+
+    // Reset state - only clear transcript if not in append mode
+    if (!appendMode) {
+      setTranscript('');
+    }
+    setInterimTranscript('');
+    setError(null);
+
+    // Start listening
+    try {
+      recognitionRef.current.start();
+    } catch {
+      shouldListenRef.current = false;
+      setError('Failed to start speech recognition');
     }
   }, [isSupported, lang]);
 
@@ -316,6 +468,11 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
       activeRef.current = false;
       setIsListening(false);
     }
+    if (!recognitionRef.current) return;
+    shouldListenRef.current = false;
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    restartTimerRef.current = null;
+    recognitionRef.current.stop();
   }, []);
 
   /**
@@ -332,10 +489,10 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   // ===========================================================================
   // SPEECH SYNTHESIS CONTROLS
   // ===========================================================================
-  
+
   /**
    * Speak text using text-to-speech
-   * 
+   *
    * @param {string} text - Text to speak
    * @param {SpeakOptions} speakOptions - Speech configuration
    */
@@ -351,13 +508,13 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
 
     // Create utterance with text
     const utterance = new SpeechSynthesisUtterance(text);
-    
+
     // Apply options with defaults
     utterance.rate = speakOptions.rate ?? 1;      // Speed (0.1-10)
     utterance.pitch = speakOptions.pitch ?? 1;    // Pitch (0-2)
     utterance.volume = speakOptions.volume ?? 1;  // Volume (0-1)
     utterance.lang = speakOptions.lang ?? lang;   // Language
-    
+
     // Apply specific voice if provided
     if (speakOptions.voice) {
       utterance.voice = speakOptions.voice;
@@ -389,7 +546,7 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
   // ===========================================================================
   // RETURN HOOK VALUES
   // ===========================================================================
-  
+
   return {
     isListening,
     isTranscribing,
@@ -412,12 +569,12 @@ export function useVoice(options: VoiceOptions = {}): UseVoiceReturn {
 
 /**
  * Get available speech synthesis voices
- * 
+ *
  * Returns a Promise because voices may not be immediately available.
  * Some browsers load voices asynchronously.
- * 
+ *
  * @returns {Promise<SpeechSynthesisVoice[]>} Array of available voices
- * 
+ *
  * @example
  * const voices = await getVoices();
  * const englishVoices = voices.filter(v => v.lang.startsWith('en'));

@@ -7,9 +7,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Mic, Play, Square, Download, Loader2, Volume2, Users, MessageSquare, Plus, Trash2, HelpCircle } from "lucide-react";
+import { ArrowLeft, Mic, Play, Download, Loader2, Volume2, Users, MessageSquare, Plus, Trash2, HelpCircle } from "lucide-react";
 import { Link } from "wouter";
-import { cn } from "@/lib/utils";
+
 
 interface Speaker {
   id: string;
@@ -65,13 +65,13 @@ const STATUS_TIPS = [
 
 function StatusBarTip() {
   const [index, setIndex] = useState(0);
-  
+
   const nextTip = useCallback(() => {
     setIndex((prev) => (prev + 1) % STATUS_TIPS.length);
   }, []);
 
   return (
-    <button 
+    <button
       onClick={nextTip}
       className="text-left hover:text-foreground transition-colors cursor-pointer"
       data-testid="button-status-tip"
@@ -83,16 +83,16 @@ function StatusBarTip() {
 
 export default function ExpressiveSpeechPage() {
   const [mode, setMode] = useState<"single" | "multi">("multi");
-  
+
   const [singleText, setSingleText] = useState("Hello! Welcome to Meowstik's expressive speech synthesis.");
   const [singleVoice, setSingleVoice] = useState("Kore");
   const [singleStyle, setSingleStyle] = useState("natural");
-  
+
   const [speakers, setSpeakers] = useState<Speaker[]>([
     { id: "1", name: "Meowstik", voice: "Kore", style: "natural" },
     { id: "2", name: "Alter Ego", voice: "Puck", style: "natural" }
   ]);
-  
+
   const [conversation, setConversation] = useState<ConversationLine[]>([
     { id: "1", speakerId: "1", text: "Welcome to our podcast! Today we're discussing AI and the future." },
     { id: "2", speakerId: "2", text: "Thanks for having me! I'm excited to dive into this topic." },
@@ -126,17 +126,17 @@ export default function ExpressiveSpeechPage() {
   }, [speakers.length]);
 
   const updateSpeaker = useCallback((id: string, field: keyof Speaker, value: string) => {
-    setSpeakers(prev => prev.map(s => 
+    setSpeakers(prev => prev.map(s =>
       s.id === id ? { ...s, [field]: value } : s
     ));
   }, []);
 
   const addLine = useCallback(() => {
     const lastLine = conversation[conversation.length - 1];
-    const nextSpeakerId = lastLine 
+    const nextSpeakerId = lastLine
       ? speakers.find(s => s.id !== lastLine.speakerId)?.id || speakers[0].id
       : speakers[0].id;
-    
+
     setConversation(prev => [...prev, {
       id: String(Date.now()),
       speakerId: nextSpeakerId,
@@ -173,7 +173,7 @@ export default function ExpressiveSpeechPage() {
 
     try {
       let requestBody;
-      
+
       if (mode === "single") {
         const effectiveStyle = singleStyle !== "natural" ? singleStyle : "";
         const styledText = effectiveStyle ? `${effectiveStyle}: ${singleText}` : singleText;
@@ -208,12 +208,12 @@ export default function ExpressiveSpeechPage() {
       }
 
       const data = await response.json();
-      
+
       if (data.audioBase64) {
         const mimeType = data.mimeType || "audio/mpeg";
         const audioBlob = base64ToBlob(data.audioBase64, mimeType);
         const audioUrl = URL.createObjectURL(audioBlob);
-        
+
         setGeneration({
           status: "complete",
           audioUrl,
@@ -233,7 +233,7 @@ export default function ExpressiveSpeechPage() {
 
   const downloadAudio = useCallback(() => {
     if (!generation.audioUrl) return;
-    
+
     const link = document.createElement("a");
     link.href = generation.audioUrl;
     link.download = `expressive-speech-${Date.now()}.mp3`;
@@ -297,7 +297,7 @@ export default function ExpressiveSpeechPage() {
                       data-testid="input-single-text"
                     />
                   </div>
-                  
+
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Voice</Label>
@@ -368,8 +368,8 @@ export default function ExpressiveSpeechPage() {
                           </div>
                           <div className="space-y-1">
                             <Label className="text-xs">Voice</Label>
-                            <Select 
-                              value={speaker.voice} 
+                            <Select
+                              value={speaker.voice}
                               onValueChange={(v) => updateSpeaker(speaker.id, "voice", v)}
                             >
                               <SelectTrigger data-testid={`select-speaker-voice-${index}`}>
@@ -386,8 +386,8 @@ export default function ExpressiveSpeechPage() {
                           </div>
                           <div className="space-y-1">
                             <Label className="text-xs">Style</Label>
-                            <Select 
-                              value={speaker.style} 
+                            <Select
+                              value={speaker.style}
                               onValueChange={(v) => updateSpeaker(speaker.id, "style", v)}
                             >
                               <SelectTrigger data-testid={`select-speaker-style-${index}`}>
@@ -477,10 +477,10 @@ export default function ExpressiveSpeechPage() {
                         </div>
                       );
                     })}
-                    
+
                     {conversation.length === 0 && (
                       <div className="text-center py-8 text-muted-foreground">
-                        No dialogue lines yet. Click "Add Line" to start your conversation.
+                        No dialogue lines yet. Click &quot;Add Line&quot; to start your conversation.
                       </div>
                     )}
                   </div>
@@ -515,7 +515,7 @@ export default function ExpressiveSpeechPage() {
                       <span>Processing with Gemini 2.5...</span>
                     </div>
                     <div className="h-2 bg-muted rounded-full overflow-hidden">
-                      <div 
+                      <div
                         className="h-full bg-primary transition-all duration-300 animate-pulse"
                         style={{ width: "100%" }}
                       />
@@ -535,15 +535,17 @@ export default function ExpressiveSpeechPage() {
                       <Volume2 className="h-5 w-5" />
                       <span className="font-medium">Speech Generated!</span>
                     </div>
-                    
+
                     <audio
                       ref={audioRef}
                       src={generation.audioUrl}
                       controls
                       className="w-full"
                       data-testid="audio-player"
-                    />
-                    
+                    >
+                      <track kind="captions" />
+                    </audio>
+
                     <div className="flex justify-center">
                       <Button
                         variant="outline"

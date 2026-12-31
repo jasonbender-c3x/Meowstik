@@ -12,18 +12,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { 
-  ArrowLeft, 
-  Bot, 
-  Zap, 
-  MessageSquare, 
-  Settings2, 
+import {
+  ArrowLeft,
+  Bot,
+  MessageSquare,
+  Settings2,
   Wrench,
   Brain,
   Volume2,
   FileText,
   Mail,
-  Phone,
   Calendar,
   GitBranch,
   Globe,
@@ -42,9 +40,7 @@ const toolCategories = [
     tools: [
       { id: "send_chat", name: "Send Chat", description: "Send messages in the chat", enabled: true },
       { id: "say", name: "Voice Output", description: "Text-to-speech with HD audio", enabled: true },
-      { id: "sms_send", name: "Send SMS", description: "Send SMS messages via Twilio", enabled: true },
       { id: "sms_list", name: "List SMS", description: "View recent SMS messages", enabled: true },
-      { id: "call_make", name: "Make Call", description: "Make voice calls via Twilio", enabled: true },
       { id: "call_list", name: "List Calls", description: "View recent call history", enabled: true },
     ]
   },
@@ -139,14 +135,14 @@ export default function AgentSettingsPage() {
   useEffect(() => {
     const initialTools: Record<string, boolean> = {};
     const initialCategories: Record<string, boolean> = {};
-    
+
     toolCategories.forEach(cat => {
       initialCategories[cat.id] = true;
       cat.tools.forEach(tool => {
         initialTools[tool.id] = tool.enabled;
       });
     });
-    
+
     setToolSettings(initialTools);
     setCategoryEnabled(initialCategories);
   }, []);
@@ -158,7 +154,7 @@ export default function AgentSettingsPage() {
   const toggleCategory = (categoryId: string) => {
     const newValue = !categoryEnabled[categoryId];
     setCategoryEnabled(prev => ({ ...prev, [categoryId]: newValue }));
-    
+
     // Toggle all tools in category
     const category = toolCategories.find(c => c.id === categoryId);
     if (category) {
@@ -241,7 +237,7 @@ export default function AgentSettingsPage() {
                     <p className="text-sm text-muted-foreground mb-4">Choose how the agent communicates</p>
                     <div className="grid gap-4">
                       {personalityPresets.map((preset) => (
-                        <div
+                        <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
                           key={preset.id}
                           className={`flex items-center justify-between p-4 rounded-lg border cursor-pointer transition-colors ${
                             personality === preset.id
@@ -270,7 +266,7 @@ export default function AgentSettingsPage() {
                     <div className="space-y-6">
                       <div className="space-y-3">
                         <div className="flex justify-between">
-                          <label className="text-sm font-medium">Response Length</label>
+                          <span className="text-sm font-medium">Response Length</span>
                           <span className="text-sm text-muted-foreground">
                             {responseLength[0] < 30 ? "Concise" : responseLength[0] < 70 ? "Balanced" : "Detailed"}
                           </span>
@@ -291,7 +287,7 @@ export default function AgentSettingsPage() {
 
                       <div className="space-y-3">
                         <div className="flex justify-between">
-                          <label className="text-sm font-medium">Proactivity</label>
+                          <span className="text-sm font-medium">Proactivity</span>
                           <span className="text-sm text-muted-foreground">
                             {proactivity[0] < 30 ? "Ask First" : proactivity[0] < 70 ? "Balanced" : "Take Action"}
                           </span>
@@ -326,7 +322,7 @@ export default function AgentSettingsPage() {
                       {toolCategories.map((category) => {
                         const Icon = category.icon;
                         const enabledInCategory = category.tools.filter(t => toolSettings[t.id]).length;
-                        
+
                         return (
                           <div key={category.id} className="space-y-3">
                             <div className="flex items-center justify-between">
@@ -348,7 +344,7 @@ export default function AgentSettingsPage() {
                                 />
                               </div>
                             </div>
-                            
+
                             <div className="grid gap-2 pl-8">
                               {category.tools.map((tool) => (
                                 <div
@@ -367,7 +363,7 @@ export default function AgentSettingsPage() {
                                 </div>
                               ))}
                             </div>
-                            
+
                             <Separator />
                           </div>
                         );
@@ -396,7 +392,7 @@ export default function AgentSettingsPage() {
                         <li><strong>Experimental:</strong> Multi-voice TTS (coming soon)</li>
                       </ul>
                     </div>
-                    
+
                     <Link href="/">
                       <Button variant="outline" className="gap-2" data-testid="button-go-to-chat">
                         <MessageSquare className="h-4 w-4" />

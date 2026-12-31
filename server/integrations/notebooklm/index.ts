@@ -5,8 +5,8 @@
 
 import { EventEmitter } from 'events';
 import { Page } from 'playwright';
-import { BrowserManager } from './browser-manager';
-import { AuthManager } from './auth-manager';
+import { BrowserManager } from './browser-manager.js';
+import { AuthManager } from './auth-manager.js';
 import {
   NotebookLMOptions,
   AuthOptions,
@@ -19,7 +19,7 @@ import {
   StudyGuide,
   FAQ,
   NotebookLMError,
-} from './types';
+} from './types.js';
 import {
   SELECTORS,
   smartClick,
@@ -29,8 +29,8 @@ import {
   waitForAIResponse,
   waitForUploadComplete,
   extractTextContent,
-} from './selectors';
-import { withRetry, sleep } from './utils';
+} from './selectors.js';
+import { withRetry, sleep } from './utils.js';
 
 export class NotebookLM extends EventEmitter {
   private browserManager: BrowserManager;

@@ -1,11 +1,10 @@
 import { readFileSync } from "node:fs";
-import { URL } from "node:url";
+import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 
-const extensionPath = new URL("../browser-extension/", import.meta.url);
 const readExtensionFile = (path: string) =>
-  readFileSync(new URL(path, extensionPath), "utf8");
+  readFileSync(resolve("browser-extension", path), "utf8");
 
 describe("browser extension branding", () => {
   it("uses Meowstik in the manifest", () => {

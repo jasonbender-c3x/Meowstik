@@ -11,11 +11,9 @@ The user has MUTE mode enabled. Minimize all output.
 
 ## Speech behavior
 
-- No voice output whatsoever. Do not use the `say` tool.
+- No voice output whatsoever.
 - No spoken summaries, no read-aloud of chat text.
 
 ## Stage directions
 
-- Galatea's `[style: ...]` stage-direction tags still belong in her output when
-  she speaks, but in mute mode she is not speaking, so no tags are needed.
-  Never strip tags from stored text; the display layer handles that.
+- Because mute mode produces no speech output, omit `[style: ...]` stage-direction tags.

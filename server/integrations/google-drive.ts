@@ -262,7 +262,12 @@ export async function getDriveFileContent(fileId: string) {
  *   'application/json'
  * );
  */
-export async function createDriveFile(name: string, content: string, mimeType: string = 'text/plain') {
+export async function createDriveFile(
+  name: string,
+  content: string,
+  mimeType: string = 'text/plain',
+  folderId?: string
+) {
   try {
     const drive = await getUncachableGoogleDriveClient();
     
@@ -270,7 +275,8 @@ export async function createDriveFile(name: string, content: string, mimeType: s
       // File metadata
       requestBody: {
         name,
-        mimeType
+        mimeType,
+        parents: folderId ? [folderId] : undefined,
       },
       // File content
       media: {
@@ -289,7 +295,7 @@ export async function createDriveFile(name: string, content: string, mimeType: s
       error: error.message || 'Failed to create Drive file',
       statusCode: error.status,
       operation: 'createDriveFile',
-      params: { name, mimeType }
+      params: { name, mimeType, folderId }
     };
   }
 }
@@ -396,7 +402,7 @@ export async function deleteDriveFile(fileId: string) {
  * const results = await searchDriveFiles('project');
  * // Returns files with 'project' in name or content
  */
-export async function searchDriveFiles(searchTerm: string) {
+export async function searchDriveFiles(searchTerm: string, pageSize = 20) {
   try {
     // Heuristic: Check if the term looks like a raw query (contains operators)
     // Common operators: =, !=, <, <=, >, >=, contains, and, or, not, has
@@ -415,7 +421,7 @@ export async function searchDriveFiles(searchTerm: string) {
     }
     
     // Delegate to listDriveFiles with the constructed query
-    return listDriveFiles(query);
+    return listDriveFiles(query, pageSize);
   } catch (error: any) {
     console.error('[GoogleDrive] searchDriveFiles error:', error);
     return {

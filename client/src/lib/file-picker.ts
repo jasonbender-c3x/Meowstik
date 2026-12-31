@@ -78,10 +78,10 @@ export function isFileSystemAccessSupported(): boolean {
 /**
  * Open a file picker dialog to select file(s)
  * Uses File System Access API when available, falls back to input element
- * 
+ *
  * @param options - File picker options
  * @returns Promise with selected File objects
- * 
+ *
  * @example
  * const files = await openFilePicker({
  *   accept: { 'image/*': ['.png', '.jpg', '.jpeg'] },
@@ -90,26 +90,26 @@ export function isFileSystemAccessSupported(): boolean {
  */
 export async function openFilePicker(options: OpenFileOptions = {}): Promise<File[]> {
   const { accept = {}, multiple = false, description = 'Select files' } = options;
-  
+
   // Try File System Access API first
   if ('showOpenFilePicker' in window) {
     try {
       const types = Object.keys(accept).length > 0
         ? [{ description, accept }]
         : undefined;
-      
+
       const handles = await (window as any).showOpenFilePicker({
         multiple,
         types,
       });
-      
+
       // Convert FileSystemFileHandle to File
       const files: File[] = [];
       for (const handle of handles) {
         const file = await handle.getFile();
         files.push(file);
       }
-      
+
       return files;
     } catch (error: any) {
       // User cancelled or error occurred
@@ -120,7 +120,7 @@ export async function openFilePicker(options: OpenFileOptions = {}): Promise<Fil
       // Fall through to fallback
     }
   }
-  
+
   // Fallback to traditional input element
   return openFilePickerFallback(options);
 }
@@ -135,7 +135,7 @@ function openFilePickerFallback(options: OpenFileOptions): Promise<File[]> {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = options.multiple || false;
-    
+
     // Convert accept format from File System Access API to input accept
     if (options.accept && Object.keys(options.accept).length > 0) {
       const acceptStrings: string[] = [];
@@ -145,16 +145,16 @@ function openFilePickerFallback(options: OpenFileOptions): Promise<File[]> {
       }
       input.accept = acceptStrings.join(',');
     }
-    
+
     input.onchange = () => {
       const files = Array.from(input.files || []);
       resolve(files);
     };
-    
+
     input.oncancel = () => {
       resolve([]);
     };
-    
+
     input.click();
   });
 }
@@ -166,11 +166,11 @@ function openFilePickerFallback(options: OpenFileOptions): Promise<File[]> {
 /**
  * Open a save file picker dialog to save content
  * Uses File System Access API when available, falls back to download
- * 
+ *
  * @param content - File content (string, Blob, or ArrayBuffer)
  * @param options - Save file options
  * @returns Promise that resolves when file is saved
- * 
+ *
  * @example
  * await saveFilePicker('Hello World', {
  *   suggestedName: 'greeting.txt',
@@ -182,7 +182,7 @@ export async function saveFilePicker(
   options: SaveFileOptions = {}
 ): Promise<void> {
   const { suggestedName = 'download.txt', types } = options;
-  
+
   // Try File System Access API first
   if ('showSaveFilePicker' in window) {
     try {
@@ -190,9 +190,9 @@ export async function saveFilePicker(
         suggestedName,
         types,
       });
-      
+
       const writable = await handle.createWritable();
-      
+
       if (typeof content === 'string') {
         await writable.write(content);
       } else if (content instanceof Blob) {
@@ -200,7 +200,7 @@ export async function saveFilePicker(
       } else {
         await writable.write(new Blob([content]));
       }
-      
+
       await writable.close();
       return;
     } catch (error: any) {
@@ -212,7 +212,7 @@ export async function saveFilePicker(
       // Fall through to fallback
     }
   }
-  
+
   // Fallback to download link
   saveFilePickerFallback(content, options);
 }
@@ -227,7 +227,7 @@ function saveFilePickerFallback(
   options: SaveFileOptions
 ): void {
   let blob: Blob;
-  
+
   if (content instanceof Blob) {
     blob = content;
   } else if (typeof content === 'string') {
@@ -235,7 +235,7 @@ function saveFilePickerFallback(
   } else {
     blob = new Blob([content]);
   }
-  
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -263,10 +263,10 @@ export interface DirectoryEntry {
 /**
  * Open a directory picker dialog to select an entire folder
  * Uses File System Access API when available, falls back to webkitdirectory
- * 
+ *
  * @param options - Directory picker options
  * @returns Promise with array of files in directory
- * 
+ *
  * @example
  * const entries = await openDirectoryPicker();
  * for (const entry of entries) {
@@ -281,10 +281,10 @@ export async function openDirectoryPicker(
     try {
       const handle = await (window as any).showDirectoryPicker();
       const entries: DirectoryEntry[] = [];
-      
+
       // Recursively read directory contents
       await readDirectory(handle, '', entries);
-      
+
       return entries;
     } catch (error: any) {
       // User cancelled or error occurred
@@ -295,7 +295,7 @@ export async function openDirectoryPicker(
       // Fall through to fallback
     }
   }
-  
+
   // Fallback to webkitdirectory
   return openDirectoryPickerFallback(options);
 }
@@ -313,7 +313,7 @@ async function readDirectory(
 ): Promise<void> {
   for await (const entry of dirHandle.values()) {
     const entryPath = path ? `${path}/${entry.name}` : entry.name;
-    
+
     if (entry.kind === 'file') {
       const file = await entry.getFile();
       entries.push({ path: entryPath, file });
@@ -330,14 +330,15 @@ async function readDirectory(
  * @returns Promise with directory entries
  */
 function openDirectoryPickerFallback(
-  options: OpenDirectoryOptions
+  _options: OpenDirectoryOptions
 ): Promise<DirectoryEntry[]> {
+  void _options;
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     (input as any).webkitdirectory = true;
     input.multiple = true;
-    
+
     input.onchange = () => {
       const files = Array.from(input.files || []);
       const entries: DirectoryEntry[] = files.map(file => ({
@@ -347,11 +348,11 @@ function openDirectoryPickerFallback(
       }));
       resolve(entries);
     };
-    
+
     input.oncancel = () => {
       resolve([]);
     };
-    
+
     input.click();
   });
 }
@@ -417,7 +418,7 @@ export interface DirectoryHandleResult {
 /**
  * Open a directory picker and return the handle for persistent access
  * The handle can be stored in IndexedDB and re-requested later
- * 
+ *
  * @returns Promise with directory handle or null if cancelled
  */
 export async function openDirectoryPickerWithHandle(): Promise<DirectoryHandleResult | null> {
@@ -430,7 +431,7 @@ export async function openDirectoryPickerWithHandle(): Promise<DirectoryHandleRe
     const handle = await (window as any).showDirectoryPicker({
       mode: 'readwrite',
     }) as FileSystemDirectoryHandle;
-    
+
     return {
       handle,
       name: handle.name,
@@ -446,7 +447,7 @@ export async function openDirectoryPickerWithHandle(): Promise<DirectoryHandleRe
 /**
  * Request permission for a stored directory handle
  * Must be called after user gesture (e.g., button click)
- * 
+ *
  * @param handle - Previously stored directory handle
  * @returns true if permission granted
  */
@@ -456,15 +457,15 @@ export async function requestDirectoryPermission(
   try {
     const permission = await (handle as any).requestPermission({ mode: 'readwrite' });
     return permission === 'granted';
-  } catch (error) {
-    console.error('[FilePicker] Permission request failed:', error);
+  } catch {
+    console.error('[FilePicker] Permission request failed');
     return false;
   }
 }
 
 /**
  * Check if we have permission for a directory handle
- * 
+ *
  * @param handle - Directory handle to check
  * @returns true if we have readwrite permission
  */
@@ -474,14 +475,14 @@ export async function checkDirectoryPermission(
   try {
     const permission = await (handle as any).queryPermission({ mode: 'readwrite' });
     return permission === 'granted';
-  } catch (error) {
+  } catch {
     return false;
   }
 }
 
 /**
  * Read a file from a directory handle by path
- * 
+ *
  * @param dirHandle - Directory handle
  * @param filePath - Path relative to directory (e.g., "folder/file.txt")
  * @returns File content as string
@@ -492,12 +493,12 @@ export async function readFileFromHandle(
 ): Promise<string> {
   const parts = filePath.split('/').filter(Boolean);
   let currentHandle: FileSystemDirectoryHandle = dirHandle;
-  
+
   // Navigate to parent directories
   for (let i = 0; i < parts.length - 1; i++) {
     currentHandle = await currentHandle.getDirectoryHandle(parts[i]);
   }
-  
+
   // Get the file
   const fileName = parts[parts.length - 1];
   const fileHandle = await currentHandle.getFileHandle(fileName);
@@ -508,7 +509,7 @@ export async function readFileFromHandle(
 /**
  * Write a file to a directory handle by path
  * Creates parent directories if they don't exist
- * 
+ *
  * @param dirHandle - Directory handle
  * @param filePath - Path relative to directory (e.g., "folder/file.txt")
  * @param content - Content to write
@@ -520,24 +521,24 @@ export async function writeFileToHandle(
 ): Promise<void> {
   const parts = filePath.split('/').filter(Boolean);
   let currentHandle: FileSystemDirectoryHandle = dirHandle;
-  
+
   // Navigate/create parent directories
   for (let i = 0; i < parts.length - 1; i++) {
     currentHandle = await currentHandle.getDirectoryHandle(parts[i], { create: true });
   }
-  
+
   // Create/get the file
   const fileName = parts[parts.length - 1];
   const fileHandle = await currentHandle.getFileHandle(fileName, { create: true });
   const writable = await (fileHandle as any).createWritable();
-  
+
   await writable.write(content);
   await writable.close();
 }
 
 /**
  * List files in a directory handle
- * 
+ *
  * @param dirHandle - Directory handle
  * @param path - Optional subdirectory path
  * @returns Array of file/directory names with types
@@ -547,7 +548,7 @@ export async function listDirectoryHandle(
   path: string = ''
 ): Promise<Array<{ name: string; kind: 'file' | 'directory' }>> {
   let targetHandle = dirHandle;
-  
+
   // Navigate to subdirectory if path provided
   if (path) {
     const parts = path.split('/').filter(Boolean);
@@ -555,12 +556,12 @@ export async function listDirectoryHandle(
       targetHandle = await targetHandle.getDirectoryHandle(part);
     }
   }
-  
+
   const entries: Array<{ name: string; kind: 'file' | 'directory' }> = [];
   for await (const entry of (targetHandle as any).values()) {
     entries.push({ name: entry.name, kind: entry.kind });
   }
-  
+
   return entries.sort((a, b) => {
     // Directories first, then alphabetical
     if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1;
@@ -578,11 +579,11 @@ export async function existsInHandle(
   try {
     const parts = path.split('/').filter(Boolean);
     let currentHandle: FileSystemDirectoryHandle = dirHandle;
-    
+
     for (let i = 0; i < parts.length - 1; i++) {
       currentHandle = await currentHandle.getDirectoryHandle(parts[i]);
     }
-    
+
     const name = parts[parts.length - 1];
     try {
       await currentHandle.getFileHandle(name);

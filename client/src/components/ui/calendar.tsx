@@ -12,6 +12,7 @@ import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker"
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
 
+/* eslint-disable react/prop-types -- react-day-picker component adapters are typed by the library */
 function Calendar({
   className,
   classNames,

@@ -35,6 +35,7 @@
  */
 
 import { GoogleGenAI } from "@google/genai";
+import { createGoogleGenAI, isVertexAIConfigured } from "./google-genai";
 
 const MAX_AUDIO_SIZE_BYTES = 10 * 1024 * 1024; // 10MB limit for audio uploads
 
@@ -82,12 +83,12 @@ export class SpeechService {
   private isAvailable: boolean = false;
 
   constructor() {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (apiKey) {
-      this.genAI = new GoogleGenAI({ apiKey });
+    if (isVertexAIConfigured()) {
+      this.genAI = createGoogleGenAI();
       this.isAvailable = true;
     } else {
       console.warn("[SpeechService] GEMINI_API_KEY not found - transcription unavailable");
+      console.warn("[SpeechService] Vertex AI not configured - transcription will rely on frontend");
     }
   }
 
@@ -97,7 +98,7 @@ export class SpeechService {
   getServiceStatus(): ServiceStatus {
     return {
       available: this.isAvailable,
-      reason: this.isAvailable ? undefined : "GEMINI_API_KEY not configured"
+      reason: this.isAvailable ? undefined : "Vertex AI not configured"
     };
   }
 
@@ -113,6 +114,8 @@ export class SpeechService {
 
     const supportedMimeTypes = ["audio/webm", "audio/mp3", "audio/mp4", "audio/wav", "audio/ogg", "audio/mpeg", "audio/aac", "audio/flac"];
     if (!supportedMimeTypes.includes(mimeType)) {
+    const supportedMimeTypes = ["audio/webm", "audio/mp4", "audio/mp3", "audio/wav", "audio/ogg", "audio/mpeg"];
+    if (!supportedMimeTypes.some(type => mimeType.toLowerCase().startsWith(type))) {
       return `Unsupported audio format: ${mimeType}`;
     }
 
@@ -189,12 +192,13 @@ export class SpeechService {
         speakerSegments,
         source: "gemini"
       };
-    } catch (error: any) {
-      console.error("[SpeechService] Transcription error:", error.message);
+    } catch {
+      console.error("[SpeechService] Transcription failed");
       return {
         transcript: "",
         source: "fallback",
         error: "Cloud transcription failed. Please try again."
+        error: "Transcription failed"
       };
     }
   }

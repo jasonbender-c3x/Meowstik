@@ -17,8 +17,7 @@
  * @see https://developers.google.com/custom-search/v1/overview
  */
 
-import Exa from "exa-js";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { createGoogleGenAI, isVertexAIConfigured } from "../services/google-genai";
 
 export interface WebSearchResult {
   success: boolean;
@@ -40,23 +39,19 @@ export interface WebSearchOptions {
   maxTokens?: number;
   searchRecency?: "day" | "week" | "month" | "year";
   domains?: string[];
-  provider?: "google" | "exa";
+  provider?: "google";
 }
 
 const GOOGLE_SEARCH_API_URL = "https://www.googleapis.com/customsearch/v1";
 
 /**
- * Perform a web search using Google Custom Search API or Exa
+ * Perform a web search using the configured Google/Gemini backend
  * 
  * @param options - Search options including query and filters
  * @returns Search result with content and citations
  */
 export async function webSearch(options: WebSearchOptions): Promise<WebSearchResult> {
   const provider = options.provider || "gemini"; // Default to Gemini now due to Custom Search API issues
-  
-  if (provider === "exa") {
-    return await exaSearch(options);
-  }
 
   if (provider === "google") {
       // Fallback to legacy Google Custom Search if explicitly requested
@@ -68,10 +63,7 @@ export async function webSearch(options: WebSearchOptions): Promise<WebSearchRes
 }
 
 async function geminiSearch(options: WebSearchOptions): Promise<WebSearchResult> {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-        // Fallback to Google Custom Search if Gemini Key is missing but Google Key is present?
-        // Or return error.
+    if (!isVertexAIConfigured()) {
         if (process.env.GOOGLE_SEARCH_API_KEY) {
             return await googleCustomSearch(options);
         }
@@ -80,24 +72,22 @@ async function geminiSearch(options: WebSearchOptions): Promise<WebSearchResult>
             content: "",
             citations: [],
             model: "gemini-search",
-            error: "GEMINI_API_KEY is not configured."
+            error: "Vertex AI is not configured."
         };
     }
 
     try {
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ 
-            model: 'gemini-2.5-flash',
-            tools: [{ googleSearch: {} } as any] 
-        });
-
-        const result = await model.generateContent({
-            contents: [{ role: 'user', parts: [{ text: options.query }] }]
+        const genAI = createGoogleGenAI();
+        const result = await genAI.models.generateContent({
+            model: "gemini-3.8-flash",
+            config: {
+                tools: [{ googleSearch: {} }],
+            },
+            contents: [{ role: "user", parts: [{ text: options.query }] }],
         });
         
-        const response = await result.response;
-        const text = response.text();
-        const metadata = response.candidates?.[0]?.groundingMetadata;
+        const text = result.text || "";
+        const metadata = result.candidates?.[0]?.groundingMetadata;
         
         const citations: string[] = [];
         if (metadata?.groundingChunks) {
@@ -118,7 +108,7 @@ async function geminiSearch(options: WebSearchOptions): Promise<WebSearchResult>
             success: true,
             content: content,
             citations: citations,
-            model: "gemini-2.5-flash-grounding"
+            model: "gemini-3.8-flash-grounding"
         };
 
     } catch (error: any) {
@@ -237,77 +227,6 @@ async function googleCustomSearch(options: WebSearchOptions): Promise<WebSearchR
       citations: [],
       model: "google-custom-search",
       error: `Web search failed: ${error.message}`
-    };
-  }
-}
-
-async function exaSearch(options: WebSearchOptions): Promise<WebSearchResult> {
-  const apiKey = process.env.EXA_API_KEY;
-  
-  if (!apiKey) {
-    return {
-      success: false,
-      content: "",
-      citations: [],
-      model: "exa-search",
-      error: "EXA_API_KEY is not configured. Please add it to your environment secrets."
-    };
-  }
-
-  try {
-    const exa = new Exa(apiKey);
-    
-    // Convert recency to startPublishedDate if possible, but Exa JS client usage might differ.
-    // Basic search first.
-    
-    const result = await exa.searchAndContents(
-      options.query,
-      {
-        numResults: options.maxResults || 10,
-        useAutoprompt: true,
-        // highlights: true // Optional
-      }
-    );
-
-    if (!result.results || result.results.length === 0) {
-      return {
-        success: true,
-        content: "No results found for your search query on Exa.",
-        citations: [],
-        model: "exa-search"
-      };
-    }
-
-    const items = result.results.map(r => ({
-      title: r.title || "Untitled",
-      link: r.url,
-      snippet: r.text // Exa returns full text or summary depending on options. Default is usually some text.
-    }));
-
-    // Format results
-    let content = `Found ${items.length} results via Exa:\n\n`;
-    items.forEach((item, index) => {
-      content += `**${index + 1}. ${item.title}**\n`;
-      // Truncate snippet if too long
-      const snippet = item.snippet.length > 300 ? item.snippet.substring(0, 300) + "..." : item.snippet;
-      content += `${snippet}\n`;
-      content += `[${item.link}](${item.link})\n\n`;
-    });
-
-    return {
-      success: true,
-      content: content.trim(),
-      citations: items.map(i => i.link),
-      model: "exa-search"
-    };
-
-  } catch (error: any) {
-    return {
-      success: false,
-      content: "",
-      citations: [],
-      model: "exa-search",
-      error: `Exa search failed: ${error.message}`
     };
   }
 }

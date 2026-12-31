@@ -1,27 +1,27 @@
 
 /**
  * Enhanced Markdown Renderer
- * 
+ *
  * Extends standard markdown with rich components:
  * - Callout boxes (info, warning, success, error)
  * - Collapsible sections
  * - Confidence badges
  * - Semantic coloring for headers, quotes, lists
  * - Action buttons
- * 
+ *
  * Custom syntax:
  * :::info Title
  * Content here
  * :::
- * 
+ *
  * :::warning Title
  * Content here
  * :::
- * 
+ *
  * :::collapsible Title
  * Hidden content
  * :::
- * 
+ *
  * [confidence:high] or [confidence:medium] or [confidence:low]
  * [button:Label](action)
  */
@@ -30,7 +30,7 @@ import React, { useState, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
-import { ChevronDown, ChevronRight, Info, AlertTriangle, CheckCircle, XCircle, Lightbulb, Copy, Check } from "lucide-react";
+import { ChevronRight, Info, AlertTriangle, CheckCircle, XCircle, Lightbulb, Copy, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 // ============================================================================
@@ -53,7 +53,7 @@ const emojiMap: Record<string, string> = {
   ':zany:': '🤪', ':partying:': '🥳', ':smirk:': '😏', ':skull:': '💀',
   ':ghost:': '👻', ':alien:': '👽', ':robot:': '🤖', ':clown:': '🤡',
   ':angel:': '😇', ':devil:': '😈', ':imp:': '👿',
-  
+
   // Gestures & People
   ':wave:': '👋', ':raised_hand:': '✋', ':ok_hand:': '👌', ':thumbsup:': '👍',
   ':+1:': '👍', ':-1:': '👎', ':thumbsdown:': '👎', ':clap:': '👏',
@@ -61,7 +61,7 @@ const emojiMap: Record<string, string> = {
   ':point_up:': '☝️', ':point_down:': '👇', ':point_left:': '👈', ':point_right:': '👉',
   ':crossed_fingers:': '🤞', ':v:': '✌️', ':metal:': '🤘', ':call_me:': '🤙',
   ':fist:': '✊', ':punch:': '👊', ':writing_hand:': '✍️',
-  
+
   // Hearts & Love
   ':heart:': '❤️', ':red_heart:': '❤️', ':orange_heart:': '🧡', ':yellow_heart:': '💛',
   ':green_heart:': '💚', ':blue_heart:': '💙', ':purple_heart:': '💜',
@@ -70,8 +70,8 @@ const emojiMap: Record<string, string> = {
   ':sparkling_heart:': '💖', ':cupid:': '💘', ':gift_heart:': '💝',
   ':revolving_hearts:': '💞', ':two_hearts:': '💕', ':love_letter:': '💌',
   ':kiss:': '💋',
-  
-  // Objects & Symbols  
+
+  // Objects & Symbols
   ':star:': '⭐', ':star2:': '🌟', ':sparkles:': '✨', ':boom:': '💥',
   ':fire:': '🔥', ':zap:': '⚡', ':rainbow:': '🌈', ':sun:': '☀️',
   ':cloud:': '☁️', ':rain:': '🌧️', ':snow:': '❄️', ':snowflake:': '❄️',
@@ -89,7 +89,7 @@ const emojiMap: Record<string, string> = {
   ':gem:': '💎', ':ring:': '💍', ':gift:': '🎁', ':ribbon:': '🎀',
   ':balloon:': '🎈', ':tada:': '🎉', ':confetti_ball:': '🎊', ':party:': '🎉',
   ':cake:': '🎂', ':birthday:': '🎂', ':candle:': '🕯️',
-  
+
   // Tech & Work
   ':computer:': '💻', ':desktop:': '🖥️', ':laptop:': '💻', ':keyboard:': '⌨️',
   ':mouse:': '🖱️', ':phone:': '📱', ':telephone:': '📞', ':camera:': '📷',
@@ -102,7 +102,7 @@ const emojiMap: Record<string, string> = {
   ':battery:': '🔋', ':plug:': '🔌', ':magnet:': '🧲', ':money:': '💰',
   ':dollar:': '💵', ':euro:': '💶', ':credit_card:': '💳', ':chart:': '📊',
   ':chart_up:': '📈', ':chart_down:': '📉', ':briefcase:': '💼',
-  
+
   // Nature & Animals
   ':dog:': '🐕', ':cat:': '🐈', ':mouse_face:': '🐭', ':rabbit:': '🐰',
   ':fox:': '🦊', ':bear:': '🐻', ':panda:': '🐼', ':koala:': '🐨',
@@ -119,7 +119,7 @@ const emojiMap: Record<string, string> = {
   ':leaves:': '🍃', ':mushroom:': '🍄', ':flower:': '🌸', ':sunflower:': '🌻',
   ':rose:': '🌹', ':tulip:': '🌷', ':hibiscus:': '🌺', ':cherry_blossom:': '🌸',
   ':bouquet:': '💐',
-  
+
   // Food & Drink
   ':apple:': '🍎', ':green_apple:': '🍏', ':pear:': '🍐', ':orange:': '🍊',
   ':lemon:': '🍋', ':banana:': '🍌', ':watermelon:': '🍉', ':grapes:': '🍇',
@@ -137,7 +137,7 @@ const emojiMap: Record<string, string> = {
   ':coffee:': '☕', ':tea:': '🍵', ':milk:': '🥛', ':beer:': '🍺',
   ':wine:': '🍷', ':cocktail:': '🍸', ':champagne:': '🍾', ':tropical_drink:': '🍹',
   ':cup:': '🥤', ':juice:': '🧃', ':bubble_tea:': '🧋',
-  
+
   // Status & Indicators
   ':check:': '✅', ':checkmark:': '✅', ':white_check_mark:': '✅',
   ':x:': '❌', ':cross:': '❌', ':no:': '🚫', ':stop:': '🛑',
@@ -154,7 +154,7 @@ const emojiMap: Record<string, string> = {
   ':red_square:': '🟥', ':orange_square:': '🟧', ':yellow_square:': '🟨',
   ':green_square:': '🟩', ':blue_square:': '🟦', ':purple_square:': '🟪',
   ':100:': '💯', ':1234:': '🔢', ':abc:': '🔤',
-  
+
   // Misc
   ':eyes:': '👀', ':eye:': '👁️', ':ear:': '👂', ':nose:': '👃',
   ':mouth:': '👄', ':tongue:': '👅', ':brain:': '🧠', ':bone:': '🦴',
@@ -218,7 +218,7 @@ interface CalloutProps {
 
 export function Callout({ type, title, children }: CalloutProps) {
   const config = calloutConfig[type];
-  
+
   return (
     <div className={cn("rounded-lg border p-4 my-4", config.className)} data-testid={`callout-${type}`}>
       <div className="flex gap-3">
@@ -296,9 +296,9 @@ interface ConfidenceBadgeProps {
 
 export function ConfidenceBadge({ level }: ConfidenceBadgeProps) {
   const config = confidenceConfig[level];
-  
+
   return (
-    <span 
+    <span
       className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-muted"
       title={config.label}
       data-testid={`confidence-${level}`}
@@ -370,7 +370,7 @@ function parseCustomBlocks(content: string): ParsedBlock[] {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    
+
     // Check for block start: :::type Title
     const startMatch = line.match(/^:::(info|warning|success|error|tip|collapsible)\s*(.*)?$/);
     if (startMatch) {
@@ -379,10 +379,10 @@ function parseCustomBlocks(content: string): ParsedBlock[] {
         blocks.push({ type: "markdown", content: blockContent.join('\n') });
         blockContent = [];
       }
-      
+
       const blockType = startMatch[1];
       const title = startMatch[2]?.trim() || undefined;
-      
+
       if (blockType === "collapsible") {
         currentBlock = { type: "collapsible", content: "", title };
       } else {
@@ -390,7 +390,7 @@ function parseCustomBlocks(content: string): ParsedBlock[] {
       }
       continue;
     }
-    
+
     // Check for block end: :::
     if (line.trim() === ":::" && currentBlock) {
       currentBlock.content = blockContent.join('\n');
@@ -399,11 +399,11 @@ function parseCustomBlocks(content: string): ParsedBlock[] {
       blockContent = [];
       continue;
     }
-    
+
     // Add line to current content
     blockContent.push(line);
   }
-  
+
   // Don't forget remaining content
   if (blockContent.length > 0) {
     if (currentBlock) {
@@ -413,7 +413,7 @@ function parseCustomBlocks(content: string): ParsedBlock[] {
       blocks.push({ type: "markdown", content: blockContent.join('\n') });
     }
   }
-  
+
   return blocks;
 }
 
@@ -423,15 +423,14 @@ function parseCustomBlocks(content: string): ParsedBlock[] {
 
 function parseInlineElements(text: string): React.ReactNode[] {
   const elements: React.ReactNode[] = [];
-  let remaining = text;
   let keyCounter = 0;
 
   // Confidence badge: [confidence:high]
   const confidenceRegex = /\[confidence:(high|medium|low)\]/g;
-  
+
   let lastIndex = 0;
   let match;
-  
+
   while ((match = confidenceRegex.exec(text)) !== null) {
     // Add text before match
     if (match.index > lastIndex) {
@@ -441,12 +440,12 @@ function parseInlineElements(text: string): React.ReactNode[] {
     elements.push(<ConfidenceBadge key={`conf-${keyCounter++}`} level={match[1] as ConfidenceLevel} />);
     lastIndex = confidenceRegex.lastIndex;
   }
-  
+
   // Add remaining text
   if (lastIndex < text.length) {
     elements.push(text.slice(lastIndex));
   }
-  
+
   return elements.length > 0 ? elements : [text];
 }
 
@@ -474,7 +473,7 @@ export function EnhancedMarkdown({ content, className }: EnhancedMarkdownProps) 
             </Callout>
           );
         }
-        
+
         if (block.type === "collapsible") {
           return (
             <Collapsible key={index} title={block.title || "Details"}>
@@ -482,7 +481,7 @@ export function EnhancedMarkdown({ content, className }: EnhancedMarkdownProps) 
             </Collapsible>
           );
         }
-        
+
         // Standard markdown with semantic styling
         return (
           <ReactMarkdown
@@ -499,14 +498,14 @@ export function EnhancedMarkdown({ content, className }: EnhancedMarkdownProps) 
               h3: ({ children }) => (
                 <h3 className="text-lg font-semibold text-primary/80 mt-4 mb-2">{children}</h3>
               ),
-              
+
               // Colored blockquotes
               blockquote: ({ children }) => (
                 <blockquote className="border-l-4 border-purple-400 pl-4 py-2 my-4 bg-purple-500/5 italic text-purple-700 dark:text-purple-300">
                   {children}
                 </blockquote>
               ),
-              
+
               // Styled lists
               ul: ({ children }) => (
                 <ul className="list-none space-y-1 my-3">{children}</ul>
@@ -517,11 +516,11 @@ export function EnhancedMarkdown({ content, className }: EnhancedMarkdownProps) 
                   <span>{children}</span>
                 </li>
               ),
-              
+
               // Links with accent color
               a: ({ href, children }) => (
-                <a 
-                  href={href} 
+                <a
+                  href={href}
                   className="text-blue-500 hover:text-blue-600 underline underline-offset-2"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -529,7 +528,7 @@ export function EnhancedMarkdown({ content, className }: EnhancedMarkdownProps) 
                   {children}
                 </a>
               ),
-              
+
               // Inline code
               code: ({ className, children, ...props }) => {
                 const isCodeBlock = className?.includes("language-");
@@ -543,10 +542,10 @@ export function EnhancedMarkdown({ content, className }: EnhancedMarkdownProps) 
                   </code>
                 );
               },
-              
+
               // Pre block wrapper
               pre: ({ children }) => <>{children}</>,
-              
+
               // Parse inline elements in paragraphs with newline preservation
               p: ({ children }) => {
                 let keyCounter = 0;
@@ -568,7 +567,7 @@ export function EnhancedMarkdown({ content, className }: EnhancedMarkdownProps) 
                 });
                 return <p className="my-3 leading-7">{processedChildren}</p>;
               },
-              
+
               // Styled tables
               table: ({ children }) => (
                 <div className="my-4 overflow-x-auto rounded-lg border">
@@ -584,7 +583,7 @@ export function EnhancedMarkdown({ content, className }: EnhancedMarkdownProps) 
               td: ({ children }) => (
                 <td className="px-4 py-2 border-b">{children}</td>
               ),
-              
+
               // Horizontal rule
               hr: () => (
                 <hr className="my-6 border-t-2 border-muted" />

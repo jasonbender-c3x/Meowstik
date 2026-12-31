@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Check, Loader2, Plus, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
@@ -38,19 +38,24 @@ export default function TodosPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const loadSequence = useRef(0);
 
   const loadTodos = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     setLoading(true);
     try {
       const response = await fetch(`/api/todos?includeCompleted=${includeCompleted}`);
       const result = await response.json();
+      if (sequence !== loadSequence.current) return;
       if (!response.ok || !result.success) throw new Error(result.error || "Could not load tasks");
       setTodos(result.data);
       setError("");
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load tasks");
+      if (sequence === loadSequence.current) {
+        setError(loadError instanceof Error ? loadError.message : "Could not load tasks");
+      }
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, [includeCompleted]);
 
@@ -98,8 +103,10 @@ export default function TodosPage() {
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || "Could not update task");
       await loadTodos();
+      return true;
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Could not update task");
+      return false;
     }
   };
 
@@ -171,6 +178,23 @@ export default function TodosPage() {
                     <p className="text-xs text-muted-foreground">Created {new Date(todo.createdAt).toLocaleDateString()}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
+                    <Input
+                      key={`${todo.id}-${todo.priority}`}
+                      aria-label={`Priority for ${todo.title}`}
+                      type="number"
+                      step="1"
+                      defaultValue={todo.priority}
+                      className="w-20"
+                      onBlur={async (event) => {
+                        const input = event.currentTarget;
+                        const priority = Number(input.value);
+                        if (!input.value.trim() || !Number.isInteger(priority)) {
+                          input.value = String(todo.priority);
+                        } else if (priority !== todo.priority && !(await updateTodo(todo.id, { priority }))) {
+                          input.value = String(todo.priority);
+                        }
+                      }}
+                    />
                     <Select value={todo.status} onValueChange={(status) => void updateTodo(todo.id, { status: status as TodoStatus })}>
                       <SelectTrigger aria-label={`Status for ${todo.title}`} className="w-36"><SelectValue /></SelectTrigger>
                       <SelectContent>

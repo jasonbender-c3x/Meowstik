@@ -3,8 +3,12 @@ import { Modality } from "@google/genai";
 
 import {
   buildLiveSessionRequestConfig,
+  getLiveModelName,
+  LIVE_AUDIO_MODEL,
+  LIVE_GEMINI3_MODEL,
   getLiveCloseErrorMessage,
   isRetryableLiveClose,
+  buildFunctionResponseMessage,
 } from "../server/integrations/gemini-live";
 
 describe("buildLiveSessionRequestConfig", () => {
@@ -41,6 +45,17 @@ describe("buildLiveSessionRequestConfig", () => {
   });
 });
 
+describe("live model selection", () => {
+  it("uses the supported native-audio model by default", () => {
+    expect(getLiveModelName()).toBe(LIVE_AUDIO_MODEL);
+    expect(LIVE_AUDIO_MODEL).toBe("gemini-live-2.5-flash-native-audio");
+  });
+
+  it("keeps Gemini 3 opt-in", () => {
+    expect(getLiveModelName({ useGemini3: true })).toBe(LIVE_GEMINI3_MODEL);
+  });
+});
+
 describe("live close classification", () => {
   it("marks service-unavailable closes as retryable", () => {
     const closeInfo = {
@@ -52,6 +67,18 @@ describe("live close classification", () => {
     expect(getLiveCloseErrorMessage(closeInfo)).toBe(
       "Live session closed: The service is currently unavailable.",
     );
+  });
+
+  it("preserves Gemini function call IDs in tool responses", () => {
+    expect(buildFunctionResponseMessage("computer_click", "call-123", { accepted: true }))
+      .toMatchObject({
+        tool_response: {
+          function_responses: [{
+            id: "call-123",
+            name: "computer_click",
+          }],
+        },
+      });
   });
 
   it("treats clean closes as non-errors", () => {

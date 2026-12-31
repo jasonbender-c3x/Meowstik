@@ -27,8 +27,9 @@ describe("todo API", () => {
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
-      (req as typeof req & { authStatus: { userId: string } }).authStatus = {
-        userId: req.header("x-user-id") || "guest",
+      (req as typeof req & { authStatus: { isAuthenticated: boolean; userId?: string } }).authStatus = {
+        isAuthenticated: !!req.header("x-user-id"),
+        userId: req.header("x-user-id"),
       };
       next();
     });
@@ -49,6 +50,14 @@ describe("todo API", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("rejects unauthenticated requests before accessing todo data", async () => {
+    const response = await fetch(baseUrl);
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ success: false, error: "Not authenticated" });
+    expect(mockedStorage.getTodoItems).not.toHaveBeenCalled();
   });
 
   it("lists tasks for the authenticated user and supports completed filtering", async () => {
@@ -96,5 +105,18 @@ describe("todo API", () => {
 
     expect(response.status).toBe(200);
     expect(mockedStorage.reorderTodoItems).toHaveBeenCalledWith("user-123", [{ id: "task-1", priority: 8 }]);
+  });
+
+  it("updates the priority of an existing task", async () => {
+    mockedStorage.updateTodoItem.mockResolvedValue({ id: "task-1", priority: 8 });
+
+    const response = await fetch(`${baseUrl}/task-1`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-id": "user-123" },
+      body: JSON.stringify({ priority: 8 }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(mockedStorage.updateTodoItem).toHaveBeenCalledWith("task-1", "user-123", { priority: 8 });
   });
 });
