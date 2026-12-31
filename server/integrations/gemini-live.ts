@@ -340,7 +340,7 @@ export async function createLiveSession(
 export async function sendAudio(
   sessionId: string,
   audioData: Buffer | string,
-  mimeType: string = "audio/pcm"
+  mimeType: string = "audio/pcm;rate=16000"
 ): Promise<{ success: boolean; error?: string }> {
   const liveSession = activeSessions.get(sessionId);
   
@@ -353,28 +353,35 @@ export async function sendAudio(
 
   try {
     const data = typeof audioData === "string" ? audioData : audioData.toString("base64");
-    
-    // Handle new SDK structure where session.conn.send is used
-    if (liveSession.session.conn) {
-        const msg = {
-            realtime_input: {
-                media_chunks: [
-                    {
-                        mime_type: mimeType,
-                        data: data
-                    }
-                ]
-            }
-        };
-        liveSession.session.conn.send(JSON.stringify(msg));
-    } else if (typeof liveSession.session.send === 'function') {
-        // Fallback to old method if available
-        await liveSession.session.send({
+    const normalizedMimeType =
+      mimeType === "audio/pcm" ? "audio/pcm;rate=16000" : mimeType;
+
+    // Prefer the official @google/genai SDK method so Vertex AI & Gemini Live
+    // receive the exact camelCase `realtimeInput.audio` wire format.
+    if (typeof liveSession.session.sendRealtimeInput === "function") {
+      liveSession.session.sendRealtimeInput({
+        audio: {
           data,
-          mimeType
-        });
+          mimeType: normalizedMimeType,
+        },
+      });
+    } else if (liveSession.session.conn) {
+      const msg = {
+        realtimeInput: {
+          audio: {
+            mimeType: normalizedMimeType,
+            data,
+          },
+        },
+      };
+      liveSession.session.conn.send(JSON.stringify(msg));
+    } else if (typeof liveSession.session.send === "function") {
+      await liveSession.session.send({
+        data,
+        mimeType: normalizedMimeType,
+      });
     } else {
-        throw new Error("Session does not support sending audio");
+      throw new Error("Session does not support sending audio");
     }
 
     return { success: true };
