@@ -14,7 +14,7 @@ import { setupAuth } from "./routes/auth.js";
 import { WebSocketServer } from "ws";
 import { setupLiveWebSocket } from "./websocket-live.js";
 import { setupTerminalWebSocket } from "./websocket-terminal.js";
-import { setupTwilioWebSocket } from "./websocket-twilio.js";
+import { setupCompanionWebSocket } from "./websocket-companion.js";
 import { setupExtensionWebSocket } from "./websocket-extension.js";
 import { setupVSCodeWebSocket } from "./websocket-vscode.js";
 import { desktopService } from "./services/desktop-service.js";
@@ -42,8 +42,8 @@ app.use((req, res, next) => {
 });
 
 app.use("/api/speech/transcribe", express.json({ limit: "14mb" }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ extended: false, limit: "50mb" }));
 
 // app.use(session({ ... })) REMOVED: Session is handled in setupAuth inside registerRoutes
 // to ensure we use the Postgres-backed session store and avoid double-init.
@@ -64,12 +64,11 @@ async function startServer() {
 
 
   
-  // Set up Twilio WebSocket for live phone conversations
-  setupTwilioWebSocket(server);
   setupExtensionWebSocket(server);
   setupVSCodeWebSocket(server);
   setupLiveWebSocket(server);
   setupTerminalWebSocket(server);
+  setupCompanionWebSocket(server);
 
   // --- REGISTER API ROUTES BEFORE MIDDLEWARE ---
   try {
@@ -146,7 +145,7 @@ async function startServer() {
   server.listen(PORT, "0.0.0.0", async () => {
     // Start Desktop Capture (if explicitly enabled)
     if (process.env.ENABLE_DESKTOP_AGENT === 'true') {
-        console.log("🖥️ [Boot] Starting Desktop Agent Service...");
+        console.log("🖥️ [Boot] Starting legacy local desktop capture...");
         desktopService.startCapture();
     }
 
@@ -171,6 +170,5 @@ async function startServer() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     startServer();
 }
-
 
 

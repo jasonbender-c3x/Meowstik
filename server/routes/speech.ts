@@ -1,9 +1,25 @@
 
 import { Router } from "express";
-import { rateLimit } from "express-rate-limit";
+import rateLimit from "express-rate-limit";
 import { asyncHandler, badRequest } from "./middleware";
+import { isAuthenticated } from "../googleAuth";
+import { LocalTtsError, synthesizeLocalSpeech } from "../integrations/local-tts";
 
 const router = Router();
+const localTtsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many local TTS requests" },
+});
+const transcriptionLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many transcription requests" },
+});
 
 router.get(
   "/status",
@@ -15,13 +31,14 @@ router.get(
 
 router.post(
   "/transcribe",
-  rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false }),
+  isAuthenticated,
+  transcriptionLimiter,
   asyncHandler(async (req, res) => {
     const { speechService } = await import("../services/speech");
-    const { audioBase64, mimeType, language } = req.body;
-    if (typeof audioBase64 !== "string" || !audioBase64 ||
-        typeof mimeType !== "string" || !mimeType ||
-        (language !== undefined && (typeof language !== "string" || !/^[a-zA-Z0-9-]{1,35}$/.test(language)))) {
+    const { audioBase64, mimeType, language } = req.body ?? {};
+    if (typeof audioBase64 !== "string" || !audioBase64
+      || typeof mimeType !== "string" || !mimeType
+      || (language !== undefined && (typeof language !== "string" || !/^[a-zA-Z0-9-]{1,35}$/.test(language)))) {
       throw badRequest("Valid audioBase64, mimeType, and optional language are required");
     }
     const result = await speechService.transcribe({
@@ -34,9 +51,9 @@ router.post(
 );
 
 const generateTTS = asyncHandler(async (req, res) => {
-  const { text, speakers, voice, model } = req.body;
+  const { text, speakers, voice, provider } = req.body;
   
-  if (!text) {
+  if (typeof text !== "string" || !text.trim()) {
     throw badRequest("text is required");
   }
   
@@ -51,15 +68,17 @@ const generateTTS = asyncHandler(async (req, res) => {
     speakersList = [{ voice: "Kore" }];
   }
   
-  // TTS provider is always Google Chirp 3 HD (server/integrations/expressive-tts).
-  // ElevenLabs was removed wholesale; there is no provider switch anymore.
-  // A `provider` field in the request body, if sent by older clients, is ignored.
-  const { generateMultiSpeakerAudio } = await import("../integrations/expressive-tts");
-  const result = await generateMultiSpeakerAudio({
-    text,
-    speakers: speakersList,
-    model: model || "flash"
-  });
+  const { selectTTSProvider, synthesizeSpeech } = await import("../integrations/voice-synthesis");
+  let selectedProvider;
+  try {
+    const authenticated = !!(req as any).authStatus?.isAuthenticated;
+    selectedProvider = selectTTSProvider(provider ?? (authenticated ? undefined : "google"), authenticated);
+  } catch (error) {
+    res.status((req as any).authStatus?.isAuthenticated ? 400 : 401).json({ error: (error as Error).message });
+    return;
+  }
+  const { parseVoiceStyle } = await import("../services/style-parser");
+  const result = await synthesizeSpeech(parseVoiceStyle(text), speakersList[0]?.voice, selectedProvider);
   
   if (!result.success) {
     res.status(400).json({ error: result.error });
@@ -72,13 +91,39 @@ const generateTTS = asyncHandler(async (req, res) => {
 router.post("/tts", generateTTS);
 router.post("/generate", generateTTS);
 
+router.post(
+  "/local",
+  isAuthenticated,
+  localTtsLimiter,
+  asyncHandler(async (req, res) => {
+    const text = req.body?.text;
+    if (typeof text !== "string" || !text.trim()) {
+      throw badRequest("text is required");
+    }
+
+    const controller = new AbortController();
+    res.once("close", () => {
+      if (!res.writableEnded) controller.abort();
+    });
+
+    try {
+      const audio = await synthesizeLocalSpeech(text, controller.signal);
+      res.json({ audioBase64: audio.toString("base64"), mimeType: "audio/wav" });
+    } catch (error) {
+      if (error instanceof LocalTtsError) {
+        res.status(error.statusCode).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  }),
+);
+
 router.get(
   "/voices",
   asyncHandler(async (_req, res) => {
-    // Google Chirp 3 HD is the only voice set (see expressive-tts.ts).
     const { getAvailableVoices } = await import("../integrations/expressive-tts");
     const voices = getAvailableVoices();
-
     res.json({ voices, provider: "google" });
   })
 );

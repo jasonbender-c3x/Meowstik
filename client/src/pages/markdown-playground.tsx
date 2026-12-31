@@ -1,7 +1,7 @@
 
 /**
  * Markdown Playground Page
- * 
+ *
  * Showcases all enhanced markdown features:
  * - Callout boxes (info, warning, success, error, tip)
  * - Collapsible sections
@@ -269,7 +269,7 @@ export default function MarkdownPlayground() {
                   <div className="border border-border rounded-lg bg-muted/20 p-6 flex flex-col">
                     <h2 className="text-lg font-semibold mb-4">Preview</h2>
                     <p className="text-sm text-muted-foreground mb-4">Live rendered output</p>
-                    <div 
+                    <div
                       className="prose prose-neutral dark:prose-invert max-w-none min-h-[600px] overflow-y-auto"
                       data-testid="markdown-preview"
                     >
@@ -370,7 +370,7 @@ export default function MarkdownPlayground() {
                     This feedback system is the backbone for AI evolution. User feedback is collected,
                     analyzed, and used to generate improvement suggestions.
                   </p>
-                  
+
                   <div className="space-y-6">
                     {/* Sample AI Response */}
                     <div className="bg-muted/50 rounded-lg p-6">
@@ -382,7 +382,7 @@ export default function MarkdownPlayground() {
                       </div>
                       <div className="prose prose-neutral dark:prose-invert max-w-none mb-4">
                         <p>
-                          Here's an example AI response that you can provide feedback on. 
+                          Here&apos;s an example AI response that you can provide feedback on.
                           The feedback system allows you to:
                         </p>
                         <ul>
@@ -396,9 +396,9 @@ export default function MarkdownPlayground() {
                           This feedback will be used to improve future responses through the evolution system.
                         </p>
                       </div>
-                      
+
                       <div className="border-t pt-4">
-                        <FeedbackPanel 
+                        <FeedbackPanel
                           messageId="demo-message-1"
                           onSubmit={(feedback) => {
                             console.log("Demo feedback:", feedback);

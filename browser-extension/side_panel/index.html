@@ -10,18 +10,29 @@
   <div id="app">
     <header class="header">
       <div class="logo">
-        <span class="logo-icon">🐱</span>
-        <span class="logo-text">Meowstik</span>
+        <button id="companion-avatar-mount" class="companion-avatar-btn" title="Click cat to test lip-sync"></button>
+        <div class="logo-meta">
+          <span class="logo-text">Meowstik</span>
+          <span class="companion-mode-pill" id="companion-mode-badge">Ready</span>
+        </div>
       </div>
       <div class="status" id="connection-status">
         <span class="status-dot disconnected"></span>
         <span class="status-text">Disconnected</span>
       </div>
     </header>
+    <div class="context-gate-bar">
+      <label class="context-gate-toggle">
+        <input type="checkbox" id="share-active-tab-toggle">
+        <span>Share active tab context</span>
+      </label>
+      <span class="context-gate-state" id="share-active-tab-state">Gated</span>
+    </div>
 
     <main class="main">
       <div class="tabs">
         <button class="tab active" data-tab="chat">Chat</button>
+        <button class="tab" data-tab="threads">Threads</button>
         <button class="tab" data-tab="voice">Live Voice</button>
         <button class="tab" data-tab="capture">Screen</button>
         <button class="tab" data-tab="settings">Settings</button>
@@ -37,6 +48,21 @@
               <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
             </svg>
           </button>
+        </div>
+      </div>
+
+      <div class="tab-content hidden" id="threads-tab">
+        <div class="threads-container">
+          <div class="threads-toolbar">
+            <div>
+              <h2>Gemini threads</h2>
+              <p id="threads-status" class="threads-status">Ready to inspect the active tab.</p>
+            </div>
+            <button class="action-btn" id="refresh-threads-btn">Refresh</button>
+          </div>
+          <div id="thread-list" class="thread-list">
+            <div class="capture-placeholder">Open a Gemini Workspace tab, then refresh.</div>
+          </div>
         </div>
       </div>
 

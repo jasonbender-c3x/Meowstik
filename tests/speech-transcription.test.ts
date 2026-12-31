@@ -11,7 +11,7 @@ import { SpeechService } from "../server/services/speech";
 
 describe("cloud speech transcription", () => {
   beforeEach(() => {
-    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    vi.stubEnv("GOOGLE_CLOUD_PROJECT", "test-project");
     generateContent.mockReset();
   });
 
@@ -81,12 +81,31 @@ describe("cloud speech transcription", () => {
   });
 
   it("reports missing configuration and provider failures", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("GOOGLE_CLOUD_PROJECT", "");
     expect((await new SpeechService().transcribe({ audioBase64: "YQ==", mimeType: "audio/webm" })).error)
-      .toContain("GEMINI_API_KEY");
-    vi.stubEnv("GEMINI_API_KEY", "test-key");
+      .toContain("Vertex AI");
+    vi.stubEnv("GOOGLE_CLOUD_PROJECT", "test-project");
     generateContent.mockRejectedValue(new Error("provider details"));
     expect((await new SpeechService().transcribe({ audioBase64: "YQ==", mimeType: "audio/webm" })).error)
       .toBe("Cloud transcription failed. Please try again.");
+  });
+
+  it("accepts codec parameters and normalizes audio MIME types", async () => {
+    generateContent.mockResolvedValue({
+      text: JSON.stringify({ segments: [{ speakerId: "speaker-a", text: "Hello." }] }),
+    });
+    await new SpeechService().transcribe({
+      audioBase64: "YXVkaW8=",
+      mimeType: "Audio/WebM;codecs=opus",
+    });
+
+    expect(generateContent).toHaveBeenCalledWith(expect.objectContaining({
+      contents: [expect.objectContaining({
+        parts: [
+          expect.any(Object),
+          { inlineData: { mimeType: "audio/webm", data: "YXVkaW8=" } },
+        ],
+      })],
+    }));
   });
 });

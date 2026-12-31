@@ -5,7 +5,7 @@
  * =============================================================================
  *
  * High-quality TTS using Google Cloud Text-to-Speech API, Chirp 3 HD voices.
- * This is the ONLY voice path. ElevenLabs was removed wholesale.
+ * The default voice path; the optional ElevenLabs adapter is separate.
  * Free tier: 1M characters/month (vs Gemini TTS's 100/day limit)
  *
  * STYLE FLOW — the [style: ...] tag is parsed EXACTLY ONCE, upstream, by

@@ -66,7 +66,7 @@ export function ChatMessageList({
             <ChatMessage
               id={msg.id}
               chatId={currentChatId || undefined}
-              role={msg.role as "user" | "ai"}
+              messageRole={msg.role as "user" | "ai"}
               content={msg.content}
               metadata={(msg as any).metadata}
               createdAt={msg.createdAt}
@@ -76,7 +76,9 @@ export function ChatMessageList({
         );
       })}
 
-      {isLoading && <ChatMessage role="ai" content="" isThinking={true} />}
+      {isLoading && (!messages.length || messages[messages.length - 1].role === "user" ||
+        !messages[messages.length - 1].content) &&
+        <ChatMessage messageRole="ai" content="" isThinking={true} />}
 
       <div ref={scrollRef} className="h-4" />
     </div>

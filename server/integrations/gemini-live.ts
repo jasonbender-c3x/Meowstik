@@ -16,23 +16,28 @@
  * - Transcript streaming alongside audio
  * 
  * Models:
- * - Gemini 2.5: gemini-2.5-flash-native-audio-preview-12-2025 (audio only, working)
- * - Gemini 3.0: gemini-3-flash-preview (audio + video streaming)
+ * - Gemini 2.5: gemini-live-2.5-flash-native-audio (Vertex AI native audio)
+ * - Gemini 3.0: gemini-3-flash-preview (audio + video streaming, opt-in)
  * Audio Format: 16-bit PCM, 16kHz input / 24kHz output
  */
 
-import { GoogleGenAI, Modality } from "@google/genai";
+import { Modality } from "@google/genai";
 import { DEFAULT_TTS_VOICE } from "./expressive-tts";
 import { EventEmitter } from "events";
+import { createGoogleGenAI, isVertexAIConfigured } from "../services/google-genai";
+import { nativeBrowserSessionService } from "../services/native-browser-session";
 
 export interface LiveSessionConfig {
   systemInstruction?: string;
   voiceName?: string;
   language?: string;
   enableComputerUse?: boolean; // Enable Computer Use tools for desktop control
+  enableServerTools?: boolean; // Enable authenticated search, file, and terminal tools
   enableVideoStreaming?: boolean; // Enable continuous video streaming (Gemini 3.0 only)
   useGemini3?: boolean; // Use Gemini 3.0 model instead of 2.5
   tools?: any[]; // Additional custom tools
+  ownerId?: string;
+  nativeBrowserSessionId?: string;
 }
 
 export interface LiveCloseInfo {
@@ -54,11 +59,37 @@ export interface LiveSession {
 
 const activeSessions = new Map<string, LiveSession>();
 
+export function getLiveSessionOwner(sessionId: string): string | undefined {
+  return activeSessions.get(sessionId)?.config.ownerId;
+}
+
+export function getLiveSessionBrowserSessionId(sessionId: string): string | undefined {
+  return activeSessions.get(sessionId)?.config.nativeBrowserSessionId;
+}
+
+export function buildFunctionResponseMessage(
+  functionName: string,
+  functionCallId: string | undefined,
+  result: unknown,
+): object {
+  return {
+    tool_response: {
+      function_responses: [{
+        id: functionCallId,
+        name: functionName,
+        response: { result },
+      }],
+    },
+  };
+}
+
 const DEFAULT_SYSTEM_INSTRUCTION = `You are Meowstik, a helpful and friendly AI assistant. 
 You are having a real-time voice conversation. Be concise and natural in your responses.
 Respond conversationally as if speaking to a friend. Avoid long lists or overly formal language.`;
 
 const DEFAULT_VOICE = DEFAULT_TTS_VOICE;
+export const LIVE_AUDIO_MODEL = "gemini-live-2.5-flash-native-audio";
+export const LIVE_GEMINI3_MODEL = "gemini-3-flash-preview";
 
 const COMPUTER_USE_SYSTEM_INSTRUCTION = `
 
@@ -73,14 +104,28 @@ You have computer control capabilities. You can see the user's screen and contro
 
 Use these tools to help the user accomplish tasks hands-free through voice commands.`;
 
+const SERVER_TOOLS_SYSTEM_INSTRUCTION = `
+
+You also have authenticated server tools for voice requests:
+- web_search: Search the web
+- get: Read a server-side file
+- put: Write a server-side file
+- append: Append to a server-side diary/log file
+- terminal: Run a server-side terminal command
+
+Only use file and terminal tools when the user explicitly asks you to inspect or change server files or run a command.`;
+
 function buildSystemInstructionText(config: LiveSessionConfig = {}) {
   const instruction = config.systemInstruction || DEFAULT_SYSTEM_INSTRUCTION;
 
   if (!config.enableComputerUse) {
-    return instruction;
+    return config.enableServerTools
+      ? `${instruction}${SERVER_TOOLS_SYSTEM_INSTRUCTION}`
+      : instruction;
   }
 
-  return `${instruction}${COMPUTER_USE_SYSTEM_INSTRUCTION}`;
+  return `${instruction}${COMPUTER_USE_SYSTEM_INSTRUCTION}` +
+    (config.enableServerTools ? SERVER_TOOLS_SYSTEM_INSTRUCTION : "");
 }
 
 export function buildLiveSessionRequestConfig(config: LiveSessionConfig = {}) {
@@ -157,6 +202,10 @@ function getInactiveSessionError(liveSession: LiveSession): string {
     : closeMessage;
 }
 
+export function getLiveModelName(config: LiveSessionConfig = {}): string {
+  return config.useGemini3 ? LIVE_GEMINI3_MODEL : LIVE_AUDIO_MODEL;
+}
+
 /**
  * Create a new Gemini Live session
  */
@@ -164,17 +213,15 @@ export async function createLiveSession(
   sessionId: string,
   config: LiveSessionConfig = {}
 ): Promise<{ success: boolean; error?: string }> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  
-  if (!apiKey) {
+  if (!isVertexAIConfigured()) {
     return {
       success: false,
-      error: "GEMINI_API_KEY is not configured"
+      error: "Vertex AI is not configured"
     };
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = createGoogleGenAI();
     const sessionConfig = buildLiveSessionRequestConfig(config);
 
     // Add video streaming support for Gemini 3.0 (Project Ghost)
@@ -194,6 +241,15 @@ export async function createLiveSession(
       sessionConfig.tools = computerUseTools;
     }
 
+    if (config.enableServerTools) {
+      const { geminiFunctionDeclarations } = await import("../gemini-tools");
+      const serverToolNames = new Set(["web_search", "get", "put", "append", "terminal"]);
+      const serverTools = geminiFunctionDeclarations.filter(tool =>
+        serverToolNames.has(tool.name ?? "")
+      );
+      sessionConfig.tools = [...(sessionConfig.tools || []), ...serverTools];
+    }
+
     // Add any additional custom tools
     if (config.tools && config.tools.length > 0) {
       if (!sessionConfig.tools) {
@@ -202,8 +258,9 @@ export async function createLiveSession(
       sessionConfig.tools.push(...config.tools);
     }
 
-    // Select model based on configuration
-    const modelName = "gemini-3-flash-preview";
+    // Native-audio 2.5 is the supported default for live voice. Gemini 3 is
+    // retained for callers that explicitly opt into its video-capable path.
+    const modelName = getLiveModelName(config);
 
     const emitter = new EventEmitter();
 
@@ -283,7 +340,7 @@ export async function createLiveSession(
 export async function sendAudio(
   sessionId: string,
   audioData: Buffer | string,
-  mimeType: string = "audio/pcm"
+  mimeType: string = "audio/pcm;rate=16000"
 ): Promise<{ success: boolean; error?: string }> {
   const liveSession = activeSessions.get(sessionId);
   
@@ -296,28 +353,35 @@ export async function sendAudio(
 
   try {
     const data = typeof audioData === "string" ? audioData : audioData.toString("base64");
-    
-    // Handle new SDK structure where session.conn.send is used
-    if (liveSession.session.conn) {
-        const msg = {
-            realtime_input: {
-                media_chunks: [
-                    {
-                        mime_type: mimeType,
-                        data: data
-                    }
-                ]
-            }
-        };
-        liveSession.session.conn.send(JSON.stringify(msg));
-    } else if (typeof liveSession.session.send === 'function') {
-        // Fallback to old method if available
-        await liveSession.session.send({
+    const normalizedMimeType =
+      mimeType === "audio/pcm" ? "audio/pcm;rate=16000" : mimeType;
+
+    // Prefer the official @google/genai SDK method so Vertex AI & Gemini Live
+    // receive the exact camelCase `realtimeInput.audio` wire format.
+    if (typeof liveSession.session.sendRealtimeInput === "function") {
+      liveSession.session.sendRealtimeInput({
+        audio: {
           data,
-          mimeType
-        });
+          mimeType: normalizedMimeType,
+        },
+      });
+    } else if (liveSession.session.conn) {
+      const msg = {
+        realtimeInput: {
+          audio: {
+            mimeType: normalizedMimeType,
+            data,
+          },
+        },
+      };
+      liveSession.session.conn.send(JSON.stringify(msg));
+    } else if (typeof liveSession.session.send === "function") {
+      await liveSession.session.send({
+        data,
+        mimeType: normalizedMimeType,
+      });
     } else {
-        throw new Error("Session does not support sending audio");
+      throw new Error("Session does not support sending audio");
     }
 
     return { success: true };
@@ -539,6 +603,7 @@ export async function* receiveResponses(
                                   yield { 
                                       type: "functionCall", 
                                       functionCall: {
+                                          id: part.functionCall.id,
                                           name: part.functionCall.name,
                                           args: part.functionCall.args
                                       }
@@ -554,6 +619,7 @@ export async function* receiveResponses(
                               yield {
                                   type: "functionCall",
                                   functionCall: {
+                                      id: call.id,
                                       name: call.name,
                                       args: call.args
                                   }
@@ -596,6 +662,7 @@ export async function* receiveResponses(
                 yield { 
                   type: "functionCall", 
                   functionCall: {
+                    id: part.functionCall.id,
                     name: part.functionCall.name,
                     args: part.functionCall.args
                   }
@@ -718,6 +785,7 @@ export async function updateSystemInstruction(
 export async function sendFunctionResult(
   sessionId: string,
   functionName: string,
+  functionCallId: string | undefined,
   result: any
 ): Promise<{ success: boolean; error?: string }> {
   const liveSession = activeSessions.get(sessionId);
@@ -728,16 +796,7 @@ export async function sendFunctionResult(
 
   try {
     if (liveSession.session.conn) {
-        const msg = {
-            tool_response: {
-                function_responses: [
-                    {
-                        name: functionName,
-                        response: { result }
-                    }
-                ]
-            }
-        };
+        const msg = buildFunctionResponseMessage(functionName, functionCallId, result);
         liveSession.session.conn.send(JSON.stringify(msg));
     } else {
         await liveSession.session.send({
@@ -777,6 +836,12 @@ export async function closeLiveSession(
     }
     liveSession.isActive = false;
     activeSessions.delete(sessionId);
+    if (liveSession.config.nativeBrowserSessionId && liveSession.config.ownerId) {
+      await nativeBrowserSessionService.closeSession(
+        liveSession.config.nativeBrowserSessionId,
+        liveSession.config.ownerId,
+      );
+    }
     
     console.log(`[Gemini Live] Closed session: ${sessionId}`);
     

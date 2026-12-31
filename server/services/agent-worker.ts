@@ -13,16 +13,17 @@
  * - Health monitoring with heartbeat
  */
 
-import { GoogleGenAI, Type } from "@google/genai";
+import { type GoogleGenAI, Type } from "@google/genai";
 import { getDb } from "../db";
 import { agentWorkers, agentJobs, type AgentWorker, type AgentJob } from "@shared/schema";
 import { eq, sql } from "drizzle-orm";
 import type { JobPayload } from "./job-queue";
+import { createGoogleGenAI, isVertexAIConfigured } from "./google-genai";
 import { orchestrationLogger } from "./orchestration-logger";
 
 export interface WorkerConfig {
   name: string;
-  model: "gemini-2.5-pro" | "gemini-1.5-pro";
+  model: "gemini-3.1-pro-preview" | "gemini-3.5-flash-lite";
   maxConcurrency: number;
   heartbeatIntervalMs: number;
 }
@@ -36,7 +37,7 @@ export interface JobExecutionResult {
 
 const DEFAULT_CONFIG: WorkerConfig = {
   name: "agent-worker",
-  model: "gemini-2.5-pro",
+  model: "gemini-3.1-pro-preview",
   maxConcurrency: 1,
   heartbeatIntervalMs: 30000,
 };
@@ -53,12 +54,11 @@ class AgentWorkerService {
   }
 
   async initialize(): Promise<string> {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new Error("GEMINI_API_KEY not configured");
+    if (!isVertexAIConfigured()) {
+      throw new Error("Vertex AI is not configured");
     }
 
-    this.ai = new GoogleGenAI({ apiKey });
+    this.ai = createGoogleGenAI();
 
     const [worker] = await getDb().insert(agentWorkers).values({
       name: this.config.name,
@@ -68,17 +68,16 @@ class AgentWorkerService {
       activeJobs: 0,
     }).returning();
 
-    const workerId = worker.id;
-    this.workerId = workerId;
+    this.workerId = worker.id;
     this.isRunning = true;
     this.startHeartbeat();
 
     orchestrationLogger.info("agent", "Worker initialized", {
-      agentId: workerId,
+      agentId: worker.id,
       data: { workerName: this.config.name },
     });
-    console.log(`[AgentWorker] Initialized worker ${workerId} (${this.config.name})`);
-    return workerId;
+    console.log(`[AgentWorker] Initialized worker ${this.workerId} (${this.config.name})`);
+    return this.workerId!;
   }
 
   async shutdown(): Promise<void> {
@@ -136,10 +135,7 @@ class AgentWorkerService {
     const logContext = {
       agentId: this.workerId,
       taskId: job.id,
-      data: {
-        workerName: this.config.name,
-        jobType: job.type,
-      },
+      data: { workerName: this.config.name, jobType: job.type },
     };
     orchestrationLogger.info("agent", "Worker started job", logContext);
 
@@ -172,11 +168,11 @@ class AgentWorkerService {
         })
         .where(eq(agentWorkers.id, this.workerId));
 
-      if (result.error) {
-        orchestrationLogger.warn("agent", "Worker failed job", logContext);
-      } else {
-        orchestrationLogger.info("agent", "Worker completed job", logContext);
-      }
+      orchestrationLogger.info(
+        "agent",
+        result.error ? "Worker failed job" : "Worker completed job",
+        logContext,
+      );
       return result;
 
     } catch (error) {

@@ -66,26 +66,22 @@ import { ScrollArea } from "@/components/ui/scroll-area";
  * - History: Activity menu item
  * - Sparkles: AI branding (unused)
  */
-import { 
-  Plus, 
-  MessageSquare, 
-  Settings, 
-  HelpCircle, 
-  Menu, 
+import {
+  Plus,
+  MessageSquare,
+  Settings,
+  HelpCircle,
   X,
   History,
   Sparkles,
   PanelLeftClose,
   PanelLeft,
   Bug,
-  Terminal,
-  Code,
   Music,
   Mic,
   Image,
   Cloud,
   FileCode,
-  TestTube,
   Globe,
   Radio,
   RefreshCw,
@@ -95,9 +91,14 @@ import {
   LogOut,
   User,
   Info,
-  Search,
-  Phone,
-  ListTodo
+  BookOpen,
+  Rocket,
+  Server,
+  Shield,
+  FileText,
+  GitBranch,
+  Save,
+  Search
 } from "lucide-react";
 
 import { useAppSession } from "@/hooks/use-app-session";
@@ -108,7 +109,6 @@ import { Link, useLocation } from "wouter";
 /**
  * Meowstic logo image asset
  */
-import logo from "@assets/generated_images/cute_cat_logo_icon.png";
 
 /**
  * Chat type from shared schema
@@ -118,7 +118,7 @@ import type { Chat } from "@shared/schema";
 /**
  * date-fns utility for relative time formatting
  */
-import { formatDistanceToNow } from "date-fns";
+
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -126,7 +126,7 @@ import { formatDistanceToNow } from "date-fns";
 
 /**
  * Props for the Sidebar component
- * 
+ *
  * @property {boolean} isOpen - Whether sidebar is visible (mobile only)
  * @property {(open: boolean) => void} setIsOpen - Toggle sidebar visibility
  * @property {() => void} onNewChat - Callback to create a new chat
@@ -151,21 +151,21 @@ interface SidebarProps {
 
 /**
  * Sidebar Component - Chat History Navigation
- * 
+ *
  * A responsive sidebar that provides navigation through chat history.
  * On mobile, it slides in from the left with a backdrop overlay.
  * On desktop (lg breakpoint), it's always visible.
- * 
+ *
  * Features:
  * - Time-based grouping (Today, Yesterday, Previous 7 Days, Older)
  * - Active chat highlighting
  * - Smooth slide-in animation for mobile
  * - Scrollable chat list with custom scrollbar
  * - Footer with help, activity, and settings
- * 
+ *
  * @param {SidebarProps} props - Component properties
  * @returns {JSX.Element} The sidebar component
- * 
+ *
  * @example
  * <Sidebar
  *   isOpen={isSidebarOpen}
@@ -178,24 +178,24 @@ interface SidebarProps {
  */
 export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, onChatSelect, isCollapsed, setIsCollapsed }: SidebarProps) {
   const [location] = useLocation();
-  const { liveMode, revision, uiRevision, refresh, isLoading, googleConnected, githubConnected } = useAppSession();
+  const { liveMode, revision, refresh, isLoading, googleConnected, githubConnected } = useAppSession();
   const { user, isAuthenticated } = useAuth();
-  
+
   // Track if we're on desktop (lg breakpoint = 1024px)
   const [isDesktop, setIsDesktop] = useState(false);
-  
+
   useEffect(() => {
     const mediaQuery = window.matchMedia("(min-width: 1024px)");
     setIsDesktop(mediaQuery.matches);
-    
+
     const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
     mediaQuery.addEventListener("change", handler);
     return () => mediaQuery.removeEventListener("change", handler);
   }, []);
-  
+
   // Only apply collapsed state on desktop - mobile always shows full sidebar
   const effectiveCollapsed = isDesktop && isCollapsed;
-  
+
   // ===========================================================================
   // EVENT HANDLERS
   // ===========================================================================
@@ -203,7 +203,7 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
   /**
    * Handle chat item click
    * Selects the chat and closes the sidebar on mobile
-   * 
+   *
    * @param {string} chatId - ID of the clicked chat
    */
   const handleChatClick = (chatId: string) => {
@@ -217,13 +217,13 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
 
   /**
    * Group chats by time period
-   * 
+   *
    * Categorizes chats into 4 groups based on their updatedAt timestamp:
    * - Today: Updated within last 24 hours
    * - Yesterday: Updated 24-48 hours ago
    * - Previous 7 Days: Updated 2-7 days ago
    * - Older: Updated more than 7 days ago
-   * 
+   *
    * @returns {Object} Object with arrays for each time period
    */
   const groupChatsByDate = () => {
@@ -264,12 +264,12 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
 
   return (
     <>
-      {/* 
+      {/*
        * Mobile Overlay Backdrop
        * Semi-transparent background that closes sidebar when clicked
        * Only visible on mobile (hidden on lg+)
        */}
-      <div 
+      <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
         className={cn(
           "fixed inset-0 bg-background/80 backdrop-blur-sm z-40 lg:hidden",
           isOpen ? "block" : "hidden"
@@ -277,13 +277,13 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
         onClick={() => setIsOpen(false)}
       />
 
-      {/* 
+      {/*
        * Sidebar Container
        * Fixed position on mobile, static on desktop
        * Slides in/out on mobile with transform animation
        * Collapsible on desktop (w-72 expanded, w-16 collapsed)
        */}
-      <div 
+      <div
         className={cn(
           "fixed inset-y-0 left-0 z-50 bg-secondary/30 border-r border-border backdrop-blur-xl transform transition-all duration-300 ease-in-out lg:translate-x-0 lg:static lg:h-screen flex flex-col",
           isOpen ? "translate-x-0" : "-translate-x-full",
@@ -292,7 +292,7 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
           effectiveCollapsed && "lg:w-16"
         )}
       >
-        {/* 
+        {/*
          * Header Section
          * Contains close button (mobile), logo/branding, and collapse toggle (desktop)
          */}
@@ -300,7 +300,7 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setIsOpen(false)}>
             <X className="h-5 w-5" />
           </Button>
-          
+
           <Link href="/">
             <div className={cn("flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity", effectiveCollapsed ? "px-0" : "px-2")}>
                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-purple-500 flex items-center justify-center text-white shadow-sm">
@@ -309,10 +309,10 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                {!effectiveCollapsed && <span className="font-bold text-lg tracking-tight">Meowstik</span>}
             </div>
           </Link>
-          
-          <Button 
-            variant="ghost" 
-            size="icon" 
+
+          <Button
+            variant="ghost"
+            size="icon"
             className={cn("hidden lg:flex rounded-full h-8 w-8 hover:bg-muted/50", effectiveCollapsed && "absolute right-2 top-4")}
             onClick={() => setIsCollapsed(!effectiveCollapsed)}
           >
@@ -321,7 +321,7 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
         </div>
 
         <div className={cn("mb-6 mt-2", effectiveCollapsed ? "px-3" : "px-4")}>
-          <Button 
+          <Button
             onClick={onNewChat}
             className={cn(
               "rounded-full bg-muted/40 text-foreground hover:bg-muted/80 border-none shadow-none transition-all flex items-center",
@@ -334,14 +334,14 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
           </Button>
         </div>
 
-        {/* 
+        {/*
          * Main Content Area (Scrollable)
          * Contains both chat history and footer tools in a single scrollable area
          * to accommodate many navigation items on any screen size.
          */}
         <ScrollArea className="flex-1">
           <div className={cn("space-y-6 py-2", effectiveCollapsed ? "px-2" : "px-4")}>
-            
+
             {/* TODAY section */}
             {today.length > 0 && (
               <div>
@@ -367,7 +367,7 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                 </div>
               </div>
             )}
-            
+
             {/* YESTERDAY section */}
             {yesterday.length > 0 && (
               <div>
@@ -450,12 +450,12 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
             <div className="border-t border-border/50 pt-4 mt-4">
               {/* AI Studio Section Header */}
               {!effectiveCollapsed && <h3 className="text-xs font-semibold text-muted-foreground mb-2 px-2">AI Studio</h3>}
-              
+
               <div className="space-y-1">
                 {/* Image Studio Button */}
                 <Link href="/image">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -468,11 +468,11 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                     {!effectiveCollapsed && "Image Studio"}
                   </Button>
                 </Link>
-                
+
                 {/* Music Generation Button */}
                 <Link href="/music">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -485,11 +485,11 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                     {!effectiveCollapsed && "Music Generation"}
                   </Button>
                 </Link>
-                
+
                 {/* Speech Generation Button */}
                 <Link href="/speech">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -502,28 +502,28 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                     {!effectiveCollapsed && "Speech Generation"}
                   </Button>
                 </Link>
-                
-                {/* AI Desktop Collaboration Button */}
-                <Link href="/collaborate">
-                  <Button 
-                    variant="ghost" 
+
+                {/* Live Mode Button */}
+                <Link href="/live-mode">
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/collaborate" && "bg-secondary/50 text-foreground"
+                      location === "/live-mode" && "bg-secondary/50 text-foreground"
                     )}
-                    title={effectiveCollapsed ? "Collaborate" : undefined}
-                    data-testid="button-collaborate"
+                    title={effectiveCollapsed ? "Live Mode" : undefined}
+                    data-testid="button-live-mode"
                   >
                     <Radio className="h-4 w-4" />
-                    {!effectiveCollapsed && "Collaborate"}
+                    {!effectiveCollapsed && "Live Mode"}
                   </Button>
                 </Link>
 
                 {/* Google Services Button */}
                 <Link href="/google">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -536,82 +536,30 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                     {!effectiveCollapsed && "Google Services"}
                   </Button>
                 </Link>
-                
+
                 {/* Tools Section Header */}
                 {!effectiveCollapsed && <h3 className="text-xs font-semibold text-muted-foreground mb-2 mt-4 px-2">Tools</h3>}
-                
-                {/* Python Sandbox Button */}
-                <Link href="/python">
-                  <Button 
-                    variant="ghost" 
+
+                <Link href="/read-to-me">
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/python" && "bg-secondary/50 text-foreground"
+                      location === "/read-to-me" && "bg-secondary/50 text-foreground"
                     )}
-                    title={effectiveCollapsed ? "Python Sandbox" : undefined}
-                    data-testid="button-python"
+                    title={effectiveCollapsed ? "Read to Me" : undefined}
+                    data-testid="button-read-to-me"
                   >
-                    <FileCode className="h-4 w-4" />
-                    {!effectiveCollapsed && "Python Sandbox"}
+                    <BookOpen className="h-4 w-4" />
+                    {!effectiveCollapsed && "Read to Me"}
                   </Button>
                 </Link>
-                
-                {/* Playwright Testing Button */}
-                <Link href="/testing">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/testing" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Playwright Testing" : undefined}
-                    data-testid="button-testing"
-                  >
-                    <TestTube className="h-4 w-4" />
-                    {!effectiveCollapsed && "Playwright Testing"}
-                  </Button>
-                </Link>
-                
-                {/* Web Search Button */}
-                <Link href="/search">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/search" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Web Search" : undefined}
-                    data-testid="button-web-search"
-                  >
-                    <Globe className="h-4 w-4" />
-                    {!effectiveCollapsed && "Web Search"}
-                  </Button>
-                </Link>
-                
-                {/* Communications Button (SMS, Voice Calls) */}
-                <Link href="/communications">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/communications" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Communications" : undefined}
-                    data-testid="button-communications"
-                  >
-                    <Phone className="h-4 w-4" />
-                    {!effectiveCollapsed && "Communications"}
-                  </Button>
-                </Link>
-                
+
                 {/* About Button */}
                 <Link href="/landing">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -624,11 +572,11 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                     {!effectiveCollapsed && "About Meowstik"}
                   </Button>
                 </Link>
-                
+
                 {/* Help & FAQ Button */}
                 <Link href="/help">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -641,45 +589,171 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                     {!effectiveCollapsed && "Help & FAQ"}
                   </Button>
                 </Link>
-                
-                {/* Editor Button */}
-                <Link href="/editor">
-                  <Button 
-                    variant="ghost" 
+
+                <Link href="/runtime">
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/editor" && "bg-secondary/50 text-foreground"
+                      location === "/runtime" && "bg-secondary/50 text-foreground"
                     )}
-                    title={effectiveCollapsed ? "Editor" : undefined}
-                    data-testid="button-editor"
+                    title={effectiveCollapsed ? "Runtime" : undefined}
+                    data-testid="button-runtime"
                   >
-                    <Code className="h-4 w-4" />
-                    {!effectiveCollapsed && "Editor"}
+                    <Server className="h-4 w-4" />
+                    {!effectiveCollapsed && "Runtime"}
                   </Button>
                 </Link>
-                
-                {/* Terminal Button */}
-                <Link href="/terminal">
-                  <Button 
-                    variant="ghost" 
+
+                <Link href="/publishing">
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/terminal" && "bg-secondary/50 text-foreground"
+                      location === "/publishing" && "bg-secondary/50 text-foreground"
                     )}
-                    title={effectiveCollapsed ? "Terminal" : undefined}
-                    data-testid="button-terminal"
+                    title={effectiveCollapsed ? "Publishing" : undefined}
+                    data-testid="button-publishing"
                   >
-                    <Terminal className="h-4 w-4" />
-                    {!effectiveCollapsed && "Terminal"}
+                    <Rocket className="h-4 w-4" />
+                    {!effectiveCollapsed && "Publishing"}
                   </Button>
                 </Link>
-                
+
+                <Link href="/deployments">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/deployments" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Deployments" : undefined}
+                    data-testid="button-deployments"
+                  >
+                    <History className="h-4 w-4" />
+                    {!effectiveCollapsed && "Deployments"}
+                  </Button>
+                </Link>
+
+                <Link href="/networking">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/networking" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Networking" : undefined}
+                    data-testid="button-networking"
+                  >
+                    <Globe className="h-4 w-4" />
+                    {!effectiveCollapsed && "Networking"}
+                  </Button>
+                </Link>
+
+                <Link href="/domains">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/domains" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Domain Search" : undefined}
+                    data-testid="button-domains"
+                  >
+                    <Search className="h-4 w-4" />
+                    {!effectiveCollapsed && "Domain Search"}
+                  </Button>
+                </Link>
+
+                <Link href="/snapshots">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/snapshots" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Snapshots" : undefined}
+                    data-testid="button-snapshots"
+                  >
+                    <Save className="h-4 w-4" />
+                    {!effectiveCollapsed && "Snapshots"}
+                  </Button>
+                </Link>
+
+                <Link href="/mcp-inspector">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/mcp-inspector" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "MCP Inspector" : undefined}
+                    data-testid="button-mcp-inspector"
+                  >
+                    <Server className="h-4 w-4" />
+                    {!effectiveCollapsed && "MCP Inspector"}
+                  </Button>
+                </Link>
+
+                <Link href="/environment">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/environment" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Environment" : undefined}
+                    data-testid="button-environment"
+                  >
+                    <Shield className="h-4 w-4" />
+                    {!effectiveCollapsed && "Environment"}
+                  </Button>
+                </Link>
+
+                <Link href="/logs">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/logs" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Logs" : undefined}
+                    data-testid="button-logs"
+                  >
+                    <FileText className="h-4 w-4" />
+                    {!effectiveCollapsed && "Logs"}
+                  </Button>
+                </Link>
+
+                <Link href="/git">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/git" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Git" : undefined}
+                    data-testid="button-git"
+                  >
+                    <GitBranch className="h-4 w-4" />
+                    {!effectiveCollapsed && "Git"}
+                  </Button>
+                </Link>
+
                 {/* Debug Button (was Activity) */}
                 <Link href="/debug">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -695,8 +769,8 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
 
                 {/* Database Explorer Button */}
                 <Link href="/database">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -714,8 +788,8 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
 
                 {/* Evolution Engine Button */}
                 <Link href="/evolution">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -726,6 +800,23 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   >
                     <RefreshCw className="h-4 w-4" />
                     {!effectiveCollapsed && "Evolution Engine"}
+                  </Button>
+                </Link>
+
+                {/* Experiments Arena Button */}
+                <Link href="/experiments">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "font-normal text-muted-foreground hover:text-foreground",
+                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
+                      location === "/experiments" && "bg-secondary/50 text-foreground"
+                    )}
+                    title={effectiveCollapsed ? "Experiments Arena" : undefined}
+                    data-testid="button-experiments"
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    {!effectiveCollapsed && "Experiments Arena"}
                   </Button>
                 </Link>
 
@@ -746,27 +837,25 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   </Button>
                 </Link>
 
-                {/* Tasks Button */}
-                <Link href="/todos">
+                <Link href="/thoughts">
                   <Button
                     variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/todos" && "bg-secondary/50 text-foreground"
+                      location === "/thoughts" && "bg-secondary/50 text-foreground"
                     )}
-                    title={effectiveCollapsed ? "Tasks" : undefined}
-                    data-testid="button-todos"
+                    title={effectiveCollapsed ? "Thought buckets" : undefined}
                   >
-                    <ListTodo className="h-4 w-4" />
-                    {!effectiveCollapsed && "Tasks"}
+                    <Brain className="h-4 w-4" />
+                    {!effectiveCollapsed && "Thought buckets"}
                   </Button>
                 </Link>
 
                 {/* Task Queue Button */}
                 <Link href="/queue">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -782,8 +871,8 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
 
                 {/* Schedules & Triggers Button */}
                 <Link href="/schedules">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -799,8 +888,8 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
 
                 {/* Knowledge Ingestion Button */}
                 <Link href="/knowledge">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -816,8 +905,8 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
 
                 {/* Markdown Playground Button */}
                 <Link href="/markdown">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -833,8 +922,8 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
 
                 {/* Browser Button */}
                 <Link href="/browser">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -850,8 +939,8 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
 
                 {/* Live Voice Button */}
                 <Link href="/live">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -865,27 +954,10 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   </Button>
                 </Link>
 
-                {/* Install & Agent Button */}
-                <Link href="/install">
-                  <Button 
-                    variant="ghost" 
-                    className={cn(
-                      "font-normal text-muted-foreground hover:text-foreground",
-                      effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
-                      location === "/install" && "bg-secondary/50 text-foreground"
-                    )}
-                    title={effectiveCollapsed ? "Install Agent" : undefined}
-                    data-testid="button-install"
-                  >
-                    <Cloud className="h-4 w-4" />
-                    {!effectiveCollapsed && "Install Agent"}
-                  </Button>
-                </Link>
-                
                 {/* Settings Button */}
                 <Link href="/settings">
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     className={cn(
                       "font-normal text-muted-foreground hover:text-foreground",
                       effectiveCollapsed ? "w-12 h-9 p-0 justify-center" : "w-full justify-start gap-3",
@@ -902,7 +974,7 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
             </div>
           </div>
         </ScrollArea>
-        
+
         {/* Status Bar - ALWAYS VISIBLE at bottom, outside ScrollArea */}
         <div className={cn("border-t border-border/50 shrink-0", effectiveCollapsed ? "p-2" : "p-4")}>
           {!effectiveCollapsed && (
@@ -951,15 +1023,15 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                   </>
                 )}
               </div>
-              
+
               <div className="flex items-center gap-2">
                 <Button
                   variant="ghost"
                   size="sm"
                   className={cn(
                     "h-7 px-2 text-xs gap-1.5",
-                    liveMode 
-                      ? "text-green-500 hover:text-green-400" 
+                    liveMode
+                      ? "text-green-500 hover:text-green-400"
                       : "text-amber-500 hover:text-amber-400"
                   )}
                   onClick={refresh}
@@ -986,21 +1058,21 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
                 </span>
               </div>
               <div className="flex items-center gap-2 text-xs">
-                <div 
+                <div
                   className={cn(
                     "w-2 h-2 rounded-full",
-                    googleConnected 
-                      ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.5)]" 
+                    googleConnected
+                      ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.5)]"
                       : "bg-muted-foreground/40"
                   )}
                   title={googleConnected ? "Google Connected" : "Google Not Connected"}
                 />
                 <span className="text-muted-foreground/60">Google</span>
-                <div 
+                <div
                   className={cn(
                     "w-2 h-2 rounded-full ml-2",
-                    githubConnected 
-                      ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.5)]" 
+                    githubConnected
+                      ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.5)]"
                       : "bg-muted-foreground/40"
                   )}
                   title={githubConnected ? "GitHub Connected" : "GitHub Not Connected"}
@@ -1060,6 +1132,3 @@ export function Sidebar({ isOpen, setIsOpen, onNewChat, chats, currentChatId, on
     </>
   );
 }
-
-
-

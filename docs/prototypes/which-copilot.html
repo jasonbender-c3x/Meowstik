@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which Copilot do I install?</title>
+<style>
+:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;margin:0;padding:32px;line-height:1.5;font-size:20px}
+main{max-width:860px;margin:auto}h1{font-size:44px;line-height:1.1}.card{border:2px solid #888;border-radius:16px;padding:20px;margin:20px 0}
+code{font-size:24px;font-weight:700;word-break:break-all}.yes{border-color:#2a7}.no{border-color:#c55;opacity:.92}
+.small{font-size:16px;opacity:.8}button{font-size:18px;padding:8px 14px;border-radius:10px;cursor:pointer}
+</style></head><body><main>
+<h1>Which Copilot do I install?</h1>
+<p>Three different things share the name. Only one is the terminal agent.</p>
+
+<section class="card yes"><h2>✅ The one you want: Copilot CLI</h2>
+<p>Command name: <code>copilot</code>. It works in a project folder, reads and edits files, runs commands with your approval, and can open pull requests.</p>
+<p><strong>Mac or Linux, easiest:</strong></p><p><code id="c1">curl -fsSL https://gh.io/copilot-install | bash</code> <button onclick="navigator.clipboard.writeText(document.getElementById('c1').textContent)">Copy</button></p>
+<p><strong>Any system with Node.js 22+:</strong></p><p><code id="c2">npm install -g @github/copilot</code> <button onclick="navigator.clipboard.writeText(document.getElementById('c2').textContent)">Copy</button></p>
+<p><strong>Windows:</strong></p><p><code id="c3">winget install GitHub.Copilot</code> <button onclick="navigator.clipboard.writeText(document.getElementById('c3').textContent)">Copy</button></p>
+<p>Then go to your project folder, run <code>copilot</code>, and sign in with <code>/login</code>. You need a GitHub Copilot plan; usage draws on AI credits.</p></section>
+
+<section class="card"><h2>🔧 Also useful: <code>gh</code>, the GitHub CLI</h2>
+<p>Not an AI. It is GitHub from the terminal: issues, pull requests, repos. Install it separately if you want it. Typing <code>gh copilot</code> nowadays just offers to install/launch the real Copilot CLI above.</p></section>
+
+<section class="card no"><h2>🚫 Not this: the old <code>gh copilot</code> extension</h2>
+<p>Old guides show <code>gh copilot suggest</code> and <code>gh copilot explain</code>. That extension was retired in October 2025. If a tutorial tells you to install <code>github/gh-copilot</code>, the tutorial is out of date.</p></section>
+
+<section class="card"><h2>☁️ And the cloud one</h2>
+<p><strong>Copilot cloud agent</strong> runs on GitHub's computers when you assign it an issue; it opens a draft pull request in the background. Nothing to install — that's the one Jason assigns Meowstik issues to. The CLI above is its sibling on your own machine.</p></section>
+
+<p class="small">Prototype made 2026-12-20. Commands checked against current GitHub Copilot CLI install documentation summaries that evening. Galatea builds pages like this; Copilot wires them into the repo.</p>
+</main></body></html>

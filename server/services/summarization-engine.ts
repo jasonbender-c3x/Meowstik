@@ -10,13 +10,13 @@
  *   → Pattern analysis → Evolution suggestions (Evolution Engine)
  */
 
-import { GoogleGenAI } from "@google/genai";
 import { storage } from "../storage";
 import { type Feedback } from "@shared/schema";
+import { createGoogleGenAI } from "./google-genai";
 
-const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const genAI = createGoogleGenAI();
 
-const MODEL = "gemini-2.0-flash";
+const MODEL = "gemini-3.5-flash-lite";
 
 export interface ConversationSummary {
   chatId: string;

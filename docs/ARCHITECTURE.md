@@ -1,5 +1,11 @@
 # Architecture
 
+Thought bucket capture is an explicit, authenticated `/api/thoughts` flow.
+Submitted text is sent to Vertex AI for itemization, then the original source
+and owner-scoped bucket items are stored together in SQLite. The list only
+joins sources belonging to the current user; it does not create GitHub issues.
+Apply schema updates with `pnpm run db:push` before using the feature.
+
 Meowstik uses a hub-and-spoke architecture. The **server** is the single orchestration point — it runs the AI inference pipeline, dispatches tool calls, manages state, and coordinates all connected agents.
 
 ---
@@ -14,6 +20,8 @@ graph TD
     subgraph "Server Core"
         Server --> Gemini[Google Gemini AI]
         Server --> TTS[Google Cloud TTS\nChirp3-HD]
+        Server --> ElevenLabs[ElevenLabs TTS\noptional personas]
+        Server --> LocalTTS[Optional Piper CPU TTS]
         Server --> DB[(SQLite Database\nbetter-sqlite3 + Drizzle ORM)]
         Server --> Memory[logs/Short_Term_Memory.md\nFile-based session memory]
         Server --> Dispatcher[Tool Dispatcher\nserver/services/tool-dispatcher.ts]
@@ -45,6 +53,13 @@ graph TD
 
 ## Request Lifecycle
 
+The MCP Inspector uses `/api/mcp-inspector` separately from the chat tool
+dispatcher. The API requires an authenticated administrator, uses CSRF
+protection for discovery and execution, and exposes only registered server
+metadata. It delegates to the existing server-side MCP clients; tool arguments
+and results are not persisted by the inspector. MCP servers may have shared
+state and credentials and can perform external or local actions.
+
 Every chat message goes through this pipeline:
 
 ```mermaid
@@ -71,10 +86,86 @@ sequenceDiagram
     S-->>C: SSE: done
 ```
 
-The JIT endpoints are separate from this chat path: the chat handler uses the
-Gemini declarations in `server/gemini-tools.ts` and dispatches calls through
-`server/services/tool-dispatcher.ts`. It does not currently request a JIT
-prediction or inject a JIT-filtered manifest.
+The chat handler selects request-scoped declarations through
+`getJitToolDeclarations` in `server/gemini-tools-guest.ts` and dispatches calls
+through `server/services/tool-dispatcher.ts`. The separate `/api/jit/*`
+endpoints also expose predictions and compressed manifests.
+
+Optional model-authored next-turn bridge blocks are filtered incrementally from
+chat text before streaming and persistence. Valid lines are sent in the final
+event and held only in the browser's per-chat, single-use, five-minute cache.
+On the next send, speech uses the existing TTS queue and is interrupted when
+non-thinking response text or audio arrives. Thinking text remains visible but
+does not interrupt the bridge or enter streamed speech.
+
+Route registration is split by domain. `server/routes.ts` installs the
+non-blocking `checkAuthStatus` middleware before registering the chat, debug,
+and utility route groups; the modular API router is mounted afterward.
+`server/routes/chats.ts` owns chat CRUD, message metadata, and SSE handling.
+Context projection, Gemini stream collection, and message persistence with
+recall ingestion are factored into `chat-context.ts` and `chat-pipeline.ts`.
+Tool execution still sits in the SSE handler because it interleaves dispatcher
+calls with stream events, speech delivery, and continuation-loop state.
+
+`server/routes/debug.ts` owns client error reporting and debug/LLM endpoints.
+The persistent LLM list remains registered before the `:id` route, preserving
+its prior matching and access behavior. The otherwise-shadowed statistics
+endpoint is now registered before `:id` and requires an authenticated
+administrator, matching the MCP inspector's role check;
+no access policy was changed for the other debug handlers. Duplicate cleanup
+registration was removed while retaining the previously active `daysOld`
+parameter behavior.
+
+Google Workspace API mounts are grouped, in their original order, by
+`server/routes/workspace.ts`. JIT, codebase analysis, browser loading, and
+documentation serving are grouped in `server/routes/utility.ts`; their paths
+and registration order are unchanged.
+
+`checkAuthStatus` attaches a user ID but does not itself enforce resource
+ownership. Existing chat routes that address a chat by ID do not check that
+the chat belongs to the authenticated user. Guest chats have nullable owners
+and no per-session owner key, so this route split does not add incomplete
+ownership checks that would either break guest access or treat all guests as
+isolated. Do not interpret this refactor as establishing per-chat ownership
+authorization.
+
+## Domain Search Flow
+
+Authenticated users can submit a domain to `POST /api/domains/search` from the
+`/domains` page. The server validates and normalizes the name, queries public
+RDAP registration data, and—when `GODADDY_API_TOKEN` is configured—requests
+GoDaddy availability, valuation, and available alternatives. Provider failures
+are reported independently so RDAP results remain useful when GoDaddy is
+unavailable. The `domain_search` Gemini/JIT tool uses the same service; neither
+path registers domains or exposes RDAP registrant contact data.
+
+Read to Me sends narration text to `/api/speech/tts`. The client decodes the
+returned audio and uses the AudioContext playback clock and decoded duration to
+estimate word timing from syllable counts. No alignment timestamps are returned
+by the provider or sent to the server.
+
+The experiments arena is separate from chat: the browser sends one authenticated,
+CSRF-protected and rate-limited request per turn to `/api/experiments/turn`.
+The experiment CSRF token endpoint is excluded from the service-worker cache.
+The server validates bounded prompt and transcript data and calls Vertex AI
+without tools, chat history, or persistent experiment storage. The browser
+alternates the two configurations and stops after the requested turn limit or
+when the user stops it; an already submitted provider request may still finish.
+
+Google Cloud Chirp 3 HD audio remains the primary voice path. If a client needs
+fallback speech, it can request optional Piper synthesis from the Meowstik
+server; Piper runs on that server's CPU, and the client falls back to browser
+Web Speech when Piper is not configured or synthesis fails.
+
+Chat voice input records locally with `MediaRecorder` while browser
+`SpeechRecognition` provides an editable draft and detects wake/send phrases.
+Five-minute recording segments are held in the browser and uploaded to
+`POST /api/speech/transcribe` only when the user stops recording or sends a
+voice turn. The authenticated server route applies a per-IP rate limit and a
+10 MB per-segment bound before batch Gemini transcription; it does not persist
+the audio. A separate
+pluggable trigger-monitor interface watches for short playback commands, with
+browser `SpeechRecognition` as the default implementation.
 
 ---
 
@@ -84,12 +175,20 @@ prediction or inject a JIT-filtered manifest.
 Meowstik/
 ├── server/                     # Express backend (port 5000)
 │   ├── index.ts                # App entry point
-│   ├── routes.ts               # All HTTP routes (~2300 lines)
+│   ├── routes.ts               # Middleware and route-group registration
+│   ├── routes/                 # Domain route modules
+│   │   ├── chats.ts            # Chat CRUD and streaming
+│   │   ├── chat-context.ts     # Context window and Gemini history projection
+│   │   ├── chat-pipeline.ts    # Stream collection and persistence/recall stage
+│   │   ├── debug.ts            # Client errors and diagnostics
+│   │   ├── utility.ts          # JIT, codebase, browser, and docs endpoints
+│   │   └── workspace.ts        # Google Workspace API mounts
 │   ├── storage.ts              # Database abstraction (Drizzle ORM)
 │   ├── db.ts                   # SQLite connection
 │   ├── gemini-tools.ts         # Tool declarations for Gemini function calling
 │   ├── integrations/           # Third-party service connectors
 │   │   ├── expressive-tts.ts   # Google Cloud TTS (Chirp3-HD)
+│   │   ├── voice-synthesis.ts  # Provider selection and ElevenLabs personas
 │   │   ├── gemini-live.ts      # Gemini Live streaming API
 │   │   ├── gmail.ts            # Gmail API
 │   │   ├── google-calendar.ts  # Calendar API
@@ -115,7 +214,15 @@ Meowstik/
 │   ├── src/components/         # UI components
 │   └── src/hooks/              # React hooks
 ├── shared/                     # Shared types between server + client
-│   └── schema.ts               # Drizzle table definitions + Zod schemas
+│   ├── schema.ts               # Backwards-compatible schema barrel
+│   └── schema/                 # Domain tables, Zod schemas, and types
+│       ├── users.ts
+│       ├── chats.ts
+│       ├── tasks.ts
+│       ├── media.ts
+│       ├── integrations.ts
+│       ├── constants.ts
+│       └── index.ts            # Drizzle schema and public re-exports
 ├── desktop-app/                # Electron desktop application
 ├── browser-extension/          # Chrome extension
 ├── vscode-extension/           # VS Code extension
@@ -204,11 +311,12 @@ manifest rather than a reduced general-only tool list.
 
 ## Prompt Assembly
 
-The system prompt is assembled dynamically per request by `server/services/prompt-composer.ts`:
+`server/services/prompt-composer.ts` separates system instructions from changing request context:
 
-1. Agent identity, environment metadata, core directives, personality, and tool instructions
+1. System instructions: agent identity, core directives, personality, tool and verbosity instructions
 2. The active user's default/active user-agent personality and prompt overrides, when configured
-3. Conversation history and processed attachments for the current request
+3. User-side context: environment and current time, memory, execution attention, to-dos, recall, family context, and thoughts forward
+4. Conversation history, client errors, and attachments remain in message contents, not system instructions
 
 Branding is applied to the core directives and personality text; tool instructions
 are inserted without branding so repository-specific tool identifiers remain fixed.
@@ -258,7 +366,7 @@ Meowstik has **two distinct memory layers** that serve different purposes:
 **Location:** `logs/Short_Term_Memory.md`  
 **Managed by:** `server/services/prompt-composer.ts`
 
-This is a human-readable markdown file that is loaded verbatim into the system prompt on every turn. The AI can write to it (and other `logs/` files) to persist context across sessions.
+This is a human-readable markdown file loaded into user-side context on each turn, with long files truncated to recent lines. The AI can write to it (and other `logs/` files) to persist context across sessions.
 
 ```
 logs/
@@ -271,7 +379,7 @@ logs/
 **How it works:**
 1. On each request, `prompt-composer.ts` reads `Short_Term_Memory.md`
 2. If `STM_APPEND.md` exists, its contents are appended to `Short_Term_Memory.md` and it is deleted
-3. Both the memory and cache are included in the assembled system prompt
+3. Both the memory and cache are included in user-side context
 
 **What the AI stores here:** user preferences, ongoing tasks, names, facts the user wants remembered, session continuity notes.
 

@@ -35,6 +35,7 @@
  */
 
 import { GoogleGenAI } from "@google/genai";
+import { createGoogleGenAI, isVertexAIConfigured } from "./google-genai";
 
 const MAX_AUDIO_SIZE_BYTES = 10 * 1024 * 1024; // 10MB limit for audio uploads
 
@@ -82,12 +83,11 @@ export class SpeechService {
   private isAvailable: boolean = false;
 
   constructor() {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (apiKey) {
-      this.genAI = new GoogleGenAI({ apiKey });
+    if (isVertexAIConfigured()) {
+      this.genAI = createGoogleGenAI();
       this.isAvailable = true;
     } else {
-      console.warn("[SpeechService] GEMINI_API_KEY not found - transcription unavailable");
+      console.warn("[SpeechService] Vertex AI not configured - transcription will rely on frontend");
     }
   }
 
@@ -97,7 +97,7 @@ export class SpeechService {
   getServiceStatus(): ServiceStatus {
     return {
       available: this.isAvailable,
-      reason: this.isAvailable ? undefined : "GEMINI_API_KEY not configured"
+      reason: this.isAvailable ? undefined : "Vertex AI not configured"
     };
   }
 
@@ -111,8 +111,9 @@ export class SpeechService {
       return `Audio file too large: ${(audioSize / 1024 / 1024).toFixed(2)}MB exceeds ${MAX_AUDIO_SIZE_BYTES / 1024 / 1024}MB limit`;
     }
 
+    const normalizedMimeType = mimeType.split(";")[0].trim().toLowerCase();
     const supportedMimeTypes = ["audio/webm", "audio/mp3", "audio/mp4", "audio/wav", "audio/ogg", "audio/mpeg", "audio/aac", "audio/flac"];
-    if (!supportedMimeTypes.includes(mimeType)) {
+    if (!supportedMimeTypes.includes(normalizedMimeType)) {
       return `Unsupported audio format: ${mimeType}`;
     }
 
@@ -130,11 +131,12 @@ export class SpeechService {
       return {
         transcript: "",
         source: "fallback",
-        error: "Cloud transcription unavailable: GEMINI_API_KEY is not configured"
+        error: "Cloud transcription unavailable: Vertex AI is not configured"
       };
     }
 
-    const validationError = this.validateAudioData(request.audioBase64, request.mimeType);
+    const mimeType = request.mimeType.split(";")[0].trim().toLowerCase();
+    const validationError = this.validateAudioData(request.audioBase64, mimeType);
     if (validationError) {
       return {
         transcript: "",
@@ -156,7 +158,7 @@ export class SpeechService {
             { text: prompt },
             {
               inlineData: {
-                mimeType: request.mimeType,
+                mimeType,
                 data: request.audioBase64
               }
             }
@@ -189,8 +191,8 @@ export class SpeechService {
         speakerSegments,
         source: "gemini"
       };
-    } catch (error: any) {
-      console.error("[SpeechService] Transcription error:", error.message);
+    } catch {
+      console.error("[SpeechService] Transcription failed");
       return {
         transcript: "",
         source: "fallback",

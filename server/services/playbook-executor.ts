@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import yaml from 'yaml';
 import { computerUseService, ComputerAction } from './computer-use';
-import { desktopRelayService } from './desktop-relay-service';
+import { nativeBrowserSessionService } from './native-browser-session';
 
 export interface PlaybookStep {
   id: string;
@@ -100,7 +100,7 @@ class PlaybookExecutorService {
   /**
    * Execute the current step of the session
    */
-  async executeCurrentStep(sessionId: string, desktopSessionId: string): Promise<{
+  async executeCurrentStep(sessionId: string, browserSessionId: string, ownerId: string): Promise<{
     step: PlaybookStep;
     action?: ComputerAction;
     requiresConfirmation: boolean;
@@ -126,12 +126,10 @@ class PlaybookExecutorService {
     // Resolve variables in step parameters
     const goal = this.resolveVariables(step.goal, session.variables);
     
-    // Get current screenshot from desktop session
-    const desktopSession = desktopRelayService.getSession(desktopSessionId);
-    if (!desktopSession || !desktopSession.lastFrame) {
-      throw new Error("No active desktop session or frame available");
+    const screenshot = await nativeBrowserSessionService.captureFrame(browserSessionId, ownerId);
+    if (!screenshot) {
+      throw new Error("No active native browser session or frame available");
     }
-    const screenshot = `data:image/png;base64,${desktopSession.lastFrame.data}`;
 
     // If step requires manual confirmation, pause here
     if (step.requires_confirmation) {

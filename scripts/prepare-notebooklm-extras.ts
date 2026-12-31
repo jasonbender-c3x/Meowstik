@@ -17,6 +17,8 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 
 const OUTPUT_DIR = path.resolve(process.cwd(), 'notebooklm-ingest');
+const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
+const MAX_PART_BODY_BYTES = MAX_OUTPUT_BYTES - 1024;
 
 // Ensure output dir exists
 if (!fs.existsSync(OUTPUT_DIR)) {
@@ -26,12 +28,71 @@ if (!fs.existsSync(OUTPUT_DIR)) {
 // =============================================================================
 // 1. HISTORY (Git Log)
 // =============================================================================
+function buildHeader(title: string, partNumber: number, totalParts: number): string {
+  const partLine = totalParts > 1 ? `Part ${partNumber} of ${totalParts}\n` : '';
+  return `${title}\n================================================================================\n${partLine}\n`;
+}
+
+function splitTextByBytes(content: string, maxBytes: number): string[] {
+  if (!content) {
+    return [''];
+  }
+
+  const chunks: string[] = [];
+  let remaining = content;
+  while (remaining.length > 0) {
+    let end = Math.min(remaining.length, maxBytes);
+    let chunk = remaining.slice(0, end);
+    while (chunk.length > 0 && Buffer.byteLength(chunk, 'utf8') > maxBytes) {
+      end -= 1;
+      chunk = remaining.slice(0, end);
+    }
+
+    if (!chunk) {
+      throw new Error('Unable to split content within byte limit');
+    }
+
+    chunks.push(chunk);
+    remaining = remaining.slice(end);
+  }
+
+  return chunks;
+}
+
+function cleanupExistingSplitFiles(filePath: string): void {
+  const directory = path.dirname(filePath);
+  const baseName = path.basename(filePath, '.txt');
+
+  if (!fs.existsSync(directory)) {
+    return;
+  }
+
+  for (const entry of fs.readdirSync(directory)) {
+    if (entry === `${baseName}.txt` || new RegExp(`^${baseName}-\\d{2}\\.txt$`).test(entry)) {
+      fs.rmSync(path.join(directory, entry), { force: true });
+    }
+  }
+}
+
+function writeSplitFile(filePath: string, title: string, content: string): void {
+  cleanupExistingSplitFiles(filePath);
+  const parts = splitTextByBytes(content, MAX_PART_BODY_BYTES);
+  const totalParts = parts.length;
+
+  parts.forEach((part, index) => {
+    const fileName = totalParts === 1
+      ? path.basename(filePath)
+      : `${path.basename(filePath, '.txt')}-${String(index + 1).padStart(2, '0')}.txt`;
+    const outputPath = path.join(path.dirname(filePath), fileName);
+    fs.writeFileSync(outputPath, `${buildHeader(title, index + 1, totalParts)}${part}`);
+  });
+}
+
 function generateHistory() {
   console.log('📜 Generating meowstik_history.txt...');
   const outFile = path.join(OUTPUT_DIR, 'meowstik_history.txt');
   
   try {
-    // UPDATED: No limit (-n removed), showing ALL history
     const log = execSync('git log --pretty=format:"%h - %an, %ar : %s" --stat', { encoding: 'utf8' });
     
     let content = "MEOWSTIK PROJECT HISTORY (FULL)\n";
@@ -40,7 +101,7 @@ function generateHistory() {
     content += "================================================================================\n\n";
     content += log;
     
-    fs.writeFileSync(outFile, content);
+    writeSplitFile(outFile, "MEOWSTIK PROJECT HISTORY (FULL)", content);
     console.log('✅ History generation complete.');
   } catch (error) {
     console.warn('⚠️ Could not generate git history (is this a git repo?)');
@@ -89,7 +150,7 @@ function generateSchema() {
     }
   } catch (e) { /* ignore */ }
 
-  fs.writeFileSync(outFile, content);
+  writeSplitFile(outFile, "MEOWSTIK DATA SCHEMA (The Skeleton)", content);
   console.log('✅ Schema generation complete.');
 }
 
@@ -118,7 +179,7 @@ function generateHealth() {
       content += error.stderr?.toString() || "";
   }
 
-  fs.writeFileSync(outFile, content);
+  writeSplitFile(outFile, "MEOWSTIK PROJECT HEALTH REPORT", content);
   console.log('✅ Health report generated.');
 }
 
@@ -200,7 +261,7 @@ function generateApiStack() {
       }
   }
 
-  fs.writeFileSync(outFile, content);
+  writeSplitFile(outFile, "MEOWSTIK TECH STACK & API REFERENCE", content);
   console.log('✅ API Stack map generated.');
 }
 

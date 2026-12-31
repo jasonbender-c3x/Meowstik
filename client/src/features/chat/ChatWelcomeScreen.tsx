@@ -271,7 +271,7 @@ export function ChatWelcomeScreen({
           <a
             href="https://mail.google.com"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors"
             data-testid="link-gmail"
           >
@@ -280,7 +280,7 @@ export function ChatWelcomeScreen({
           <a
             href="https://calendar.google.com"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors"
             data-testid="link-calendar"
           >
@@ -289,7 +289,7 @@ export function ChatWelcomeScreen({
           <a
             href="https://drive.google.com"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors"
             data-testid="link-drive"
           >
@@ -298,7 +298,7 @@ export function ChatWelcomeScreen({
           <a
             href="https://github.com"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
             className="flex items-center gap-2 px-3 py-2 bg-secondary/30 hover:bg-secondary/60 rounded-lg text-sm transition-colors"
             data-testid="link-github"
           >
