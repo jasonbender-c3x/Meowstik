@@ -13,6 +13,8 @@ import { recognizeFamilyMember } from "../services/family-recognition";
 import { parseVoiceStyle, stripAllVoiceTags } from "../services/style-parser";
 import { sanitizeTextForTTS, splitTextForTTS, type VerbosityMode } from "@shared/tts";
 import { SmallTalkFilter } from "@shared/next-turn-small-talk";
+import { FALLBACK_PROVIDER_IDS, type FallbackProviderId } from "@shared/model-router";
+import { modelRouterService } from "../services/model-router";
 import { buildGeminiHistory, resolveContextTurns } from "./chat-context";
 import { collectGeminiTurn, createMessagePersistenceStage, createToolCalls } from "./chat-pipeline";
 
@@ -682,6 +684,109 @@ export function registerChatRoutes(app: Express): void {
 
       console.log(`[IOLogger] Input logged to: ${inputLogFilename}`);
 
+      // ─────────────────────────────────────────────────────────────────────
+      // STEP 4.5: Local Pre-Flight Classifier & Fallback Provider Routing
+      // Intercepts mature/adult turns or explicit provider prefixes locally
+      // BEFORE touching Google/Vertex servers.
+      // ─────────────────────────────────────────────────────────────────────
+      const requestedProvider =
+        typeof req.body.provider === "string" &&
+        (FALLBACK_PROVIDER_IDS as readonly string[]).includes(req.body.provider)
+          ? (req.body.provider as FallbackProviderId)
+          : undefined;
+
+      const routingDecision = modelRouterService.classifyTurn(userMsgText, {
+        providerOverride: requestedProvider,
+      });
+
+      if (routingDecision.classification.route === "fallback" && routingDecision.target) {
+        const target = routingDecision.target;
+        console.log(
+          `[ModelRouter] Intercepted locally (${routingDecision.classification.category}: ${routingDecision.classification.reason}) -> ${target.providerId}/${target.model}`,
+        );
+
+        let fallbackReply = "";
+        let routingStatus: "routed" | "unconfigured" | "error" = "routed";
+
+        if (!target.configured) {
+          if (routingDecision.config.interceptWhenUnconfigured) {
+            routingStatus = "unconfigured";
+            fallbackReply = modelRouterService.buildUnconfiguredGuidance(target);
+            res.write(`data: ${JSON.stringify({ text: fallbackReply })}\n\n`);
+          }
+        } else {
+          try {
+            const openAiMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+              { role: "system", content: modifiedPrompt.systemPrompt },
+              ...chatMessages
+                .filter((m) => m.id !== savedMessage.id && m.content?.trim())
+                .slice(-24)
+                .map((m) => ({
+                  role: (m.role === "user" ? "user" : "assistant") as "user" | "assistant",
+                  content: m.content,
+                })),
+              { role: "user", content: routingDecision.classification.cleanedMessage },
+            ];
+
+            const streamed = await modelRouterService.streamOpenAICompatible({
+              target,
+              messages: openAiMessages,
+              onToken: (delta) => {
+                res.write(`data: ${JSON.stringify({ text: delta })}\n\n`);
+              },
+            });
+            fallbackReply = streamed.fullText;
+          } catch (fallbackErr: any) {
+            routingStatus = "error";
+            fallbackReply = `Fallback provider **${target.providerName}** (\`${target.model}\`) failed: ${fallbackErr?.message || "Unknown error"}`;
+            res.write(`data: ${JSON.stringify({ text: fallbackReply })}\n\n`);
+          }
+        }
+
+        if (fallbackReply) {
+          const savedFallbackMessage = await persistMessageAndRecall(
+            {
+              chatId: req.params.id,
+              role: "ai",
+              content: fallbackReply,
+              metadata: {
+                routing: {
+                  route: "fallback",
+                  status: routingStatus,
+                  provider: target.providerId,
+                  model: target.model,
+                  category: routingDecision.classification.category,
+                  matchedRule: routingDecision.classification.matchedRule,
+                  reason: routingDecision.classification.reason,
+                },
+              },
+            },
+            recallUserId,
+          );
+
+          res.write(
+            `data: ${JSON.stringify({
+              done: true,
+              routing: {
+                provider: target.providerId,
+                model: target.model,
+                status: routingStatus,
+                category: routingDecision.classification.category,
+              },
+              savedMessage: {
+                id: savedFallbackMessage.id,
+                role: savedFallbackMessage.role,
+                content: savedFallbackMessage.content,
+                createdAt: savedFallbackMessage.createdAt,
+                metadata: savedFallbackMessage.metadata,
+              },
+            })}\n\n`,
+          );
+          res.end();
+          return;
+        }
+      }
+
       const result = await withGeminiRetry(() => genAI.models.generateContentStream({
         model: modelMode,
         config: {
@@ -729,9 +834,11 @@ export function registerChatRoutes(app: Express): void {
       const toolResults: Array<{
         toolId: string;
         type: string;
+        parameters?: Record<string, unknown>;
         success: boolean;
         result?: unknown;
         error?: string;
+        durationMs?: number;
       }> = [];
       // Track cumulative usage across multiple turns/tool calls
       const usageMetadata = {
@@ -821,6 +928,16 @@ export function registerChatRoutes(app: Express): void {
         
         for (const toolCall of toolCalls) {
           console.log(`[Routes] Executing tool call: ${toolCall.type} (${toolCall.id})`);
+          const toolStartedAt = Date.now();
+          res.write(
+            `data: ${JSON.stringify({
+              toolStart: {
+                id: toolCall.id,
+                type: toolCall.type,
+                parameters: toolCall.parameters,
+              },
+            })}\n\n`,
+          );
           try {
             // Pass chatId for tool call logging
             const toolResult = await toolDispatcher.executeToolCall(
@@ -833,12 +950,15 @@ export function registerChatRoutes(app: Express): void {
                 isGuest: authStatus.isGuest,
               },
             );
+            const durationMs = Date.now() - toolStartedAt;
             results.push({
               toolId: toolResult.toolId,
               type: toolResult.type,
+              parameters: toolCall.parameters,
               success: toolResult.success,
               result: toolResult.result,
               error: toolResult.error,
+              durationMs,
             });
 
             // Send tool result to client
@@ -847,9 +967,11 @@ export function registerChatRoutes(app: Express): void {
                 toolResult: {
                   id: toolCall.id,
                   type: toolCall.type,
+                  parameters: toolCall.parameters,
                   success: toolResult.success,
                   result: toolResult.result,
                   error: toolResult.error,
+                  durationMs,
                 },
               })}
 
@@ -987,19 +1109,24 @@ export function registerChatRoutes(app: Express): void {
               toolId: toolCall.id,
               parameters: toolCall.parameters,
             });
+            const durationMs = Date.now() - toolStartedAt;
             results.push({
               toolId: toolCall.id,
               type: toolCall.type,
+              parameters: toolCall.parameters,
               success: false,
               error: err.message,
+              durationMs,
             });
             res.write(
               `data: ${JSON.stringify({
                 toolResult: {
                   id: toolCall.id,
                   type: toolCall.type,
+                  parameters: toolCall.parameters,
                   success: false,
                   error: err.message,
+                  durationMs,
                 },
               })}
 

@@ -89,8 +89,9 @@ export default function LivePage() {
   const speechRecognitionRef = useRef<any>(null);
   // Ref mirror of connectionState so WebSocket callbacks always see the current value
   const connectionStateRef = useRef<ConnectionState>("disconnected");
-  // Ref to startListening so ws.onopen can call the latest version without a circular dep
+  // Ref to startListening / stopListening so ws callbacks always call latest version without circular deps
   const startListeningRef = useRef<(() => Promise<void>) | null>(null);
+  const stopListeningRef = useRef<(() => void) | null>(null);
 
   // Keep connectionStateRef in sync so WS callbacks always have the latest value
   useEffect(() => {
@@ -308,6 +309,7 @@ export default function LivePage() {
 
       ws.onclose = () => {
         console.log("[Live] WebSocket closed");
+        stopListeningRef.current?.();
         // Use ref to avoid stale closure — state captured at callback creation time
         if (connectionStateRef.current === "connected" || connectionStateRef.current === "connecting") {
           setConnectionState("disconnected");
@@ -398,33 +400,30 @@ export default function LivePage() {
       workletNode.port.onmessage = (event) => {
         if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
 
-        // In continuous mode, only send audio when VAD detects speech
-        // In manual mode, always send audio
-        if (!continuousMode || vad.isSpeaking) {
-          // event.data is the ArrayBuffer containing Int16 PCM data
-          const pcmBuffer = event.data;
-          const uint8Array = new Uint8Array(pcmBuffer);
+        // Stream 16kHz PCM continuously while listening so Gemini Live's native
+        // server-side VAD detects speech start/end without stale client VAD closures.
+        const pcmBuffer = event.data;
+        const uint8Array = new Uint8Array(pcmBuffer);
 
-          // Optimized Base64 conversion
-          let binaryString = "";
-          const len = uint8Array.byteLength;
-          const CHUNK_SIZE = 0x8000; // 32KB chunks to avoid stack overflow
+        // Optimized Base64 conversion
+        let binaryString = "";
+        const len = uint8Array.byteLength;
+        const CHUNK_SIZE = 0x8000; // 32KB chunks to avoid stack overflow
 
-          for (let i = 0; i < len; i += CHUNK_SIZE) {
-            binaryString += String.fromCharCode.apply(
-              null,
-              uint8Array.subarray(i, Math.min(i + CHUNK_SIZE, len)) as unknown as number[]
-            );
-          }
-
-          const base64 = btoa(binaryString);
-
-          wsRef.current.send(JSON.stringify({
-            type: "audio",
-            data: base64,
-            mimeType: "audio/pcm",
-          }));
+        for (let i = 0; i < len; i += CHUNK_SIZE) {
+          binaryString += String.fromCharCode.apply(
+            null,
+            uint8Array.subarray(i, Math.min(i + CHUNK_SIZE, len)) as unknown as number[]
+          );
         }
+
+        const base64 = btoa(binaryString);
+
+        wsRef.current.send(JSON.stringify({
+          type: "audio",
+          data: base64,
+          mimeType: "audio/pcm;rate=16000",
+        }));
       };
 
       source.connect(workletNode);
@@ -452,8 +451,12 @@ export default function LivePage() {
   }, [startListening]);
 
   const stopListening = useCallback(() => {
-    // Stop VAD
+    // Stop VAD and browser speech recognition so disconnected sessions never keep transcribing
     vad.stop();
+    if (speechRecognitionRef.current?.isListening) {
+      speechRecognitionRef.current.stop();
+    }
+    setUserInterimTranscript("");
 
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
@@ -469,6 +472,10 @@ export default function LivePage() {
     setIsListening(false);
   }, [vad]);
 
+  useEffect(() => {
+    stopListeningRef.current = stopListening;
+  }, [stopListening]);
+
   const playAudioChunk = useCallback((base64Data: string) => {
     if (isMuted) return;
 
@@ -479,6 +486,9 @@ export default function LivePage() {
       }
 
       const audioContext = playbackContextRef.current;
+      if (audioContext.state === "suspended") {
+        void audioContext.resume();
+      }
 
       const binaryString = atob(base64Data);
       const bytes = new Uint8Array(binaryString.length);
