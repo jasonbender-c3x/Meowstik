@@ -214,7 +214,15 @@ Meowstik/
 │   ├── src/components/         # UI components
 │   └── src/hooks/              # React hooks
 ├── shared/                     # Shared types between server + client
-│   └── schema.ts               # Drizzle table definitions + Zod schemas
+│   ├── schema.ts               # Backwards-compatible schema barrel
+│   └── schema/                 # Domain tables, Zod schemas, and types
+│       ├── users.ts
+│       ├── chats.ts
+│       ├── tasks.ts
+│       ├── media.ts
+│       ├── integrations.ts
+│       ├── constants.ts
+│       └── index.ts            # Drizzle schema and public re-exports
 ├── desktop-app/                # Electron desktop application
 ├── browser-extension/          # Chrome extension
 ├── vscode-extension/           # VS Code extension
