@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { sqliteTable, text, integer, blob, index } from "drizzle-orm/sqlite-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { DEFAULT_AGENT_NAME, DEFAULT_BRAND_COLOR, DEFAULT_DISPLAY_NAME } from "./constants";
 
 export const sessions = sqliteTable(
   "sessions",

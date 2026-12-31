@@ -4,7 +4,7 @@ import { sqliteTable, text, integer, blob, index } from "drizzle-orm/sqlite-core
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users } from "./users";
-import { chats } from "./chats";
+import { chats, messages } from "./chats";
 
 // =============================================================================
 // TOOL TASKS SYSTEM
