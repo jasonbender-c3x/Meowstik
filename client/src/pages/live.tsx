@@ -33,6 +33,8 @@ import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useVoiceActivityDetection } from "@/hooks/use-voice-activity-detection";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
+import { companionBus } from "@/lib/companion-bus";
+import { synthesizeSpeechCadence } from "@shared/companion-protocol";
 
 interface TranscriptEntry {
   id: string;
@@ -94,6 +96,39 @@ export default function LivePage() {
   useEffect(() => {
     connectionStateRef.current = connectionState;
   }, [connectionState]);
+
+  // Mirror Gemini Live session state & synthetic lip-sync into the global cat companion
+  useEffect(() => {
+    if (connectionState === "connecting") {
+      companionBus.setActivity("live", "thinking", "Connecting live voice…");
+    } else if (isSpeaking) {
+      companionBus.setActivity("live", "speaking", "Live voice speaking…");
+    } else if (connectionState === "connected" && isListening && !isMuted) {
+      companionBus.setActivity("live", "listening", "Live voice listening…");
+    } else {
+      companionBus.clearActivity("live");
+    }
+    return () => {
+      companionBus.clearActivity("live");
+    };
+  }, [connectionState, isSpeaking, isListening, isMuted]);
+
+  useEffect(() => {
+    if (!isSpeaking) return;
+    let rafId: number | null = null;
+    const started = performance.now();
+    const tick = (now: number) => {
+      if (companionBus.getLipSync().source !== "analyser") {
+        companionBus.setLipSync(synthesizeSpeechCadence(now - started));
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      companionBus.resetLipSync();
+    };
+  }, [isSpeaking]);
 
   const addTranscriptEntry = useCallback((speaker: "user" | "ai", text: string) => {
     const entry: TranscriptEntry = {

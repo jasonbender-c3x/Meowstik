@@ -198,7 +198,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       window.speechSynthesis.cancel();
     }
     lipSyncRef.current?.stop();
-    companionBus.setMode("idle", "");
+    companionBus.clearActivity("tts", "");
     setIsSpeaking(false);
     setIsPaused(false);
     setIsUsingBrowserTTS(false);
@@ -228,6 +228,8 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       progressTimerRef.current = null;
     }
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    lipSyncRef.current?.stop();
+    companionBus.clearActivity("tts", "");
     setIsSpeaking(false);
     setIsPaused(false);
     setIsUsingBrowserTTS(false);
@@ -276,7 +278,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
           lipSync.startSynthetic();
         }
         activeSourceRef.current = source;
-        companionBus.setMode("speaking", "Speaking…");
+        companionBus.setActivity("tts", "speaking", "Speaking…");
         setIsSpeaking(true);
 
         source.onended = () => {
@@ -289,7 +291,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
               progressTimerRef.current = null;
             }
             lipSync.stop();
-            companionBus.setMode("idle", "");
+            companionBus.clearActivity("tts", "");
             setIsSpeaking(false);
           }
           resolve(true);
@@ -308,7 +310,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       console.error("[TTS] HD Playback failed:", mimeType || "audio/mpeg", err);
       if (isCurrent()) {
         lipSyncRef.current?.stop();
-        companionBus.setMode("idle", "");
+        companionBus.clearActivity("tts", "");
         setIsSpeaking(false);
       }
       return false;
@@ -338,12 +340,12 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       utterance.onstart = () => {
         setIsSpeaking(true);
         setIsUsingBrowserTTS(true);
-        companionBus.setMode("speaking", "Speaking…");
+        companionBus.setActivity("tts", "speaking", "Speaking…");
         getOrCreateLipSync().startSynthetic();
       };
       utterance.onend = () => {
         lipSyncRef.current?.stop();
-        companionBus.setMode("idle", "");
+        companionBus.clearActivity("tts", "");
         setIsSpeaking(false);
         setIsUsingBrowserTTS(false);
         resolve(true);
@@ -351,7 +353,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
       utterance.onerror = (event) => {
         console.error("[TTS] Browser fallback failed:", event.error);
         lipSyncRef.current?.stop();
-        companionBus.setMode("idle", "");
+        companionBus.clearActivity("tts", "");
         setIsSpeaking(false);
         setIsUsingBrowserTTS(false);
         resolve(false);
@@ -510,7 +512,7 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     if (audioContextRef.current) audioContextRef.current.suspend();
     if (window.speechSynthesis.speaking) window.speechSynthesis.pause();
     lipSyncRef.current?.stop();
-    companionBus.setMode("idle", "Paused");
+    companionBus.clearActivity("tts", "Paused");
     setIsPaused(true);
   }, []);
 
@@ -518,10 +520,10 @@ export function TTSProvider({ children }: { children: ReactNode }) {
     if (audioContextRef.current) audioContextRef.current.resume();
     if (window.speechSynthesis.paused) window.speechSynthesis.resume();
     if (activeSourceRef.current) {
-      companionBus.setMode("speaking", "Speaking…");
+      companionBus.setActivity("tts", "speaking", "Speaking…");
       getOrCreateLipSync().startAnalyser();
     } else if (window.speechSynthesis.speaking) {
-      companionBus.setMode("speaking", "Speaking…");
+      companionBus.setActivity("tts", "speaking", "Speaking…");
       getOrCreateLipSync().startSynthetic();
     }
     setIsPaused(false);

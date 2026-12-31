@@ -69,6 +69,7 @@ import { Mic, MicOff, Send, Paperclip, Monitor, X, Camera, Folder } from "lucide
 import { useVoice } from "@/hooks/use-voice";
 import { transcribeVoiceRecording, useVoiceRecording } from "@/hooks/use-voice-recording";
 import { useTTS } from "@/contexts/tts-context";
+import { companionBus } from "@/lib/companion-bus";
 import { detectMagicPhraseEvents, stripMagicPhraseCommands } from "@/features/chat/magicPhrases";
 import {
   classifyVoiceCommand,
@@ -370,7 +371,12 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
       const segments = await stopRecording();
       clearRecording();
       if (!segments.length) return sourceTranscript;
-      return await transcribeVoiceRecording(segments);
+      companionBus.setActivity("voice-stt", "thinking", "Transcribing voice…");
+      try {
+        return await transcribeVoiceRecording(segments);
+      } finally {
+        companionBus.clearActivity("voice-stt");
+      }
     } catch {
       clearRecording();
       toast({
@@ -403,6 +409,24 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
       textareaRef.current.style.height = textareaRef.current.scrollHeight + "px";
     }
   }, [input]);
+
+  /**
+   * Effect: Drive companion "listening" state while mic/voice capture is active
+   */
+  useEffect(() => {
+    if (isListening || isRecording) {
+      companionBus.setActivity(
+        "voice-input",
+        "listening",
+        isRecording ? "Recording voice…" : "Listening…",
+      );
+    } else {
+      companionBus.clearActivity("voice-input");
+    }
+    return () => {
+      companionBus.clearActivity("voice-input");
+    };
+  }, [isListening, isRecording]);
 
   /**
    * Effect: Show voice errors

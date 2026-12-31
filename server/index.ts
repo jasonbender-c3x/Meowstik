@@ -14,6 +14,7 @@ import { setupAuth } from "./routes/auth.js";
 import { WebSocketServer } from "ws";
 import { setupLiveWebSocket } from "./websocket-live.js";
 import { setupTerminalWebSocket } from "./websocket-terminal.js";
+import { setupCompanionWebSocket } from "./websocket-companion.js";
 import { setupExtensionWebSocket } from "./websocket-extension.js";
 import { setupVSCodeWebSocket } from "./websocket-vscode.js";
 import { desktopService } from "./services/desktop-service.js";
@@ -66,6 +67,7 @@ async function startServer() {
   setupVSCodeWebSocket(server);
   setupLiveWebSocket(server);
   setupTerminalWebSocket(server);
+  setupCompanionWebSocket(server);
 
   // --- REGISTER API ROUTES BEFORE MIDDLEWARE ---
   try {

@@ -24,8 +24,8 @@ export interface CompanionLipSyncMetrics {
   viseme: VisemeShape;
   /** Smoothed audio energy in [0, 1] for subtle aura / whisker pulse */
   energy: number;
-  /** True when driven by real Web Audio analyser vs synthetic speech cadence */
-  source: "analyser" | "synthetic" | "silent";
+  /** True when driven by real Web Audio analyser, synthetic cadence, or remote WS relay */
+  source: "analyser" | "synthetic" | "silent" | "remote";
 }
 
 export interface CompanionStateSnapshot {
@@ -112,6 +112,49 @@ export function mapAudioBandToViseme(
   return { mouthOpen, viseme: "small", energy };
 }
 
+export interface CompanionActivityEntry {
+  mode: CompanionMode;
+  subtitle?: string;
+  updatedAt: number;
+}
+
+export const COMPANION_MODE_PRIORITY: Record<CompanionMode, number> = {
+  idle: 0,
+  happy: 1,
+  thinking: 2,
+  listening: 3,
+  speaking: 4,
+  alert: 5,
+};
+
+/**
+ * Resolves multiple concurrent companion activity sources (e.g. chat thinking,
+ * mic listening, TTS speaking, live voice) into a single deterministic mode so
+ * finishing a short TTS bridge returns cleanly to "thinking" instead of "idle".
+ */
+export function resolveCompanionActivity(
+  activities: Iterable<CompanionActivityEntry>,
+): { mode: CompanionMode; subtitle: string } {
+  let winner: CompanionActivityEntry | null = null;
+  for (const entry of activities) {
+    if (!winner) {
+      winner = entry;
+      continue;
+    }
+    const entryRank = COMPANION_MODE_PRIORITY[entry.mode] ?? 0;
+    const winnerRank = COMPANION_MODE_PRIORITY[winner.mode] ?? 0;
+    if (
+      entryRank > winnerRank ||
+      (entryRank === winnerRank && entry.updatedAt >= winner.updatedAt)
+    ) {
+      winner = entry;
+    }
+  }
+  return winner
+    ? { mode: winner.mode, subtitle: winner.subtitle ?? "" }
+    : { mode: "idle", subtitle: "" };
+}
+
 /**
  * Natural syllable-paced synthetic lip-sync fallback when browser
  * `speechSynthesis` plays without exposing raw PCM audio samples.
@@ -141,4 +184,156 @@ export function synthesizeSpeechCadence(
     energy: clamp01(mouthOpen * 0.9),
     source: "synthetic",
   };
+}
+
+export const COMPANION_WS_PATH = "/ws/companion";
+export const COMPANION_LIPSYNC_MIN_INTERVAL_MS = 33;
+
+const VALID_COMPANION_MODES: ReadonlySet<CompanionMode> = new Set([
+  "idle",
+  "listening",
+  "thinking",
+  "speaking",
+  "happy",
+  "alert",
+]);
+
+const VALID_VISEMES: ReadonlySet<VisemeShape> = new Set([
+  "closed",
+  "small",
+  "wide",
+  "open",
+  "round",
+]);
+
+export interface CompanionWireStateMessage {
+  type: "companion:state";
+  senderId: string;
+  mode: CompanionMode;
+  subtitle: string;
+  mouthOpen: number;
+  viseme: VisemeShape;
+  energy: number;
+  updatedAt: number;
+}
+
+export interface CompanionWireLipSyncMessage {
+  type: "companion:lipsync";
+  senderId: string;
+  mouthOpen: number;
+  viseme: VisemeShape;
+  energy: number;
+  updatedAt: number;
+}
+
+export interface CompanionWireHelloMessage {
+  type: "companion:hello";
+  senderId: string;
+  role?: "web" | "kiosk" | "extension" | "wearable";
+}
+
+export type CompanionWireMessage =
+  | CompanionWireStateMessage
+  | CompanionWireLipSyncMessage
+  | CompanionWireHelloMessage;
+
+export function createIdleCompanionWireState(
+  senderId = "server",
+): CompanionWireStateMessage {
+  return {
+    type: "companion:state",
+    senderId,
+    mode: "idle",
+    subtitle: "",
+    mouthOpen: 0,
+    viseme: "closed",
+    energy: 0,
+    updatedAt: Date.now(),
+  };
+}
+
+function sanitizeViseme(value: unknown): VisemeShape {
+  if (typeof value === "string" && VALID_VISEMES.has(value as VisemeShape)) {
+    return value as VisemeShape;
+  }
+  return "closed";
+}
+
+function sanitizeMode(value: unknown): CompanionMode | null {
+  if (typeof value === "string" && VALID_COMPANION_MODES.has(value as CompanionMode)) {
+    return value as CompanionMode;
+  }
+  return null;
+}
+
+export function parseCompanionWireMessage(
+  raw: unknown,
+): CompanionWireMessage | null {
+  let obj: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      obj = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (!obj || typeof obj !== "object") return null;
+  const record = obj as Record<string, unknown>;
+  const type = record.type;
+  const senderId =
+    typeof record.senderId === "string" && record.senderId.trim().length > 0
+      ? record.senderId.slice(0, 80)
+      : "unknown";
+  const updatedAt =
+    typeof record.updatedAt === "number" && Number.isFinite(record.updatedAt)
+      ? record.updatedAt
+      : Date.now();
+
+  if (type === "companion:state") {
+    const mode = sanitizeMode(record.mode);
+    if (!mode) return null;
+    const subtitle =
+      typeof record.subtitle === "string" ? record.subtitle.slice(0, 160) : "";
+    const mouthOpen = mode === "speaking" ? clamp01(Number(record.mouthOpen)) : 0;
+    const energy = mode === "speaking" ? clamp01(Number(record.energy)) : 0;
+    const viseme = mode === "speaking" ? sanitizeViseme(record.viseme) : "closed";
+    return {
+      type: "companion:state",
+      senderId,
+      mode,
+      subtitle,
+      mouthOpen,
+      viseme,
+      energy,
+      updatedAt,
+    };
+  }
+
+  if (type === "companion:lipsync") {
+    return {
+      type: "companion:lipsync",
+      senderId,
+      mouthOpen: clamp01(Number(record.mouthOpen)),
+      viseme: sanitizeViseme(record.viseme),
+      energy: clamp01(Number(record.energy)),
+      updatedAt,
+    };
+  }
+
+  if (type === "companion:hello") {
+    const role =
+      record.role === "web" ||
+      record.role === "kiosk" ||
+      record.role === "extension" ||
+      record.role === "wearable"
+        ? record.role
+        : undefined;
+    return {
+      type: "companion:hello",
+      senderId,
+      role,
+    };
+  }
+
+  return null;
 }

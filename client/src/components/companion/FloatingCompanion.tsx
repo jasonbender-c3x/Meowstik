@@ -31,6 +31,7 @@ import {
   useCompanionLipSync,
   useCompanionState,
 } from "@/lib/companion-bus";
+import { startCompanionSync } from "@/lib/companion-ws";
 import { useTTS } from "@/contexts/tts-context";
 import { MeowstikCatAvatar } from "./MeowstikCatAvatar";
 
@@ -163,6 +164,12 @@ export function FloatingCompanion() {
     location === "/website" ||
     location === "/wiki" ||
     location === "/projects";
+
+  // Sync live companion state & throttled lip-sync over /ws/companion across displays
+  useEffect(() => {
+    if (isPublicRoute) return;
+    return startCompanionSync();
+  }, [isPublicRoute]);
 
   if (isPublicRoute) {
     return null;
