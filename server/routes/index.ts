@@ -45,6 +45,7 @@ import thoughtsRouter from "./thoughts";
 import promptComposerRouter from "./prompt-composer";
 import experimentsRouter from "./experiments";
 import mcpInspectorRouter from "./mcp-inspector";
+import kioskRouter from "./kiosk";
 import { errorHandler } from "./middleware";
 
 export function createApiRouter(): Router {
@@ -96,6 +97,7 @@ export function createApiRouter(): Router {
   router.use("/prompt-composer", promptComposerRouter);
   router.use("/experiments", experimentsRouter);
   router.use("/mcp-inspector", mcpInspectorRouter);
+  router.use("/kiosk", kioskRouter);
 
   router.use(errorHandler);
 
