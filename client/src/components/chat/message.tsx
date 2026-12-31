@@ -3,6 +3,10 @@ import { useCallback, useMemo, useState } from "react";
 import { renderMarkdown } from "@/lib/markdown";
 import { useTTS } from "@/contexts/tts-context";
 import { Crown } from "lucide-react";
+import {
+  ToolActivityIndicator,
+  toolResultsToActivities,
+} from "@/components/chat/tool-activity";
 
 interface ChatMessageProps {
   id?: string;
@@ -21,6 +25,7 @@ export function ChatMessage({
   content,
   createdAt,
   isThinking,
+  metadata,
 }: ChatMessageProps) {
   const [copied, setCopied] = useState(false);
   const [isSpeakingLocal, setIsSpeakingLocal] = useState(false);
@@ -63,6 +68,10 @@ export function ChatMessage({
   );
 
   const htmlContent = useMemo(() => renderMarkdown(content), [content]);
+  const toolActivities = useMemo(
+    () => (isAI ? toolResultsToActivities(metadata?.toolResults) : []),
+    [isAI, metadata?.toolResults],
+  );
 
   const timestamp = useMemo(() => {
     if (!createdAt) return "";
@@ -98,10 +107,19 @@ export function ChatMessage({
             <span className="text-sm text-muted-foreground">Thinking</span>
           </div>
         ) : (
-          <div
-            className="prose prose-sm dark:prose-invert max-w-none text-foreground break-words [&_code]:whitespace-pre-wrap [&_code]:break-words [&_pre]:whitespace-pre-wrap [&_pre]:break-words"
-            dangerouslySetInnerHTML={{ __html: htmlContent }}
-          />
+          <>
+            {toolActivities.length > 0 && (
+              <ToolActivityIndicator
+                activities={toolActivities}
+                variant="message"
+                defaultExpanded={false}
+              />
+            )}
+            <div
+              className="prose prose-sm dark:prose-invert max-w-none text-foreground break-words [&_code]:whitespace-pre-wrap [&_code]:break-words [&_pre]:whitespace-pre-wrap [&_pre]:break-words"
+              dangerouslySetInnerHTML={{ __html: htmlContent }}
+            />
+          </>
         )}
         {!isThinking && <div className="flex items-center gap-2 mt-1.5">
           <span className="text-xs text-muted-foreground">{timestamp}</span>

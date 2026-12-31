@@ -810,6 +810,13 @@ export default function Home() {
                 // CRITICAL FIX: Replace temporary message with saved message from DB
                 // This avoids reloading ALL messages which could show stale data
                 if (data.savedMessage) {
+                  const savedToolResults = data.savedMessage.metadata?.toolResults;
+                  if (Array.isArray(savedToolResults) && savedToolResults.length > 0) {
+                    // Persisted message now renders its own collapsible tool-call cards
+                    setToolActivity((current) =>
+                      current?.requestId === tempUserMessage.id ? null : current,
+                    );
+                  }
                   setMessages((prev) => {
                     // Filter out all temporary AI messages
                     const filtered = prev.filter(m => !m.id.startsWith('temp-ai-'));
