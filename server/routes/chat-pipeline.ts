@@ -1,6 +1,8 @@
 import type { FunctionCall } from "@google/genai";
 import type { ToolCall } from "@shared/schema";
 
+type RecallRole = "user" | "ai";
+
 interface MessageToPersist {
   chatId: string;
   role: string;
@@ -17,7 +19,7 @@ interface MessagePersistenceDependencies<Message extends MessageToPersist, Persi
     userId: string;
     chatId: string;
     messageId: string;
-    role: string;
+    role: RecallRole;
     content: string;
   }): Promise<unknown>;
 }
@@ -28,12 +30,13 @@ export function createMessagePersistenceStage<
 >(dependencies: MessagePersistenceDependencies<Message, Persisted>) {
   return async (message: Message, userId: string): Promise<Persisted> => {
     const savedMessage = await dependencies.addMessage(message);
+    const recallRole: RecallRole = message.role === "user" ? "user" : "ai";
     void dependencies
       .ingestMessage({
         userId,
         chatId: message.chatId,
         messageId: savedMessage.id,
-        role: message.role,
+        role: recallRole,
         content: message.content,
       })
       .catch((error) => {
