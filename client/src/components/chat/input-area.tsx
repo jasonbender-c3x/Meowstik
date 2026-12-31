@@ -293,6 +293,17 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
   /**
    * Voice-to-text hook for speech recognition
    */
+  const { 
+    isListening, 
+    isTranscribing,
+    transcript, 
+    interimTranscript,
+    isSupported: isVoiceSupported, 
+    startListening, 
+    stopListening,
+    resetTranscript,
+    error: voiceError 
+  } = useVoice();
   const {
     isListening,
     transcript,
@@ -301,6 +312,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
     stopListening,
     resetTranscript,
     error: voiceError
+
   } = useVoice({ continuous: true, interimResults: true });
   const {
     isRecording,
@@ -963,6 +975,9 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
       });
       return;
     }
+    
+    if (isListening) {
+      stopListening();
 
     if (isListening || isRecording) {
       const sourceTranscript = transcript;
@@ -1150,6 +1165,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
                 variant={isListening ? "secondary" : "ghost"}
                 size="icon"
                 onClick={handleMicClick}
+                disabled={isTranscribing}
                 disabled={false}
                 className={cn(
                   "h-10 w-10 rounded-full transition-all duration-300",
@@ -1159,6 +1175,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
                   isTtsSpeaking && "text-amber-500"
                 )}
                 data-testid="button-voice-input"
+                title={isTranscribing ? "Transcribing audio" : isListening ? "Stop listening" : "Voice input"}
                 title={isTtsSpeaking ? "Pause speech and start voice input" : isListening ? "Stop listening" : "Voice input"}
               >
                 {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
