@@ -1,11 +1,6 @@
 
 import { Router } from "express";
-import driveRouter from "./drive";
-import gmailRouter from "./gmail";
-import calendarRouter from "./calendar";
-import docsRouter from "./docs";
-import sheetsRouter from "./sheets";
-import tasksRouter from "./tasks";
+import { createWorkspaceRouter } from "./workspace";
 import speechRouter from "./speech";
 import authRouter from "./auth";
 import terminalRouter from "./terminal";
@@ -50,18 +45,15 @@ import thoughtsRouter from "./thoughts";
 import promptComposerRouter from "./prompt-composer";
 import experimentsRouter from "./experiments";
 import mcpInspectorRouter from "./mcp-inspector";
+import kioskRouter from "./kiosk";
+import modelRouterRouter from "./model-router";
 import { errorHandler } from "./middleware";
 
 export function createApiRouter(): Router {
   const router = Router();
 
   router.use("/auth", authRouter);
-  router.use("/drive", driveRouter);
-  router.use("/gmail", gmailRouter);
-  router.use("/calendar", calendarRouter);
-  router.use("/docs", docsRouter);
-  router.use("/sheets", sheetsRouter);
-  router.use("/tasks", tasksRouter);
+  router.use(createWorkspaceRouter());
   router.use("/speech", speechRouter);
   router.use("/tts", speechRouter); // Alias for compatibility with Voice Lab
   router.use("/terminal", terminalRouter);
@@ -106,6 +98,8 @@ export function createApiRouter(): Router {
   router.use("/prompt-composer", promptComposerRouter);
   router.use("/experiments", experimentsRouter);
   router.use("/mcp-inspector", mcpInspectorRouter);
+  router.use("/kiosk", kioskRouter);
+  router.use("/model-router", modelRouterRouter);
 
   router.use(errorHandler);
 

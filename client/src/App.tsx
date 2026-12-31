@@ -124,11 +124,14 @@ import SnapshotsPage from "@/pages/snapshots";
 import PersonalityPacksPage from "@/pages/personality-packs";
 import ExperimentsPage from "@/pages/experiments";
 import McpInspectorPage from "@/pages/mcp-inspector";
+import KioskPage from "@/pages/kiosk";
 
 import { TTSProvider } from "@/contexts/tts-context";
 import { LocalDriveProvider } from "@/contexts/LocalDriveContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/protected-route";
+import { FloatingCompanion } from "@/components/companion/FloatingCompanion";
+import { useIdleKioskScreensaver } from "@/hooks/use-idle-kiosk";
 import { installClientErrorReporting } from "@/lib/client-error-reporter";
 
 // ============================================================================
@@ -346,6 +349,10 @@ function Router() {
         {() => <ProtectedRoute><PromptComposerPage /></ProtectedRoute>}
       </Route>
 
+      <Route path="/kiosk">
+        {() => <ProtectedRoute><KioskPage /></ProtectedRoute>}
+      </Route>
+
 
       <Route component={NotFound} />
     </Switch>
@@ -392,6 +399,7 @@ function Router() {
  */
 function App() {
   useEffect(() => installClientErrorReporting(), []);
+  useIdleKioskScreensaver();
 
   return (
     // QueryClientProvider: Makes React Query available throughout the app
@@ -415,6 +423,9 @@ function App() {
 
             {/* Router: Renders the appropriate page based on current URL */}
             <Router />
+
+            {/* Floating Cat Companion (#253): Draggable lip-synced avatar */}
+            <FloatingCompanion />
 
           </TooltipProvider>
         </LocalDriveProvider>

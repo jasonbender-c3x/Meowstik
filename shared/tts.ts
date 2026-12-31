@@ -27,6 +27,8 @@
  * leftover tag in the text is redundant, not the source of truth.
  */
 
+import { stripSmallTalk } from "./next-turn-small-talk";
+
 export type VerbosityMode = "mute" | "low" | "normal" | "experimental";
 
 /**
@@ -54,7 +56,7 @@ export function sanitizeTextForTTS(text: string, verbosityMode: VerbosityMode = 
     }
   }
 
-  const prose = text
+  const prose = stripSmallTalk(text)
     .replace(/\\n/g, "\n")
     .replace(/```[\s\S]*?(?:```|$)/g, " ")
     .replace(/<thinking\b[^>]*>[\s\S]*?(?:<\/thinking\s*>|$)/gi, " ")

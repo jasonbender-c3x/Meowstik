@@ -67,8 +67,16 @@ import { Mic, MicOff, Send, Paperclip, Monitor, X, Camera, Folder } from "lucide
  * Voice hook for speech-to-text functionality
  */
 import { useVoice } from "@/hooks/use-voice";
+import { transcribeVoiceRecording, useVoiceRecording } from "@/hooks/use-voice-recording";
 import { useTTS } from "@/contexts/tts-context";
+import { companionBus } from "@/lib/companion-bus";
 import { detectMagicPhraseEvents, stripMagicPhraseCommands } from "@/features/chat/magicPhrases";
+import {
+  classifyVoiceCommand,
+  hasVoiceWakePhrase,
+  useVoiceCommandMonitor,
+  type VoiceCommand,
+} from "@/features/chat/voiceCommands";
 
 /**
  * Toast notifications for user feedback
@@ -228,6 +236,10 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    * Cleared after successful send
    */
   const [input, setInput] = useState("");
+   const inputRef = useRef(input);
+   inputRef.current = input;
+   const isLoadingRef = useRef(isLoading);
+   isLoadingRef.current = isLoading;
 
   /**
    * Ghost text state - when user presses up arrow, shows previous prompt greyed out
@@ -256,6 +268,8 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    * Attachments state - stores files and screenshots to be sent with message
    */
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const attachmentsRef = useRef(attachments);
+  attachmentsRef.current = attachments;
 
   /**
    * Auto-screenshot mode - when ON, every send includes a screenshot
@@ -274,6 +288,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    * This prevents re-inserting the entire accumulated transcript
    */
   const lastTranscriptLengthRef = useRef<number>(0);
+  const pendingVoiceSendRef = useRef(false);
 
   /**
    * Voice-to-text hook for speech recognition
@@ -288,9 +303,18 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
     error: voiceError
   } = useVoice({ continuous: true, interimResults: true });
   const {
+    isRecording,
+    startRecording,
+    stopRecording,
+    clearRecording,
+  } = useVoiceRecording();
+  const {
     isSpeaking: isTtsSpeaking,
+    isPaused: isTtsPaused,
     pauseSpeaking,
     resumeSpeaking,
+    skipSpeaking,
+    stopSpeaking,
   } = useTTS();
   const pausedForVoiceRef = useRef(false);
 
@@ -298,6 +322,36 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    * Toast notifications
    */
   const { toast } = useToast();
+
+  const handleVoiceCommand = useCallback((spokenCommand: string) => {
+    const command = classifyVoiceCommand(spokenCommand);
+    if (!command) return;
+
+    if (command === "pause") {
+      pauseSpeaking();
+      return;
+    }
+    if (command === "resume") {
+      resumeSpeaking();
+      return;
+    }
+    if (command === "skip") {
+      skipSpeaking();
+      return;
+    }
+
+    stopSpeaking();
+    if (isLoading) return;
+    const followUpByCommand: Partial<Record<VoiceCommand, string>> = {
+      back: "Please repeat the previous point.",
+      summarize: "Please summarize what you just said.",
+      explain: "Please explain that in more detail.",
+    };
+    const followUp = followUpByCommand[command];
+    if (followUp && hasVoiceWakePhrase(spokenCommand)) onSend(followUp, []);
+  }, [isLoading, onSend, pauseSpeaking, resumeSpeaking, skipSpeaking, stopSpeaking]);
+
+  useVoiceCommandMonitor(!isListening && (isTtsSpeaking || isTtsPaused), handleVoiceCommand);
 
   const stopVoiceInput = useCallback((resumePausedSpeech = true) => {
     stopListening();
@@ -310,6 +364,29 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
       resumeSpeaking();
     }
   }, [stopListening, resetTranscript, resumeSpeaking]);
+
+  const finishVoiceCapture = useCallback(async (sourceTranscript: string, resumeSpeech = false) => {
+    stopVoiceInput(resumeSpeech);
+    try {
+      const segments = await stopRecording();
+      clearRecording();
+      if (!segments.length) return sourceTranscript;
+      companionBus.setActivity("voice-stt", "thinking", "Transcribing voice…");
+      try {
+        return await transcribeVoiceRecording(segments);
+      } finally {
+        companionBus.clearActivity("voice-stt");
+      }
+    } catch {
+      clearRecording();
+      toast({
+        title: "Cloud transcription unavailable",
+        description: "Using the browser transcript for this voice input.",
+        variant: "destructive",
+      });
+      return sourceTranscript;
+    }
+  }, [stopVoiceInput, stopRecording, clearRecording, toast]);
 
   // ===========================================================================
   // EFFECTS
@@ -334,6 +411,29 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
   }, [input]);
 
   /**
+   * Effect: Drive companion "listening" state while mic/voice capture is active
+   */
+  useEffect(() => {
+    if (isListening || isRecording) {
+      companionBus.setActivity(
+        "voice-input",
+        "listening",
+        isRecording ? "Recording voice…" : "Listening…",
+      );
+    } else {
+      companionBus.clearActivity("voice-input");
+    }
+    return () => {
+      companionBus.clearActivity("voice-input");
+    };
+  }, [isListening, isRecording]);
+
+  const handleMicClickRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    return companionBus.registerVoiceToggle(() => handleMicClickRef.current());
+  }, []);
+
+  /**
    * Effect: Show voice errors
    */
   useEffect(() => {
@@ -347,10 +447,19 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
   }, [voiceError, toast]);
 
   useEffect(() => {
-    if (isTtsSpeaking && isListening && !pausedForVoiceRef.current) {
-      stopVoiceInput();
-    }
-  }, [isListening, isTtsSpeaking, stopVoiceInput]);
+    if (!isTtsSpeaking || pausedForVoiceRef.current || (!isListening && !isRecording)) return;
+    if (pendingVoiceSendRef.current) return;
+    pendingVoiceSendRef.current = true;
+    const sourceTranscript = transcript;
+    void finishVoiceCapture(sourceTranscript).then(cloudTranscript => {
+      if (!sourceTranscript.trim() || !cloudTranscript.trim()) return;
+      setInput(current => current.includes(sourceTranscript.trim())
+        ? current.replace(sourceTranscript.trim(), () => cloudTranscript.trim())
+        : current);
+    }).finally(() => {
+      pendingVoiceSendRef.current = false;
+    });
+  }, [isTtsSpeaking, isListening, isRecording, transcript, finishVoiceCapture]);
 
   // ===========================================================================
   // EVENT HANDLERS
@@ -360,68 +469,91 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    * Handle send button click or Enter key
    * If auto-screenshot mode is on, captures screenshot first
    */
-  const handleSend = useCallback(async (message = input) => {
-    const hasContent = message.trim() || attachments.length > 0;
-    if (hasContent && !isLoading) {
-      if (isListening) {
-        pausedForVoiceRef.current = false;
-        stopVoiceInput(false);
-      }
-      const finalAttachments = [...attachments];
+  const handleSend = useCallback(async (message = input, voiceSource = "") => {
+    if (pendingVoiceSendRef.current) return;
+    const inputAtStart = inputRef.current;
+    const attachmentsAtStart = attachments;
+    const shouldFinalizeVoice = isListening || isRecording;
+    if (shouldFinalizeVoice) pendingVoiceSendRef.current = true;
 
-      // If auto-screenshot mode is on, capture screenshot
-      if (autoScreenshotMode) {
-        let stream: MediaStream | null = null;
-        try {
-          stream = await navigator.mediaDevices.getDisplayMedia({
-            video: { displaySurface: "monitor" } as MediaTrackConstraints
-          });
-          const video = document.createElement("video");
-          video.srcObject = stream;
-          await video.play();
-          if (!video.videoWidth || !video.videoHeight) {
-            throw new Error("Screen capture did not provide a frame");
-          }
-          const canvas = document.createElement("canvas");
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) {
-            throw new Error("Could not get canvas context");
-          }
-          ctx.drawImage(video, 0, 0);
-          const rawDataUrl = canvas.toDataURL("image/png");
-          const compressed = await compressImage(rawDataUrl);
-          finalAttachments.push({
-            id: `auto-screenshot-${Date.now()}`,
-            filename: `screenshot-${Date.now()}.jpg`,
-            type: "screenshot",
-            mimeType: compressed.mimeType,
-            size: compressed.size,
-            dataUrl: compressed.dataUrl,
-            preview: compressed.dataUrl
-          });
-        } catch {
-          setInput(current => current === input ? message : current);
-          toast({
-            title: "Auto-screenshot failed",
-            description: "The message was not sent. Try sending again after allowing screen capture.",
-            variant: "destructive"
-          });
-          return;
-        } finally {
-          stream?.getTracks().forEach(track => track.stop());
+    let outgoingMessage = message;
+    try {
+      if (shouldFinalizeVoice) {
+        const sourceTranscript = voiceSource || transcript;
+        pausedForVoiceRef.current = false;
+        const cloudTranscript = await finishVoiceCapture(sourceTranscript);
+        if (sourceTranscript.trim() && cloudTranscript.trim() && outgoingMessage.includes(sourceTranscript.trim())) {
+          outgoingMessage = outgoingMessage.replace(sourceTranscript.trim(), () => cloudTranscript.trim());
+        } else if (!sourceTranscript.trim()) {
+          outgoingMessage = [outgoingMessage.trim(), cloudTranscript.trim()].filter(Boolean).join(" ");
         }
       }
+      const hasContent = outgoingMessage.trim() || attachmentsAtStart.length > 0;
+      if (hasContent && !isLoadingRef.current) {
+        const finalAttachments = [...attachmentsAtStart];
 
-      onSend(message, finalAttachments);
-      setInput("");
-      setAttachments([]);
-      if (textareaRef.current) {
-        textareaRef.current.style.height = "auto";
+        if (autoScreenshotMode) {
+          let stream: MediaStream | null = null;
+          try {
+            stream = await navigator.mediaDevices.getDisplayMedia({
+              video: { displaySurface: "monitor" } as MediaTrackConstraints
+            });
+            const video = document.createElement("video");
+            video.srcObject = stream;
+            await video.play();
+            if (!video.videoWidth || !video.videoHeight) {
+              throw new Error("Screen capture did not provide a frame");
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              throw new Error("Could not get canvas context");
+            }
+            ctx.drawImage(video, 0, 0);
+            const rawDataUrl = canvas.toDataURL("image/png");
+            const compressed = await compressImage(rawDataUrl);
+            finalAttachments.push({
+              id: `auto-screenshot-${Date.now()}`,
+              filename: `screenshot-${Date.now()}.jpg`,
+              type: "screenshot",
+              mimeType: compressed.mimeType,
+              size: compressed.size,
+              dataUrl: compressed.dataUrl,
+              preview: compressed.dataUrl
+            });
+          } catch {
+            if (inputRef.current === inputAtStart) setInput(outgoingMessage);
+            toast({
+              title: "Auto-screenshot failed",
+              description: "The message was not sent. Try sending again after allowing screen capture.",
+              variant: "destructive"
+            });
+            return;
+          } finally {
+            stream?.getTracks().forEach(track => track.stop());
+          }
+        }
+
+        if (isLoadingRef.current) {
+          if (inputRef.current === inputAtStart) setInput(outgoingMessage);
+          return;
+        }
+
+        onSend(outgoingMessage, finalAttachments);
+        if (inputRef.current === inputAtStart) {
+          setInput("");
+          if (textareaRef.current) textareaRef.current.style.height = "auto";
+        }
+        if (attachmentsRef.current === attachmentsAtStart) setAttachments([]);
+      } else if (shouldFinalizeVoice && inputRef.current === inputAtStart) {
+        setInput(outgoingMessage);
       }
+    } finally {
+      if (shouldFinalizeVoice) pendingVoiceSendRef.current = false;
     }
-  }, [input, attachments, isLoading, isListening, stopVoiceInput, autoScreenshotMode, toast, onSend]);
+  }, [input, attachments, isListening, isRecording, transcript, finishVoiceCapture, autoScreenshotMode, toast, onSend]);
 
   /**
    * Insert finalized voice text and submit when it ends with a send phrase.
@@ -460,7 +592,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
         + stripMagicPhraseCommands(dictatedDraft, phraseEvents.filter(event => event.type === "wake"))
           .replace(/[\s.,!?;:]+$/, "")
         + updatedInput.slice(updatedCursorPosition);
-      void handleSend(message);
+      void handleSend(message, sendEvent.message);
       return;
     }
 
@@ -475,9 +607,24 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    * Captures a screenshot and sends it with the current message
    */
   const handleScreenshotSend = async () => {
-    if (isLoading) return;
-    if (isListening) {
-      stopVoiceInput();
+    if (isLoading || pendingVoiceSendRef.current) return;
+    let outgoingInput = input;
+    if (isListening || isRecording) {
+      pendingVoiceSendRef.current = true;
+      try {
+        const sourceTranscript = transcript;
+        const cloudTranscript = await finishVoiceCapture(sourceTranscript, true);
+        const currentInput = inputRef.current;
+        if (sourceTranscript.trim() && cloudTranscript.trim() && currentInput.includes(sourceTranscript.trim())) {
+          outgoingInput = currentInput.replace(sourceTranscript.trim(), () => cloudTranscript.trim());
+          setInput(outgoingInput);
+        } else if (!sourceTranscript.trim() && cloudTranscript.trim()) {
+          outgoingInput = [currentInput.trim(), cloudTranscript.trim()].filter(Boolean).join(" ");
+          setInput(outgoingInput);
+        }
+      } finally {
+        pendingVoiceSendRef.current = false;
+      }
     }
 
     try {
@@ -527,7 +674,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
         };
 
         const allAttachments = [...attachments, screenshotAttachment];
-        onSend(input, allAttachments);
+        onSend(outgoingInput, allAttachments);
         setInput("");
         setAttachments([]);
         if (textareaRef.current) {
@@ -807,6 +954,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
    * Saves cursor position to insert transcribed text at that location
    */
   const handleMicClick = () => {
+    if (pendingVoiceSendRef.current) return;
     if (!isVoiceSupported) {
       toast({
         title: "Not Supported",
@@ -816,8 +964,20 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
       return;
     }
 
-    if (isListening) {
-      stopVoiceInput();
+    if (isListening || isRecording) {
+      const sourceTranscript = transcript;
+      pendingVoiceSendRef.current = true;
+      void finishVoiceCapture(sourceTranscript, true).then(cloudTranscript => {
+        if (sourceTranscript.trim() && cloudTranscript.trim()) {
+          setInput(current => current.includes(sourceTranscript.trim())
+            ? current.replace(sourceTranscript.trim(), () => cloudTranscript.trim())
+            : current);
+        } else if (cloudTranscript.trim()) {
+          setInput(current => `${current}${current ? " " : ""}${cloudTranscript.trim()}`);
+        }
+      }).finally(() => {
+        pendingVoiceSendRef.current = false;
+      });
     } else {
       if (isTtsSpeaking) {
         pauseSpeaking();
@@ -835,9 +995,11 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
       lastTranscriptLengthRef.current = 0;
 
       // Always start fresh (don't use append mode to avoid stale data)
+      void startRecording();
       startListening(false);
     }
   };
+  handleMicClickRef.current = handleMicClick;
 
   /**
    * Capture screen and add as attachment

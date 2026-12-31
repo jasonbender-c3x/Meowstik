@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import type { Chat, Message } from "@shared/schema";
 import { useTTS } from "@/contexts/tts-context";
+import { companionBus } from "@/lib/companion-bus";
 import { playSound } from "@/lib/soundboard";
-import { StreamingSentenceSplitter } from "./streamingSpeech";
+import { StreamingSentenceSplitter, ThinkingTextFilter } from "./streamingSpeech";
+import { SmallTalkCache } from "./smallTalkCache";
 import { getRecentClientErrors, reportClientError } from "@/lib/client-error-reporter";
 
 interface Attachment {
@@ -87,6 +89,7 @@ export function useChat({
   const [isLoading, setIsLoading] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
   const activeGenerationIdRef = useRef(0);
+  const smallTalkCacheRef = useRef(new SmallTalkCache());
 
   const {
     enqueueSpeech,
@@ -101,6 +104,18 @@ export function useChat({
     string | null
   >(() => localStorage.getItem("meowstik-editor-send-message"));
   const [turnAwareness, setTurnAwareness] = useState<TurnAwareness | null>(null);
+
+  // Drive companion "thinking" state while Gemini streams or executes tools
+  useEffect(() => {
+    if (isLoading) {
+      companionBus.setActivity("chat", "thinking", "Thinking…");
+    } else {
+      companionBus.clearActivity("chat");
+    }
+    return () => {
+      companionBus.clearActivity("chat");
+    };
+  }, [isLoading]);
 
   // Load messages when switching chats
   useEffect(() => {
@@ -185,20 +200,21 @@ export function useChat({
       content.substring(0, 50)
     );
 
+    const generationId = ++activeGenerationIdRef.current;
+    const isStaleGeneration = () => generationId !== activeGenerationIdRef.current;
+    let tempAIMessageId = `temp-ai-pending-${generationId}`;
+    setIsLoading(true);
+    stopSpeaking();
     try {
       await unlockAudio();
     } catch (e) {
       console.warn("[handleSendMessage] Audio unlock failed:", e);
     }
 
-    const generationId = ++activeGenerationIdRef.current;
-    const isStaleGeneration = () => generationId !== activeGenerationIdRef.current;
-    let tempAIMessageId = `temp-ai-pending-${generationId}`;
+    if (isStaleGeneration()) return;
 
     try {
       let chatId = currentChatId;
-
-      stopSpeaking();
 
       if (abortControllerRef.current) {
         console.log("[handleSendMessage] Aborting previous in-flight generation");
@@ -210,6 +226,7 @@ export function useChat({
         const newChatId = await handleNewChat();
         if (!newChatId) {
           console.error("[handleSendMessage] Failed to create chat");
+          setIsLoading(false);
           return;
         }
         chatId = newChatId;
@@ -228,7 +245,15 @@ export function useChat({
         metadata: null,
       } as unknown as Message;
       setMessages((prev) => [...prev, tempUserMessage]);
-      setIsLoading(true);
+      const bridge = smallTalkCacheRef.current.consume(chatId);
+      let bridgePending = !!bridge && shouldPlayHDAudio();
+      if (bridgePending && bridge) enqueueSpeech(bridge);
+      const handoffBridge = () => {
+        if (bridgePending) {
+          stopSpeaking();
+          bridgePending = false;
+        }
+      };
 
       const storedSettings = localStorage.getItem("meowstic-settings");
       const parsedSettings = storedSettings ? JSON.parse(storedSettings) : {};
@@ -283,12 +308,12 @@ export function useChat({
       let streamMetadata: any = null;
       let speechEventsReceived = 0;
       let serverSpeech = false;
-      let cleanContentForTTS = "";
 
       // HD speech chunks go through the shared tts-context queue; there is
       // no local queue and no generated fallback audio.
 
       const speechSplitter = new StreamingSentenceSplitter(verbosityMode);
+      const thinkingTextFilter = new ThinkingTextFilter();
       const enqueueStreamed = (sentences: string[]) => {
         if (
           speechEventsReceived > 0 ||
@@ -359,8 +384,10 @@ export function useChat({
               if (data.serverSpeech) serverSpeech = true;
 
               if (data.text) {
+                const answerText = thinkingTextFilter.push(data.text);
+                if (answerText.trim()) handoffBridge();
                 aiMessageContent += data.text;
-                if (!data.speechText) enqueueStreamed(speechSplitter.push(data.text));
+                if (!data.speechText && answerText) enqueueStreamed(speechSplitter.push(answerText));
                 setMessages((prev) =>
                   upsertTempAIMessage(
                     prev,
@@ -384,6 +411,7 @@ export function useChat({
               }
 
               if (data.speech) {
+                handoffBridge();
                 const speechData = data.speech as {
                   utterance: string;
                   audioGenerated?: boolean;
@@ -545,6 +573,7 @@ export function useChat({
                   continue;
                 }
                 console.log("[SSE] Done event received");
+                smallTalkCacheRef.current.set(chatId, data.nextTurnSmallTalk);
                 const failedToolResults = (data.toolResults || []).filter(
                   (toolResult: { success?: boolean }) => toolResult.success === false,
                 );
@@ -556,6 +585,9 @@ export function useChat({
                   sseTimeoutId = null;
                 }
                 setIsLoading(false);
+                const remainingText = thinkingTextFilter.flush();
+                if (remainingText.trim()) handoffBridge();
+                if (remainingText) enqueueStreamed(speechSplitter.push(remainingText));
                 enqueueStreamed(speechSplitter.flush());
 
                 // No fallback audio: if no speech events arrived, the reply

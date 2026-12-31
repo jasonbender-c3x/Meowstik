@@ -57,4 +57,37 @@ describe("TTS playback progress", () => {
     expect(progress).toHaveBeenCalledTimes(calls);
     await act(async () => { root.unmount(); });
   });
+
+  it("skips the active speech request but preserves the next queued item", async () => {
+    vi.stubGlobal("React", React);
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const fetchMock = vi.fn((_url: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    let tts!: ReturnType<typeof useTTS>;
+    function Consumer() {
+      tts = useTTS();
+      return null;
+    }
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => { root.render(<TTSProvider><Consumer /></TTSProvider>); });
+    await act(async () => {
+      tts.enqueueSpeech("First paragraph.");
+      tts.enqueueSpeech("Second paragraph.");
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      tts.skipSpeaking();
+      await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await act(async () => { tts.stopSpeaking(); });
+    await act(async () => { root.unmount(); });
+  });
 });
