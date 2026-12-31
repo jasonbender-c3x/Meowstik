@@ -8,9 +8,11 @@
 
 import { useEffect, useState } from "react";
 import {
+  type CompanionActivityEntry,
   type CompanionLipSyncMetrics,
   type CompanionMode,
   type CompanionStateSnapshot,
+  resolveCompanionActivity,
   SILENT_LIP_SYNC,
 } from "@shared/companion-protocol";
 
@@ -37,8 +39,10 @@ class CompanionBus {
     updatedAt: Date.now(),
   };
 
+  private activities = new Map<string, CompanionActivityEntry>();
   private stateListeners = new Set<StateListener>();
   private lipSyncListeners = new Set<LipSyncListener>();
+  private voiceToggleHandler: (() => void) | null = null;
 
   getSnapshot(): CompanionStateSnapshot {
     return this.state;
@@ -48,20 +52,53 @@ class CompanionBus {
     return this.state.lipSync;
   }
 
+  setActivity(source: string, mode: CompanionMode | null, subtitle?: string) {
+    if (mode === null || mode === "idle") {
+      this.clearActivity(source, subtitle);
+      return;
+    }
+    this.activities.set(source, {
+      mode,
+      subtitle,
+      updatedAt: Date.now(),
+    });
+    this.recomputeMode();
+  }
+
+  clearActivity(source: string, idleSubtitle?: string) {
+    const hadSource = this.activities.delete(source);
+    if (!hadSource && idleSubtitle === undefined) return;
+    this.recomputeMode(idleSubtitle);
+  }
+
   setMode(mode: CompanionMode, subtitle?: string) {
-    const nextSubtitle = subtitle !== undefined ? subtitle : this.state.subtitle;
-    if (this.state.mode === mode && this.state.subtitle === nextSubtitle) {
+    if (mode === "idle") {
+      this.activities.delete("manual");
+      this.recomputeMode(subtitle);
+      return;
+    }
+    this.setActivity("manual", mode, subtitle);
+  }
+
+  private recomputeMode(idleSubtitle?: string) {
+    const resolved = resolveCompanionActivity(this.activities.values());
+    const nextMode = resolved.mode;
+    const nextSubtitle =
+      nextMode === "idle" && idleSubtitle !== undefined
+        ? idleSubtitle
+        : resolved.subtitle;
+    if (this.state.mode === nextMode && this.state.subtitle === nextSubtitle) {
       return;
     }
     this.state = {
       ...this.state,
-      mode,
+      mode: nextMode,
       subtitle: nextSubtitle,
-      lipSync: mode === "speaking" ? this.state.lipSync : { ...SILENT_LIP_SYNC },
+      lipSync: nextMode === "speaking" ? this.state.lipSync : { ...SILENT_LIP_SYNC },
       updatedAt: Date.now(),
     };
     this.emitState();
-    if (mode !== "speaking") {
+    if (nextMode !== "speaking") {
       this.emitLipSync(this.state.lipSync);
     }
   }
@@ -118,6 +155,21 @@ class CompanionBus {
     return () => {
       this.lipSyncListeners.delete(listener);
     };
+  }
+
+  registerVoiceToggle(handler: () => void): () => void {
+    this.voiceToggleHandler = handler;
+    return () => {
+      if (this.voiceToggleHandler === handler) {
+        this.voiceToggleHandler = null;
+      }
+    };
+  }
+
+  requestVoiceToggle(): boolean {
+    if (!this.voiceToggleHandler) return false;
+    this.voiceToggleHandler();
+    return true;
   }
 
   private emitState() {
