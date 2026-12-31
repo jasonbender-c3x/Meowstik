@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { storage } from "../storage";
-import { insertChatSchema, insertMessageSchema, GUEST_USER_ID } from "@shared/schema";
+import { insertChatSchema, insertMessageSchema, GUEST_USER_ID, type InsertMessage } from "@shared/schema";
 import { FunctionCallingConfigMode, type FunctionCall } from "@google/genai";
 import { geminiFunctionDeclarations } from "../gemini-tools";
 import { getJitToolDeclarations } from "../gemini-tools-guest";
@@ -18,7 +18,7 @@ import { collectGeminiTurn, createMessagePersistenceStage, createToolCalls } fro
 
 const genAI = createGoogleGenAI();
 const persistMessageAndRecall = createMessagePersistenceStage({
-  addMessage: (message) => storage.addMessage(message),
+  addMessage: (message: InsertMessage) => storage.addMessage(message),
   ingestMessage: (message) => recallService.ingestMessage(message),
 });
 
