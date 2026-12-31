@@ -42,6 +42,7 @@ class CompanionBus {
   private activities = new Map<string, CompanionActivityEntry>();
   private stateListeners = new Set<StateListener>();
   private lipSyncListeners = new Set<LipSyncListener>();
+  private voiceToggleHandler: (() => void) | null = null;
 
   getSnapshot(): CompanionStateSnapshot {
     return this.state;
@@ -154,6 +155,21 @@ class CompanionBus {
     return () => {
       this.lipSyncListeners.delete(listener);
     };
+  }
+
+  registerVoiceToggle(handler: () => void): () => void {
+    this.voiceToggleHandler = handler;
+    return () => {
+      if (this.voiceToggleHandler === handler) {
+        this.voiceToggleHandler = null;
+      }
+    };
+  }
+
+  requestVoiceToggle(): boolean {
+    if (!this.voiceToggleHandler) return false;
+    this.voiceToggleHandler();
+    return true;
   }
 
   private emitState() {

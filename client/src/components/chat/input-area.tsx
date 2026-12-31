@@ -428,6 +428,11 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
     };
   }, [isListening, isRecording]);
 
+  const handleMicClickRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    return companionBus.registerVoiceToggle(() => handleMicClickRef.current());
+  }, []);
+
   /**
    * Effect: Show voice errors
    */
@@ -994,6 +999,7 @@ export function ChatInputArea({ onSend, isLoading, promptHistory = [], onStop }:
       startListening(false);
     }
   };
+  handleMicClickRef.current = handleMicClick;
 
   /**
    * Capture screen and add as attachment

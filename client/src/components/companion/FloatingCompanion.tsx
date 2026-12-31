@@ -16,7 +16,7 @@ import {
   EyeOff,
   Mic,
   Minimize2,
-  Sparkles,
+  Radio,
   Square,
   Volume2,
   VolumeX,
@@ -249,16 +249,12 @@ export function FloatingCompanion() {
     demoRafRef.current = requestAnimationFrame(step);
   };
 
-  const setPreviewMode = (mode: CompanionMode) => {
+  const handleTalkClick = () => {
     stopDemo();
-    if (mode === "speaking") {
-      runPreviewSpeak();
-      return;
+    companionBus.clearActivity("manual");
+    if (!companionBus.requestVoiceToggle()) {
+      setLocation("/live");
     }
-    companionBus.setMode(
-      mode,
-      mode === "idle" ? "" : `${MODE_LABELS[mode]}…`,
-    );
   };
 
   const activeMode: CompanionMode = isSpeaking ? "speaking" : companion.mode;
@@ -387,13 +383,32 @@ export function FloatingCompanion() {
       </div>
 
       {/* Primary Controls */}
-      <div className="grid grid-cols-3 gap-1.5 px-3 pb-2.5">
+      <div className="grid grid-cols-4 gap-1.5 px-3 pb-2.5">
+        <button
+          type="button"
+          onClick={handleTalkClick}
+          title={
+            activeMode === "listening"
+              ? "Stop listening and transcribe"
+              : "Start real microphone voice input"
+          }
+          className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
+            activeMode === "listening"
+              ? "border-cyan-400/80 bg-cyan-950/60 text-cyan-200"
+              : "border-slate-700/80 bg-slate-900 text-cyan-300 hover:border-cyan-500/60 hover:bg-slate-800"
+          }`}
+        >
+          <Mic className="h-3.5 w-3.5" />
+          {activeMode === "listening" ? "Done" : "Talk"}
+        </button>
+
         <button
           type="button"
           onClick={() => setLocation("/live")}
-          className="flex items-center justify-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900 px-2 py-1.5 text-xs font-medium text-cyan-300 transition hover:border-cyan-500/60 hover:bg-slate-800"
+          title="Open full-duplex Live Voice mode"
+          className="flex items-center justify-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900 px-2 py-1.5 text-xs font-medium text-sky-300 transition hover:border-sky-500/60 hover:bg-slate-800"
         >
-          <Mic className="h-3.5 w-3.5" />
+          <Radio className="h-3.5 w-3.5" />
           Live
         </button>
 
@@ -401,6 +416,7 @@ export function FloatingCompanion() {
           type="button"
           onClick={() => {
             stopDemo();
+            companionBus.clearActivity("manual");
             stopSpeaking();
           }}
           disabled={!isSpeaking && activeMode !== "speaking"}
@@ -418,7 +434,7 @@ export function FloatingCompanion() {
           {isMuted ? (
             <>
               <VolumeX className="h-3.5 w-3.5 text-slate-400" />
-              Muted
+              Mute
             </>
           ) : (
             <>
@@ -456,27 +472,32 @@ export function FloatingCompanion() {
         </button>
       </div>
 
-      {/* State Preview Strip */}
-      <div className="flex items-center justify-between gap-1 border-t border-slate-800/90 bg-slate-900/60 px-3 py-2">
-        <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-slate-500">
-          <Sparkles className="h-3 w-3" />
-          State
+      {/* Automatic Live Activity Indicator (read-only) */}
+      <div
+        aria-live="polite"
+        className="flex items-center justify-between gap-1 border-t border-slate-800/90 bg-slate-900/60 px-3 py-2"
+      >
+        <span className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-500">
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              activeMode === "idle" ? "bg-slate-600" : "animate-pulse bg-cyan-400"
+            }`}
+          />
+          Auto
         </span>
         <div className="flex gap-1">
-          {(["idle", "listening", "thinking", "speaking", "happy"] as CompanionMode[]).map(
+          {(["idle", "listening", "thinking", "speaking"] as CompanionMode[]).map(
             (mode) => (
-              <button
+              <span
                 key={mode}
-                type="button"
-                onClick={() => setPreviewMode(mode)}
                 className={`rounded px-1.5 py-0.5 text-[10px] font-medium capitalize transition ${
                   activeMode === mode
                     ? "bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/50"
-                    : "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                    : "text-slate-500"
                 }`}
               >
-                {mode === "happy" ? "Purr" : mode}
-              </button>
+                {mode === "idle" ? "Ready" : mode}
+              </span>
             ),
           )}
         </div>
